@@ -1,0 +1,23 @@
+{
+  "action.save_route": "Save route",
+  "help.called_number_as_delivered_by_the_trunk_leave_em": "Digits to match: the DID from a trunk, or the same digits dialed from a phone (for example 7778 to test this route). Leave empty only for a last-resort any-DID match after more specific routes — that also catches leftover digits from a phone, so use sparingly.",
+  "help.disabled_routes_are_ignored_until_you_enable_the": "Disabled routes are ignored until you enable them again.",
+  "help.lower_numbers_are_preferred_when_several_routes_": "Lower numbers are preferred when several routes could match the same DID. Use CID-priority routes for VIP callers.",
+  "help.optional_label_in_the_inbound_list_e_g_main_supp": "Optional label in the inbound list (e.g. Main, Support).",
+  "help.optional_only_match_calls_from_this_caller_id_le": "Optional. Only match calls from this caller ID. Leave empty to accept any caller on this DID.",
+  "help.override_call_recording_for_this_did_inherit_kee": "Override call recording for this DID. Inherit keeps the extension or system default.",
+  "help.when_enabled_this_route_is_preferred_when_the_ca": "When enabled, this route is preferred when the caller ID matches, even if another DID-only route exists.",
+  "label.caller_id_match": "Caller ID match",
+  "label.cid_priority": "CID priority",
+  "label.did_match": "DID match",
+  "label.name": "Name",
+  "label.priority": "Priority",
+  "label.recording": "Recording",
+  "label.status": "Status",
+  "nav.inbound": "Inbound",
+  "page.lede": "Match a called number (trunk DID or digits dialed on a phone) and send the call to a destination. Categories grow as modules like IVR or queues are installed.",
+  "page.title": "Inbound",
+  "page.title_2": "No inbound routes",
+  "placeholder.e_g_14155550100": "e.g. +14155550100",
+  "toast.inbound_route_deleted": "Inbound route deleted"
+}

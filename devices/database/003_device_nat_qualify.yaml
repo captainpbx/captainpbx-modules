@@ -1,0 +1,11 @@
+module: devices
+version: "003"
+name: device_nat_qualify
+alter:
+  - table: devices_devices
+    add:
+      qualify_frequency: { type: integer, default: 60 }
+      force_rport: { type: boolean, default: true }
+      rewrite_contact: { type: boolean, default: true }
+      rtp_symmetric: { type: boolean, default: true }
+      direct_media: { type: boolean, default: false }

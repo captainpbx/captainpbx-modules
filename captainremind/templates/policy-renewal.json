@@ -1,0 +1,112 @@
+{
+  "key": "policy-renewal",
+  "industry": "insurance",
+  "name": "Policy renewal",
+  "category": "financial",
+  "description": "Lets a policy holder know their policy is about to expire.",
+  "variables": [
+    {
+      "key": "policy_type",
+      "label": "Policy type",
+      "type": "text",
+      "required": true,
+      "example": "home insurance"
+    }
+  ],
+  "script": {
+    "message": "This is {business_name}. Your {policy_type} policy expires on {due_date}.",
+    "machine": "Hello, this is {business_name} with a message for {first_name}. Please call us back on {callback_number}. Thank you.",
+    "no_input": "We did not hear a reply, so we will try again later. Goodbye.",
+    "identity": {
+      "mode": "press1",
+      "prompt": "Hello, this is {business_name} with a message for {first_name}. If you are {first_name}, press 1.",
+      "fail": "Sorry to have bothered you. Goodbye."
+    }
+  },
+  "keys": [
+    {
+      "key": "1",
+      "label": "Renew, call me",
+      "prompt": "To renew, press 1 and we will call you back.",
+      "action": "worklist",
+      "response": "renew_requested",
+      "reply": "Thank you. We will call you to renew. Goodbye.",
+      "attention": "change_requested",
+      "positive": true
+    },
+    {
+      "key": "2",
+      "label": "Not renewing",
+      "prompt": "If you do not want to renew, press 2.",
+      "action": "result",
+      "response": "not_renewing",
+      "reply": "Thank you for letting us know. Goodbye."
+    },
+    {
+      "key": "0",
+      "label": "Talk to us",
+      "prompt": "To speak to someone now, press 0.",
+      "action": "transfer",
+      "response": "transferred",
+      "reply": "Please hold while we connect you."
+    },
+    {
+      "key": "9",
+      "label": "Repeat",
+      "prompt": "To hear this message again, press 9.",
+      "action": "repeat"
+    },
+    {
+      "key": "8",
+      "label": "Stop calls",
+      "prompt": "To stop these reminder calls, press 8.",
+      "action": "result",
+      "response": "opted_out",
+      "reply": "You will not get any more reminder calls from us. Goodbye.",
+      "attention": "opted_out"
+    }
+  ],
+  "outcomes": [
+    {
+      "key": "renewed",
+      "label": "Renewed",
+      "success": true
+    },
+    {
+      "key": "lapsed",
+      "label": "Lapsed",
+      "success": false
+    },
+    {
+      "key": "declined",
+      "label": "Declined",
+      "success": false
+    }
+  ],
+  "schedule": [
+    {
+      "offset_minutes": -20160,
+      "at": "11:00"
+    },
+    {
+      "offset_minutes": -4320,
+      "at": "11:00"
+    }
+  ],
+  "rules": {
+    "retries": 2,
+    "retry_minutes": 60,
+    "amd": "leave",
+    "stop_when_confirmed": true,
+    "window_days": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "window_start": "10:00",
+    "window_end": "16:00",
+    "ring_seconds": 40
+  }
+}

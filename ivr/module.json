@@ -1,0 +1,44 @@
+{
+  "id": "ivr",
+  "name": "IVR",
+  "version": "0.1.1",
+  "description": "Interactive voice menus and call-flow builder with path reporting.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk",
+    "extensions",
+    "sounds",
+    "moh"
+  ],
+  "permissions": [
+    "ivr.read",
+    "ivr.write",
+    "ivr.reports",
+    "ivr.admin"
+  ],
+  "api": {
+    "prefix": "/api/v1/ivr"
+  },
+  "menu": [
+    {
+      "id": "ivr",
+      "label": "IVR",
+      "category": "voice",
+      "order": 30,
+      "path": "/ivr",
+      "permission": "ivr.read",
+      "scope": "tenant"
+    },
+    {
+      "id": "ivr-analytics",
+      "label": "IVR Analytics",
+      "category": "insights",
+      "order": 15,
+      "path": "/ivr-analytics",
+      "permission": "ivr.reports",
+      "scope": "tenant"
+    }
+  ]
+}

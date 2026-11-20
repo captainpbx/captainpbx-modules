@@ -1,0 +1,37 @@
+{
+  "id": "sounds",
+  "name": "Sounds",
+  "version": "0.2.1",
+  "description": "Tenant prompts, announcements (play then route), and built-in system phrase languages.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk",
+    "core"
+  ],
+  "permissions": [
+    "sounds.read",
+    "sounds.write",
+    "sounds.admin",
+    "prompts.read",
+    "prompts.write",
+    "prompts.admin",
+    "announcements.read",
+    "announcements.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/sounds"
+  },
+  "menu": [
+    {
+      "id": "sounds",
+      "label": "Sounds",
+      "category": "audio",
+      "order": 10,
+      "path": "/sounds",
+      "permission": "sounds.read",
+      "scope": "tenant"
+    }
+  ]
+}

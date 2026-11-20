@@ -1,0 +1,7 @@
+module: recordings
+version: "004"
+name: recordings_master
+alter:
+  - table: recordings_settings
+    add:
+      master: { type: string, length: 16, default: follow }

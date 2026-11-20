@@ -1,0 +1,557 @@
+openapi: 3.1.0
+info:
+  title: Ring groups API
+  version: 1.0.0
+  description: |
+    CaptainPBX Ring groups module REST API (fragment).
+
+    Tenant-scoped. Requires a selected tenant (SPA session or API token `tid`).
+    After create/update/delete, Apply dialplan (`asterisk.config.apply`) so Asterisk picks up changes.
+
+    CRUD:
+    - `GET /api/v1/ringgroups` — list (+ catalogs)
+    - `POST /api/v1/ringgroups` — create
+    - `GET /api/v1/ringgroups/{id}` — read
+    - `PATCH|PUT /api/v1/ringgroups/{id}` — update
+    - `DELETE /api/v1/ringgroups/{id}` — delete
+tags:
+  - name: ringgroups
+    description: Ring groups
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived access JWT from POST /api/v1/auth/token/refresh or SPA login.
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        fields:
+          type: object
+          additionalProperties: true
+    Ulid:
+      type: string
+      pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    StrategyId:
+      type: string
+      enum:
+        - ringall
+        - hunt
+        - memoryhunt
+        - firstavailable
+        - firstnotonphone
+    RecordingMode:
+      type: string
+      enum: [never, ondemand, always]
+    CatalogOption:
+      type: object
+      required: [id, label, help]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        help:
+          type: string
+    ExtensionOption:
+      type: object
+      required: [id, number, display_name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Ulid'
+        number:
+          type: string
+        display_name:
+          type: string
+    MohClassOption:
+      type: object
+      required: [id, name, asterisk_class]
+      properties:
+        id:
+          $ref: '#/components/schemas/Ulid'
+        name:
+          type: string
+        asterisk_class:
+          type: string
+    PromptOption:
+      type: object
+      required: [id, name, status]
+      properties:
+        id:
+          $ref: '#/components/schemas/Ulid'
+        name:
+          type: string
+        status:
+          type: string
+    RinggroupMember:
+      type: object
+      required: [extension_id, number, display_name, sort]
+      properties:
+        extension_id:
+          $ref: '#/components/schemas/Ulid'
+        number:
+          type: string
+        display_name:
+          type: string
+        sort:
+          type: integer
+    Ringgroup:
+      type: object
+      required:
+        - id
+        - name
+        - extension
+        - strategy
+        - ring_time
+        - skip_busy
+        - recording
+        - destination_type
+        - enabled
+        - members
+        - member_ids
+      properties:
+        id:
+          $ref: '#/components/schemas/Ulid'
+        name:
+          type: string
+          maxLength: 128
+        extension:
+          type: string
+          pattern: '^[0-9]{2,8}$'
+          description: Dialable group number (unique per tenant; must not collide with extensions).
+        strategy:
+          $ref: '#/components/schemas/StrategyId'
+        ring_time:
+          type: integer
+          minimum: 5
+          maximum: 300
+        skip_busy:
+          type: boolean
+        cid_prefix:
+          type: string
+          nullable: true
+          maxLength: 64
+        recording:
+          $ref: '#/components/schemas/RecordingMode'
+        moh_class_id:
+          allOf:
+            - $ref: '#/components/schemas/Ulid'
+          nullable: true
+        alert_info:
+          type: string
+          nullable: true
+          maxLength: 128
+        announcement_prompt_id:
+          allOf:
+            - $ref: '#/components/schemas/Ulid'
+          nullable: true
+        destination_type:
+          type: string
+          description: No-answer destination type from DestinationRegistry (e.g. hangup, extension, voicemail).
+        destination_id:
+          allOf:
+            - $ref: '#/components/schemas/Ulid'
+          nullable: true
+        destination_arg:
+          type: string
+          nullable: true
+        destination_label:
+          type: string
+        enabled:
+          type: boolean
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/RinggroupMember'
+        member_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ulid'
+    RinggroupWrite:
+      type: object
+      required: [name, extension, member_ids, destination_type]
+      properties:
+        name:
+          type: string
+          maxLength: 128
+        extension:
+          type: string
+          pattern: '^[0-9]{2,8}$'
+        strategy:
+          $ref: '#/components/schemas/StrategyId'
+        ring_time:
+          type: integer
+          minimum: 5
+          maximum: 300
+        skip_busy:
+          type: boolean
+        cid_prefix:
+          type: string
+          nullable: true
+          maxLength: 64
+        recording:
+          $ref: '#/components/schemas/RecordingMode'
+        moh_class_id:
+          allOf:
+            - $ref: '#/components/schemas/Ulid'
+          nullable: true
+        alert_info:
+          type: string
+          nullable: true
+          maxLength: 128
+        announcement_prompt_id:
+          allOf:
+            - $ref: '#/components/schemas/Ulid'
+          nullable: true
+        destination_type:
+          type: string
+        destination_id:
+          allOf:
+            - $ref: '#/components/schemas/Ulid'
+          nullable: true
+        destination_arg:
+          type: string
+          nullable: true
+        enabled:
+          type: boolean
+        member_ids:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Ulid'
+          description: Ordered extension ULIDs (hunt / memory-hunt order).
+    RinggroupListResponse:
+      type: object
+      required: [ringgroups, extensions, strategies, recording_modes, moh_classes, prompts]
+      properties:
+        ringgroups:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ringgroup'
+        extensions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionOption'
+        strategies:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogOption'
+        recording_modes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogOption'
+        moh_classes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MohClassOption'
+        prompts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PromptOption'
+    RinggroupMutationResponse:
+      type: object
+      required: [ringgroup]
+      properties:
+        ringgroup:
+          $ref: '#/components/schemas/Ringgroup'
+        csrf:
+          type: string
+          description: Present for SPA cookie sessions; omit for Bearer JWT clients.
+
+paths:
+  /api/v1/ringgroups:
+    get:
+      summary: List ring groups and form catalogs
+      description: Returns all tenant ring groups plus extension / strategy / recording / MOH / prompt options for the editor.
+      tags: [ringgroups]
+      x-captain-permission: ringgroups.read
+      x-captain-access:
+        resource: ringgroups
+        level: read
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RinggroupListResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    post:
+      summary: Create ring group
+      tags: [ringgroups]
+      x-captain-permission: ringgroups.write
+      x-captain-access:
+        resource: ringgroups
+        level: write
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RinggroupWrite'
+            example:
+              name: Sales
+              extension: '600'
+              strategy: ringall
+              ring_time: 25
+              skip_busy: false
+              cid_prefix: 'Sales:'
+              recording: never
+              member_ids:
+                - 01JABCDEFGHJKMNPQRSTVWXYZ0
+                - 01JABCDEFGHJKMNPQRSTVWXYZ1
+              destination_type: hangup
+              enabled: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RinggroupMutationResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/ringgroups/{id}:
+    get:
+      summary: Get one ring group
+      tags: [ringgroups]
+      x-captain-permission: ringgroups.read
+      x-captain-access:
+        resource: ringgroups
+        level: read
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+          description: Ring group ULID
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ringgroup]
+                properties:
+                  ringgroup:
+                    $ref: '#/components/schemas/Ringgroup'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      summary: Update ring group
+      tags: [ringgroups]
+      x-captain-permission: ringgroups.write
+      x-captain-access:
+        resource: ringgroups
+        level: write
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+          description: Ring group ULID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RinggroupWrite'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RinggroupMutationResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      summary: Update ring group (full replace alias of PATCH)
+      tags: [ringgroups]
+      x-captain-permission: ringgroups.write
+      x-captain-access:
+        resource: ringgroups
+        level: write
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+          description: Ring group ULID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RinggroupWrite'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RinggroupMutationResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      summary: Delete ring group
+      tags: [ringgroups]
+      x-captain-permission: ringgroups.write
+      x-captain-access:
+        resource: ringgroups
+        level: write
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+          description: Ring group ULID
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                  csrf:
+                    type: string
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

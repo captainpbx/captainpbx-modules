@@ -1,0 +1,78 @@
+.audit-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin: 0 0 0.85rem;
+  padding: 0.95rem 1.1rem 1.05rem;
+  border: 1px solid var(--captain-color-line, var(--captain-color-border));
+  border-radius: var(--captain-radius-md, 0.5rem);
+  background: var(--captain-color-surface, #fff);
+}
+
+.audit-toolbar__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.audit-chip {
+  appearance: none;
+  border: 1px solid var(--captain-color-line, var(--captain-color-border));
+  background: transparent;
+  color: var(--captain-color-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.audit-chip:hover {
+  border-color: var(--captain-color-accent);
+  color: var(--captain-color-accent);
+}
+
+.audit-chip.is-active {
+  background: color-mix(in srgb, var(--captain-brand-navy, var(--captain-color-text)) 92%, #fff);
+  border-color: transparent;
+  color: #fff;
+}
+
+.audit-toolbar__fields {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(11rem, 1fr) minmax(11rem, 1fr) minmax(14rem, 1.6fr);
+  gap: 0.65rem 0.75rem;
+  align-items: end;
+}
+
+.audit-toolbar__fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--captain-color-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.audit-toolbar__fields input,
+.audit-toolbar__fields select {
+  font-weight: 400;
+  width: 100%;
+}
+
+.audit-toolbar__count {
+  margin: 0;
+  color: var(--captain-color-muted);
+  font-size: 0.82rem;
+}
+
+@media (max-width: 960px) {
+  .audit-toolbar__fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .audit-toolbar__search {
+    grid-column: 1 / -1;
+  }
+}

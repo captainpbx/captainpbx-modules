@@ -1,0 +1,31 @@
+module: paging
+version: "001"
+name: create_paging_tables
+tables:
+  page_groups:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      extension: { type: string, length: 16 }
+      duplex: { type: boolean }
+      busy_mode: { type: string, length: 16 }
+      alert_info: { type: string, length: 128, nullable: true }
+      allow_transfer_in: { type: boolean }
+      page_mode: { type: string, length: 16 }
+      enabled: { type: boolean }
+    unique:
+      - [tenant_id, extension]
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, enabled]
+  page_group_members:
+    kind: TENANT
+    columns:
+      page_group_id: { type: ulid }
+      extension_id: { type: ulid }
+      sort: { type: integer }
+    unique:
+      - [tenant_id, page_group_id, extension_id]
+    indexes:
+      - [tenant_id, page_group_id, sort]
+      - [tenant_id, extension_id]

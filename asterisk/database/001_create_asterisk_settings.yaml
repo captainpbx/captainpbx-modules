@@ -1,0 +1,18 @@
+module: asterisk
+version: "001"
+name: create_asterisk_settings
+tables:
+  asterisk_settings:
+    kind: SYSTEM
+    columns:
+      ami_host: { type: string, length: 255 }
+      ami_port: { type: integer }
+      ami_username: { type: string, length: 64 }
+      ami_secret_enc: { type: text, nullable: true }
+      ami_events: { type: boolean }
+      ari_base_url: { type: string, length: 255 }
+      ari_username: { type: string, length: 64 }
+      ari_secret_enc: { type: text, nullable: true }
+      ari_app: { type: string, length: 64 }
+      apply_state: { type: string, length: 32 }
+      last_error: { type: text, nullable: true }

@@ -1,0 +1,8 @@
+{
+  "action.create_sip_endpoint": "SIP-Endpunkt erstellen",
+  "page.lede": "Ein PJSIP-Endpunkt pro Gerät, benannt nach der Nebenstelle (zum Beispiel acme-1001-1). Apply schreibt die Asterisk-Konfiguration. Das Geheimnis wird einmal angezeigt.",
+  "page.title": "Geräte",
+  "toast.apply_failed": "Anwenden fehlgeschlagen",
+  "toast.pjsip_applied": "PJSIP angewendet",
+  "toast.sip_endpoint_created": "SIP-Endpunkt erstellt"
+}

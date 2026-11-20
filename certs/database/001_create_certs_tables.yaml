@@ -1,0 +1,36 @@
+module: certs
+version: "001"
+name: create_certs_tables
+tables:
+  certs_certificates:
+    kind: SYSTEM
+    columns:
+      name: { type: string, length: 128 }
+      primary_name: { type: string, length: 255 }
+      sans_json: { type: text }
+      source: { type: string, length: 32 }
+      challenge: { type: string, length: 32 }
+      acme_provider: { type: string, length: 64, nullable: true }
+      dns_provider: { type: string, length: 64, nullable: true }
+      not_before: { type: string, length: 32, nullable: true }
+      not_after: { type: string, length: 32, nullable: true }
+      fingerprint_sha256: { type: string, length: 128, nullable: true }
+      status: { type: string, length: 32 }
+      last_error: { type: text, nullable: true }
+      auto_renew: { type: string, length: 8 }
+      is_default_https: { type: string, length: 8 }
+    indexes:
+      - [source]
+      - [status]
+      - [is_default_https]
+      - [fingerprint_sha256]
+  certs_deployments:
+    kind: SYSTEM
+    columns:
+      certificate_id: { type: ulid }
+      consumer: { type: string, length: 64 }
+      deployed_at: { type: string, length: 32, nullable: true }
+      reload_ok: { type: string, length: 8 }
+    indexes:
+      - [certificate_id]
+      - [consumer]

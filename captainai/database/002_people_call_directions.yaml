@@ -1,0 +1,17 @@
+module: captainai
+version: "002"
+name: people_call_directions
+alter:
+  - table: captainai_tenant_settings
+    add:
+      call_inbound: { type: boolean, default: false }
+      call_outbound: { type: boolean, default: false }
+      call_internal: { type: boolean, default: false }
+      call_external: { type: boolean, default: false }
+  - table: captainai_user_policies
+    add:
+      call_inbound: { type: boolean, default: false }
+      call_outbound: { type: boolean, default: false }
+      call_internal: { type: boolean, default: false }
+      call_external: { type: boolean, default: false }
+      voicemail: { type: boolean, default: false }

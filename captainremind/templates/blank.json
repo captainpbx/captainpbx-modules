@@ -1,0 +1,67 @@
+{
+  "key": "blank",
+  "industry": "any",
+  "name": "Blank",
+  "category": "service",
+  "description": "Start from nothing and set every option yourself.",
+  "variables": [],
+  "script": {
+    "message": "This is {business_name} with a reminder for {first_name} on {due_date} at {due_time}.",
+    "machine": "Hello, this is {business_name} with a message for {first_name}. Please call us back on {callback_number}. Thank you.",
+    "no_input": "We did not hear a reply, so we will try again later. Goodbye.",
+    "identity": {
+      "mode": "none"
+    }
+  },
+  "keys": [
+    {
+      "key": "1",
+      "label": "Confirmed",
+      "prompt": "To confirm, press 1.",
+      "action": "result",
+      "response": "confirmed",
+      "reply": "Thank you, you are confirmed. Goodbye.",
+      "positive": true
+    },
+    {
+      "key": "9",
+      "label": "Repeat",
+      "prompt": "To hear this message again, press 9.",
+      "action": "repeat"
+    }
+  ],
+  "outcomes": [
+    {
+      "key": "done",
+      "label": "Done",
+      "success": true
+    },
+    {
+      "key": "not_done",
+      "label": "Not done",
+      "success": false
+    }
+  ],
+  "schedule": [
+    {
+      "offset_minutes": -1440,
+      "at": "10:00"
+    }
+  ],
+  "rules": {
+    "retries": 2,
+    "retry_minutes": 60,
+    "amd": "leave",
+    "stop_when_confirmed": true,
+    "window_days": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "window_start": "10:00",
+    "window_end": "16:00",
+    "ring_seconds": 40
+  }
+}

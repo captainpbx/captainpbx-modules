@@ -1,0 +1,7 @@
+module: tenants
+version: "005"
+name: tenant_accept_unidentified_sip
+alter:
+  - table: tenants_tenants
+    add:
+      accept_unidentified_sip: { type: boolean, default: 0 }

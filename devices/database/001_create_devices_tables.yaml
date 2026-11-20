@@ -1,0 +1,25 @@
+module: devices
+version: "001"
+name: create_devices_tables
+tables:
+  devices_devices:
+    kind: TENANT
+    columns:
+      extension_id: { type: ulid }
+      type: { type: string, length: 32 }
+      label: { type: string, length: 128 }
+      endpoint_id: { type: string, length: 64 }
+      secret_enc: { type: text }
+      transport: { type: string, length: 16 }
+      apply_state: { type: string, length: 32 }
+      registered: { type: boolean }
+      registered_at: { type: datetime, nullable: true }
+      enabled: { type: boolean }
+    unique:
+      - [tenant_id, endpoint_id]
+    indexes:
+      - [extension_id]
+      - [tenant_id, registered]
+      - [tenant_id, apply_state]
+    foreign:
+      - { column: extension_id, table: extensions_extensions, ref: id }

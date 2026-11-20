@@ -1,0 +1,30 @@
+{
+  "id": "groups",
+  "name": "Teams",
+  "version": "1.0.1",
+  "description": "Office teams and membership. Not roles and not authorization.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "users"
+  ],
+  "permissions": [
+    "groups.read",
+    "groups.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/groups"
+  },
+  "menu": [
+    {
+      "id": "groups",
+      "label": "Teams",
+      "category": "people",
+      "order": 20,
+      "path": "/groups",
+      "permission": "groups.read",
+      "scope": "tenant"
+    }
+  ]
+}

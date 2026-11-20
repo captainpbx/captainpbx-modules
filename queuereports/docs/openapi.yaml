@@ -1,0 +1,172 @@
+openapi: 3.1.0
+info:
+  title: Queue Reports API
+  version: 1.0.0
+  description: Supervisor queue performance reports from queue facts (fragment).
+tags:
+  - name: queuereports
+    description: Queue Analytics
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived access JWT from POST /api/v1/auth/token/refresh or SPA login.
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        fields:
+          type: object
+          additionalProperties: true
+
+paths:
+  /api/v1/queue-analytics/templates:
+    get:
+      summary: List report templates
+      tags: [queuereports]
+      x-captain-permission: queuereports.read
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Template ids and labels
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/queue-analytics/performance:
+    get:
+      summary: Queue performance report
+      tags: [queuereports]
+      x-captain-permission: queuereports.read
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: template
+          in: query
+          schema:
+            type: string
+            description: Report id from GET /templates (28 catalog reports)
+        - name: from
+          in: query
+          schema:
+            type: string
+        - name: to
+          in: query
+          schema:
+            type: string
+        - name: queue_id
+          in: query
+          schema:
+            type: string
+        - name: sla_seconds
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: KPIs, charts, and tables for the selected template
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/queue-analytics/export:
+    get:
+      summary: Export the same report as CSV, JSON, or PDF
+      tags: [queuereports]
+      x-captain-permission: queuereports.read
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [csv, json, pdf]
+            default: csv
+        - name: template
+          in: query
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: string
+        - name: to
+          in: query
+          schema:
+            type: string
+        - name: queue_id
+          in: query
+          schema:
+            type: string
+        - name: sla_seconds
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: File download
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/queue-analytics/summary:
+    get:
+      summary: Unfiltered call-fact summary
+      tags: [queuereports]
+      x-captain-permission: queuereports.read
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Summary, pause totals, and recent visits
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

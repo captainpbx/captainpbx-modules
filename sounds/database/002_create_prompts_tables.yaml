@@ -1,0 +1,20 @@
+module: sounds
+version: "002"
+name: create_prompts_tables
+tables:
+  prompts:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      description: { type: string, length: 255, nullable: true }
+      status: { type: string, length: 32 }
+      duration_ms: { type: integer, nullable: true }
+      formats_json: { type: json, nullable: true }
+      source: { type: string, length: 32 }
+      checksum: { type: string, length: 64, nullable: true }
+      filename: { type: string, length: 128, nullable: true }
+      bytes: { type: integer, nullable: true }
+    unique:
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, status]

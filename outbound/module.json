@@ -1,0 +1,31 @@
+{
+  "id": "outbound",
+  "name": "Outbound routes",
+  "version": "1.0.1",
+  "description": "Ordered tenant dial patterns, number rewriting, and trunk failover.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk",
+    "trunks"
+  ],
+  "permissions": [
+    "outbound.read",
+    "outbound.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/outbound-routes"
+  },
+  "menu": [
+    {
+      "id": "outbound",
+      "label": "Outbound",
+      "category": "routes",
+      "order": 30,
+      "path": "/outbound",
+      "permission": "outbound.read",
+      "scope": "tenant"
+    }
+  ]
+}

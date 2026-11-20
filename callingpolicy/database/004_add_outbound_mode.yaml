@@ -1,0 +1,7 @@
+module: callingpolicy
+version: "004"
+name: add_outbound_mode
+alter:
+  - table: calling_policies
+    add:
+      outbound_mode: { type: string, length: 16, default: none }

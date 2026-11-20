@@ -1,0 +1,10 @@
+module: sounds
+version: "001"
+name: create_sounds_tables
+tables:
+  sounds_tenant_settings:
+    kind: TENANT
+    columns:
+      default_language: { type: string, length: 16 }
+    indexes:
+      - [tenant_id]

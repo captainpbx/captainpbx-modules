@@ -1,0 +1,26 @@
+module: groups
+version: "001"
+name: create_groups_tables
+tables:
+  groups_groups:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      description: { type: string, length: 255 }
+      status: { type: string, length: 32 }
+    unique:
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, status]
+  groups_memberships:
+    kind: TENANT
+    columns:
+      group_id: { type: ulid }
+      user_id: { type: ulid }
+    unique:
+      - [tenant_id, group_id, user_id]
+    indexes:
+      - [tenant_id, group_id]
+      - [tenant_id, user_id]
+    foreign:
+      - { column: group_id, table: groups_groups, ref: id }

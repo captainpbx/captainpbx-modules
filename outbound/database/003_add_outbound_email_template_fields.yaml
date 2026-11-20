@@ -1,0 +1,8 @@
+module: outbound
+version: "003"
+name: add_outbound_email_template_fields
+alter:
+  - table: outbound_routes
+    add:
+      notify_email_subject: { type: string, length: 255, default: "" }
+      notify_email_body: { type: string, length: 8000, default: "" }

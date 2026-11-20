@@ -1,0 +1,21 @@
+{
+  "action.add_class": "Add class",
+  "body.create_a_class_and_add_hold_tracks_in_the_same_e": "Create a class and add hold tracks in the same editor.",
+  "help.disabled_classes_are_not_written_into_asterisk_m": "Disabled classes are not written into Asterisk Music on Hold and cannot be selected for new assignments.",
+  "help.friendly_label_shown_when_picking_hold_music_on_": "Friendly label shown when picking hold music on an extension, inbound route, or queue.",
+  "help.optional_operator_notes_not_heard_by_callers": "Optional operator notes. Not heard by callers.",
+  "help.short_lowercase_id_letters_numbers_hyphens_leave": "Short lowercase id (letters, numbers, hyphens). Leave blank to derive from the name.",
+  "help.when_an_extension_or_route_does_not_pick_a_class": "When an extension or route does not pick a class, this one is used. Only one default per tenant.",
+  "label.enabled": "Enabled",
+  "label.key": "Key",
+  "label.name": "Name",
+  "label.notes": "Notes",
+  "label.tenant_default": "Tenant default",
+  "nav.moh": "Music on Hold",
+  "page.lede": "Hold music classes for this tenant. Set class options and add tracks (upload or record) in one place.",
+  "page.title": "Music on Hold",
+  "page.title_2": "No MOH classes",
+  "placeholder.auto_from_name": "auto from name",
+  "toast.deleted": "Deleted",
+  "toast.track_removed": "Track removed"
+}

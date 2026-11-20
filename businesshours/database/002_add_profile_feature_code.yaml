@@ -1,0 +1,10 @@
+module: businesshours
+version: "002"
+name: add_profile_feature_code
+alter:
+  - table: businesshours_profiles
+    add:
+      code: { type: string, length: 8, nullable: true }
+unique:
+  businesshours_profiles:
+    - [tenant_id, code]

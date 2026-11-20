@@ -1,0 +1,7 @@
+module: audit
+version: "002"
+name: add_audit_request_json
+alter:
+  - table: audit_events
+    add:
+      request_json: { type: string, length: 4000, nullable: true }

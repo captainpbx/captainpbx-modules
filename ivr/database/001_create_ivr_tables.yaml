@@ -1,0 +1,65 @@
+module: ivr
+version: "001"
+name: create_ivr_tables
+tables:
+  ivr_flows:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      description: { type: string, length: 255 }
+      enabled: { type: boolean }
+      entry_node_id: { type: ulid, nullable: true }
+      record: { type: string, length: 16 }
+      goal_destinations_json: { type: json }
+      published_graph_json: { type: json, nullable: true }
+      published_at: { type: datetime, nullable: true }
+      draft_updated_at: { type: datetime, nullable: true }
+    indexes:
+      - [tenant_id, name]
+      - [tenant_id, enabled]
+  ivr_nodes:
+    kind: TENANT
+    columns:
+      flow_id: { type: ulid }
+      kind: { type: string, length: 32 }
+      label: { type: string, length: 128 }
+      config_json: { type: json }
+      canvas_x: { type: integer }
+      canvas_y: { type: integer }
+    indexes:
+      - [tenant_id, flow_id]
+  ivr_edges:
+    kind: TENANT
+    columns:
+      flow_id: { type: ulid }
+      from_node_id: { type: ulid }
+      to_node_id: { type: ulid }
+      match_key: { type: string, length: 32 }
+    indexes:
+      - [tenant_id, flow_id]
+      - [tenant_id, from_node_id]
+  ivr_path_events:
+    kind: TENANT
+    columns:
+      flow_id: { type: ulid }
+      flow_version: { type: string, length: 64 }
+      call_id: { type: string, length: 128 }
+      linkedid: { type: string, length: 128 }
+      uniqueid: { type: string, length: 128 }
+      session_id: { type: string, length: 128 }
+      seq: { type: integer }
+      node_id: { type: string, length: 64 }
+      node_kind: { type: string, length: 32 }
+      node_label: { type: string, length: 128 }
+      input: { type: string, length: 64 }
+      outcome: { type: string, length: 128 }
+      dest_type: { type: string, length: 64, nullable: true }
+      dest_id: { type: ulid, nullable: true }
+      entered_at: { type: datetime }
+      left_at: { type: datetime, nullable: true }
+      duration_ms: { type: integer, nullable: true }
+      goal_reached: { type: boolean }
+    indexes:
+      - [tenant_id, flow_id, entered_at]
+      - [tenant_id, linkedid]
+      - [tenant_id, session_id, seq]

@@ -1,0 +1,21 @@
+module: asterisk
+version: "002"
+name: create_asterisk_manager_users
+tables:
+  asterisk_manager_users:
+    kind: TENANT
+    columns:
+      kind: { type: string, length: 8 }
+      label: { type: string, length: 32 }
+      username: { type: string, length: 96 }
+      secret_enc: { type: text }
+      permit: { type: string, length: 128 }
+      privileges: { type: json }
+      status: { type: string, length: 32 }
+      apply_state: { type: string, length: 32 }
+    unique:
+      - [tenant_id, kind, label]
+      - [tenant_id, username]
+    indexes:
+      - [tenant_id, status]
+      - [tenant_id, apply_state]

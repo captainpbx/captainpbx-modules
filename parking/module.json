@@ -1,0 +1,32 @@
+{
+  "id": "parking",
+  "name": "Parking",
+  "version": "0.1.1",
+  "description": "Call parking lots and slots. Transfer to the lot, dial or BLF a slot, timeout to the parker then a destination.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk",
+    "extensions",
+    "moh"
+  ],
+  "permissions": [
+    "parking.read",
+    "parking.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/parking"
+  },
+  "menu": [
+    {
+      "id": "parking",
+      "label": "Parking",
+      "category": "voice",
+      "order": 30,
+      "path": "/parking",
+      "permission": "parking.read",
+      "scope": "tenant"
+    }
+  ]
+}

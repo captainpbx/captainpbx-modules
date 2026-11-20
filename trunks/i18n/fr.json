@@ -1,0 +1,18 @@
+{
+  "action.save_trunk": "Enregistrer le trunk",
+  "help.internal_memo_for_operators_not_sent_to_the_carr": "Mémo interne pour les opérateurs. Non envoyé à l’opérateur.",
+  "help.required_for_ip_auth_one_ip_or_cidr_per_line_so_": "Requis pour l’auth IP. Une IP ou CIDR par ligne pour que les INVITE entrants correspondent à ce trunk.",
+  "help.reveal_the_stored_secret_or_rotate_to_a_new_rand": "Révéler le secret stocké ou le faire tourner vers un nouveau aléatoire. Pour saisir un secret personnalisé, utilisez Express.",
+  "help.sip_password_stored_encrypted_never_shown_in_the": "Mot de passe SIP. Stocké chiffré ; jamais affiché dans la vue liste.",
+  "label.notes": "Notes",
+  "label.provider_ips_cidrs": "IP / CIDR du fournisseur",
+  "label.secret": "Secret",
+  "label.secret_tools": "Outils de secret",
+  "nav.trunks": "Trunks",
+  "page.lede": "Chemins SIP vers vos opérateurs. Utilisez Express pour un démarrage rapide ; Avancé pour les options spécifiques au fournisseur. Sync & Apply après enregistrement.",
+  "page.title": "Trunks",
+  "page.title_2": "Aucun trunk pour l’instant",
+  "placeholder.use_reveal_or_rotate": "Utiliser Révéler ou Faire tourner",
+  "toast.trunk_deleted": "Trunk supprimé",
+  "toast.trunk_secret_rotated": "Secret du trunk renouvelé"
+}

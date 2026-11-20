@@ -1,0 +1,24 @@
+{
+  "id": "queuereports",
+  "name": "Queue Analytics",
+  "version": "0.2.1",
+  "description": "Queue performance analytics: service level, abandoned, agents, charts, and export.",
+  "implemented": true,
+  "core": false,
+  "depends": ["queues"],
+  "permissions": ["queuereports.read", "queuereports.schedule"],
+  "api": {
+    "prefix": "/api/v1/queue-analytics"
+  },
+  "menu": [
+    {
+      "id": "queue-analytics",
+      "label": "Queue Analytics",
+      "category": "insights",
+      "order": 16,
+      "path": "/queue-analytics",
+      "permission": "queuereports.read",
+      "scope": "tenant"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+module: extensions
+version: "003"
+name: extension_vm_email_mode
+alter:
+  - table: extensions_extensions
+    add:
+      vm_email_mode: { type: string, length: 16, default: off }
+      vm_attach_format: { type: string, length: 8, default: wav }

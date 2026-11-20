@@ -1,0 +1,27 @@
+{
+  "id": "auth",
+  "name": "Captain Auth",
+  "version": "1.0.1",
+  "description": "Identity layer: local web passwords and Captain Auth MFA (TOTP). LDAP and SSO are future modules. Not SIP secrets.",
+  "implemented": true,
+  "core": true,
+  "depends": ["core"],
+  "permissions": [
+    "auth.login",
+    "auth.password.change",
+    "auth.mfa.read",
+    "auth.mfa.write"
+  ],
+  "api": { "prefix": "/api/v1/auth" },
+  "menu": [
+    {
+      "id": "captain-auth",
+      "label": "Captain Auth",
+      "category": "platform",
+      "order": 40,
+      "path": "/captain-auth",
+      "permission": "auth.mfa.read",
+      "scope": "platform"
+    }
+  ]
+}

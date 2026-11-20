@@ -1,0 +1,21 @@
+{
+  "action.add_class": "Añadir clase",
+  "body.create_a_class_and_add_hold_tracks_in_the_same_e": "Cree una clase y añada pistas de espera en el mismo editor.",
+  "help.disabled_classes_are_not_written_into_asterisk_m": "Las clases deshabilitadas no se escriben en la música en espera de Asterisk y no se pueden seleccionar para asignaciones nuevas.",
+  "help.friendly_label_shown_when_picking_hold_music_on_": "Etiqueta amigable al elegir música en espera en una extensión, ruta entrante o cola.",
+  "help.optional_operator_notes_not_heard_by_callers": "Notas opcionales para el operador. Los llamantes no las oyen.",
+  "help.short_lowercase_id_letters_numbers_hyphens_leave": "Id corto en minúsculas (letras, números, guiones). Déjelo en blanco para derivarlo del nombre.",
+  "help.when_an_extension_or_route_does_not_pick_a_class": "Cuando una extensión o ruta no elige una clase, se usa esta. Solo una predeterminada por inquilino.",
+  "label.enabled": "Habilitado",
+  "label.key": "Clave",
+  "label.name": "Nombre",
+  "label.notes": "Notas",
+  "label.tenant_default": "Predeterminado del inquilino",
+  "nav.moh": "Música en espera",
+  "page.lede": "Clases de música en espera de este inquilino. Defina opciones de clase y añada pistas (subir o grabar) en un solo lugar.",
+  "page.title": "Música en espera",
+  "page.title_2": "No hay clases de MOH",
+  "placeholder.auto_from_name": "automático desde el nombre",
+  "toast.deleted": "Eliminado",
+  "toast.track_removed": "Pista eliminada"
+}

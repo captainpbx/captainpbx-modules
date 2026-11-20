@@ -1,0 +1,30 @@
+module: extensions
+version: "002"
+name: add_extension_pbx_fields
+alter:
+  - table: extensions_extensions
+    add:
+      email: { type: string, length: 255, nullable: true }
+      outbound_cid: { type: string, length: 64, nullable: true }
+      emergency_cid: { type: string, length: 64, nullable: true }
+      language: { type: string, length: 16, default: en }
+      timezone: { type: string, length: 64, nullable: true }
+      mobile: { type: string, length: 32, nullable: true }
+      department: { type: string, length: 64, nullable: true }
+      ring_timeout: { type: integer, default: 30 }
+      call_waiting: { type: boolean, default: true }
+      dnd: { type: boolean, default: false }
+      vm_enabled: { type: boolean, default: true }
+      vm_pin: { type: string, length: 16, nullable: true }
+      vm_email: { type: string, length: 255, nullable: true }
+      vm_attach: { type: boolean, default: true }
+      fwd_always: { type: string, length: 32, nullable: true }
+      fwd_busy: { type: string, length: 32, nullable: true }
+      fwd_noanswer: { type: string, length: 32, nullable: true }
+      fwd_unavailable: { type: string, length: 32, nullable: true }
+      record_inbound: { type: string, length: 16, default: "no" }
+      record_outbound: { type: string, length: 16, default: "no" }
+      call_group: { type: string, length: 32, nullable: true }
+      pickup_group: { type: string, length: 32, nullable: true }
+      account_code: { type: string, length: 64, nullable: true }
+      notes: { type: string, length: 255, nullable: true }

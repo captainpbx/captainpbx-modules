@@ -1,0 +1,253 @@
+.certs-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.certs-page .ax-btn,
+.ax-page:has(.certs-page) .ax-page-actions .ax-btn {
+  min-height: 2.4rem;
+  padding: 0.5rem 1.05rem;
+  font-weight: 650;
+  border-width: 1px;
+  border-style: solid;
+  box-shadow: var(--captain-shadow-sm);
+}
+
+.ax-page:has(.certs-page) .ax-page-actions .ax-btn-secondary,
+.certs-page .ax-btn-secondary {
+  color: var(--captain-btn-secondary-fg);
+  background: var(--captain-btn-secondary-bg);
+  border-color: var(--captain-btn-secondary-border);
+}
+
+.ax-page:has(.certs-page) .ax-page-actions .ax-btn-primary,
+.certs-page .ax-btn-primary {
+  color: var(--captain-btn-fg);
+  background: var(--captain-btn-bg);
+  border-color: var(--captain-btn-bg);
+}
+
+.certs-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-surface);
+}
+
+.certs-status-kicker {
+  display: block;
+  margin: 0 0 0.15rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--captain-color-muted);
+}
+
+.certs-status-name {
+  display: block;
+  font-size: 1.15rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.certs-status-detail {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--captain-color-muted);
+  font-size: 0.88rem;
+}
+
+.certs-status-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+}
+
+.certs-status-expiry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+}
+
+.certs-status-expiry-date,
+.certs-expiry-date,
+.certs-detail-expiry {
+  color: var(--captain-color-muted);
+  font-size: 0.8rem;
+}
+
+.certs-warn {
+  color: var(--captain-color-warning, #ffb020);
+  font-weight: 600;
+}
+
+.certs-inventory-head h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+.certs-inventory-help {
+  margin: 0 0 0.85rem;
+  color: var(--captain-color-muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  max-width: 52rem;
+}
+
+.certs-inventory-help strong {
+  color: var(--captain-color-text);
+  font-weight: 650;
+}
+
+.certs-expiry-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  align-items: flex-start;
+}
+
+.certs-primary {
+  color: var(--captain-color-text);
+}
+
+.certs-sans-count {
+  color: var(--captain-color-muted);
+}
+
+.certs-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+.certs-muted {
+  color: var(--captain-color-muted);
+  font-size: 0.85rem;
+}
+
+.certs-help {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.certs-help section h4 {
+  margin: 0 0 0.3rem;
+  font-size: 0.95rem;
+}
+
+.certs-help section p {
+  margin: 0;
+  color: var(--captain-color-muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.certs-help section p strong,
+.certs-help section p code {
+  color: var(--captain-color-text);
+  font-weight: 650;
+}
+
+.certs-help section p code {
+  font-family: var(--captain-font-mono, ui-monospace, monospace);
+  font-weight: 500;
+  font-size: 0.85em;
+}
+
+.certs-provider-hint {
+  margin: -0.35rem 0 0.5rem;
+  color: var(--captain-color-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.certs-detail dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.certs-detail dt {
+  margin: 0 0 0.15rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--captain-color-muted);
+}
+
+.certs-detail dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.certs-san-list {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.certs-mono {
+  font-family: var(--captain-font-mono, ui-monospace, monospace);
+  font-size: 0.78rem;
+  word-break: break-all;
+}
+
+.certs-form .ax-help {
+  display: none;
+}
+
+.certs-form .ax-help-pop {
+  display: block;
+  order: 2;
+  position: static;
+  margin: 0.15rem 0 0.35rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  max-width: none;
+  color: var(--captain-color-muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.certs-form .ax-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.certs-form .ax-field > :not(.ax-field-head):not(.ax-help-pop) {
+  order: 3;
+}
+
+.certs-form textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  width: 100%;
+  min-height: 6rem;
+}
+
+.certs-form input[type='file'] {
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.certs-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  font-size: 0.92rem;
+}

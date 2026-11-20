@@ -1,0 +1,11 @@
+{
+  "aria-label.date_range": "日期范围",
+  "aria-label.series": "序列",
+  "aria-label.toggle_call_flow": "切换通话流程",
+  "help.mos": "Asterisk 挂机时上报的平均意见分（1.00–5.00）。未接通或无统计显示 —。差质为 MOS 低于 3.50；一般 3.50–3.99；良好为 4.00 及以上。",
+  "nav.cdr-records": "通话分析",
+  "page.lede": "筛选、衡量并检查每通呼叫 — 一个 linkedid 摇篮。",
+  "page.title": "通话分析",
+  "page.title_2": "需要 recordings.read",
+  "placeholder.number_or_extension": "号码或分机"
+}

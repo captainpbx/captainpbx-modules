@@ -1,0 +1,14 @@
+{
+  "body.call_tracer_and_activity_require_a_tenant_contex": "Logs are available in SYSTEM view only. Call detail is in CDR reports.",
+  "body.try_another_source_or_clear_the_filter": "Try another source or clear the filter.",
+  "label.filter": "Filter",
+  "label.lines": "Lines",
+  "label.source": "Source",
+  "nav.logs": "Logs",
+  "page.title": "Logs",
+  "page.title_2": "No lines",
+  "page.title_5": "System view only",
+  "page.lede_platform": "Platform stack logs via System Agent (Asterisk, web, jobs, database). Tenants use CDR for call detail.",
+  "placeholder.substring": "substring…",
+  "toast.download_started": "Download started"
+}

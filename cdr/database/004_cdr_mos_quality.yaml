@@ -1,0 +1,13 @@
+module: cdr
+version: "004"
+name: cdr_mos_quality
+alter:
+  - table: cdr_records
+    add:
+      mos_x100: { type: integer, nullable: true }
+      rtp_jitter_ms: { type: integer, nullable: true }
+      rtp_lost_x100: { type: integer, nullable: true }
+      rtp_rtt_ms: { type: integer, nullable: true }
+indexes:
+  cdr_records:
+    - [tenant_id, mos_x100, start_at]

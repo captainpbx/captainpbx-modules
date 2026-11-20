@@ -1,0 +1,18 @@
+module: bulk
+version: "001"
+name: create_bulk_tables
+tables:
+  bulk_jobs:
+    kind: SYSTEM
+    columns:
+      kind: { type: string, length: 32 }
+      status: { type: string, length: 32 }
+      phase: { type: string, length: 32, nullable: true }
+      progress_json: { type: text, nullable: true }
+      error: { type: text, nullable: true }
+      artifact_path: { type: text, nullable: true }
+      started_at: { type: string, length: 32, nullable: true }
+      finished_at: { type: string, length: 32, nullable: true }
+    indexes:
+      - [status]
+      - [kind]

@@ -1,0 +1,12 @@
+module: onboarding
+version: "001"
+name: create_onboarding_state
+tables:
+  onboarding_state:
+    kind: GLOBAL
+    columns:
+      completed_at: { type: datetime, nullable: true }
+      seed_retired_at: { type: datetime, nullable: true }
+      shield_reminded_at: { type: datetime, nullable: true }
+      extension_skipped_at: { type: datetime, nullable: true }
+      version: { type: string, length: 16, default: "1" }

@@ -1,0 +1,38 @@
+{
+  "id": "captainai",
+  "name": "Captain AI",
+  "version": "0.1.1",
+  "description": "Captain AI — transcription, sentiment, usage caps, and AI insights.",
+  "implemented": true,
+  "core": false,
+  "depends": ["core", "tenants", "users"],
+  "permissions": [
+    "captainai.read",
+    "captainai.write",
+    "captainai.platform"
+  ],
+  "api": { "prefix": "/api/v1/captainai" },
+  "menuCategories": [
+    { "id": "captain-ai", "label": "Captain AI", "order": 35 }
+  ],
+  "menu": [
+    {
+      "id": "captain-ai-platform",
+      "label": "Captain AI",
+      "category": "system",
+      "order": 44,
+      "path": "/captain-ai",
+      "permission": "captainai.platform",
+      "scope": "platform"
+    },
+    {
+      "id": "captain-ai-tenant",
+      "label": "Activity",
+      "category": "captain-ai",
+      "order": 10,
+      "path": "/captain-ai-tenant",
+      "permission": "captainai.read",
+      "scope": "tenant"
+    }
+  ]
+}

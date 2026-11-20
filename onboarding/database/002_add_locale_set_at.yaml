@@ -1,0 +1,7 @@
+module: onboarding
+version: "002"
+name: add_onboarding_locale_set_at
+alter:
+  - table: onboarding_state
+    add:
+      locale_set_at: { type: string, length: 32, nullable: true }

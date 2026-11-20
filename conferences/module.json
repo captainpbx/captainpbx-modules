@@ -1,0 +1,42 @@
+{
+  "id": "conferences",
+  "name": "Conferences",
+  "version": "0.1.1",
+  "description": "Conference rooms: PINs, directory, live control, mix recording, and reports.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk",
+    "extensions",
+    "moh",
+    "sounds"
+  ],
+  "permissions": [
+    "conferences.read",
+    "conferences.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/conferences"
+  },
+  "menu": [
+    {
+      "id": "conferences",
+      "label": "Conferences",
+      "category": "voice",
+      "order": 35,
+      "path": "/conferences",
+      "permission": "conferences.read",
+      "scope": "tenant"
+    },
+    {
+      "id": "conference-analytics",
+      "label": "Conference Analytics",
+      "category": "insights",
+      "order": 18,
+      "path": "/conference-analytics",
+      "permission": "conferences.read",
+      "scope": "tenant"
+    }
+  ]
+}

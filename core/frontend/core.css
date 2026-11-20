@@ -1,0 +1,200 @@
+/* Core operations dashboard - owned by the core module */
+.ops-dash {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+
+.ops-dash-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1.25rem;
+}
+
+.ops-kicker {
+  margin: 0 0 0.25rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+  color: var(--captain-color-accent);
+  font-weight: 600;
+}
+
+.ops-dash h1 {
+  margin: 0 0 0.4rem;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+}
+
+.ops-overall {
+  min-width: 10rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--captain-radius-lg);
+  border: 1px solid var(--captain-color-line);
+  background: var(--captain-color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.ops-overall span,
+.ops-overall small {
+  color: var(--captain-color-muted);
+  font-size: 0.8rem;
+}
+
+.ops-overall strong {
+  font-size: 1.35rem;
+  letter-spacing: 0.04em;
+}
+
+.ops-overall.is-ok {
+  border-color: color-mix(in srgb, var(--captain-color-accent) 55%, var(--captain-color-line));
+}
+
+.ops-overall.is-warn {
+  border-color: var(--captain-color-warning);
+}
+
+.ops-overall.is-bad {
+  border-color: var(--captain-color-danger);
+}
+
+.ops-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.ops-stats article {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-lg);
+  background: var(--captain-color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.ops-stats span,
+.ops-stats small {
+  color: var(--captain-color-muted);
+  font-size: 0.8rem;
+}
+
+.ops-stats strong {
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+
+.ops-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.ops-card {
+  border: 1px solid var(--captain-color-line);
+  background: var(--captain-color-surface);
+  border-radius: var(--captain-radius-lg);
+  padding: 1rem 1.1rem 1.15rem;
+}
+
+.ops-card-wide {
+  grid-column: 1 / -1;
+}
+
+.ops-card h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--captain-color-text);
+}
+
+.ops-hint,
+.ops-empty {
+  margin: 0 0 0.75rem;
+  color: var(--captain-color-muted);
+  font-size: 0.88rem;
+}
+
+.ops-status-list,
+.ops-alert-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.ops-status-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.75rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-bg);
+}
+
+.ops-status-list small {
+  grid-column: 1 / -1;
+  color: var(--captain-color-muted);
+  font-size: 0.8rem;
+}
+
+.ops-status-list em {
+  font-style: normal;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+
+.ops-status-list li.is-ok em {
+  color: var(--captain-color-accent);
+}
+
+.ops-status-list li.is-warn em {
+  color: var(--captain-color-warning);
+}
+
+.ops-status-list li.is-bad em {
+  color: var(--captain-color-danger);
+}
+
+.ops-status-list li.is-muted em {
+  color: var(--captain-color-muted);
+}
+
+.ops-alert-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-bg);
+  border-left: 3px solid var(--captain-color-line);
+}
+
+.ops-alert-list li.severity-warning {
+  border-left-color: var(--captain-color-warning);
+}
+
+.ops-alert-list li.severity-critical {
+  border-left-color: var(--captain-color-danger);
+}
+
+.ops-alert-list li span {
+  color: var(--captain-color-muted);
+  font-size: 0.88rem;
+}
+
+@media (max-width: 800px) {
+  .ops-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "captainpbx/module-webrtc",
+  "description": "CaptainPBX WebRTC softphone module (design)",
+  "type": "library",
+  "license": "AGPL-3.0-or-later",
+  "autoload": {
+    "psr-4": {
+      "CaptainPbx\\Modules\\Webrtc\\": "backend/"
+    }
+  }
+}

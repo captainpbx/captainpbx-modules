@@ -1,0 +1,22 @@
+{
+  "id": "vault",
+  "name": "Captain Vault",
+  "version": "0.1.1",
+  "description": "Captain Vault — Backup & Restore. Platform destinations, schedules, encrypted off-box backups, restore.",
+  "implemented": true,
+  "core": false,
+  "depends": ["core"],
+  "permissions": ["vault.read", "vault.write"],
+  "api": { "prefix": "/api/v1/vault" },
+  "menu": [
+    {
+      "id": "captain-vault",
+      "label": "Captain Vault",
+      "category": "system",
+      "order": 42,
+      "path": "/captain-vault",
+      "permission": "vault.read",
+      "scope": "platform"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "action.save_route": "Enregistrer la route",
+  "help.called_number_as_delivered_by_the_trunk_leave_em": "Numéro à faire correspondre depuis un trunk ou lorsqu’un téléphone compose ces chiffres. Laissez vide pour correspondre à tout numéro restant de ce tenant (à utiliser avec parcimonie).",
+  "help.disabled_routes_are_ignored_until_you_enable_the": "Les routes désactivées sont ignorées jusqu’à ce que vous les réactiviez.",
+  "help.lower_numbers_are_preferred_when_several_routes_": "Les numéros plus bas sont préférés lorsque plusieurs routes pourraient correspondre au même DID. Utilisez des routes à priorité CID pour les appelants VIP.",
+  "help.optional_label_in_the_inbound_list_e_g_main_supp": "Libellé optionnel dans la liste entrante (p. ex. Principal, Support).",
+  "help.optional_only_match_calls_from_this_caller_id_le": "Optionnel. Ne correspond qu’aux appels de cet identifiant d’appelant. Laissez vide pour accepter tout appelant sur ce DID.",
+  "help.override_call_recording_for_this_did_inherit_kee": "Remplacer l’enregistrement d’appel pour ce DID. Hériter conserve la valeur par défaut de l’extension ou du système.",
+  "help.when_enabled_this_route_is_preferred_when_the_ca": "Lorsque c’est activé, cette route est préférée si l’identifiant d’appelant correspond, même s’il existe une autre route DID seule.",
+  "label.caller_id_match": "Correspondance d’identifiant d’appelant",
+  "label.cid_priority": "Priorité CID",
+  "label.did_match": "Correspondance DID",
+  "label.name": "Nom",
+  "label.priority": "Priorité",
+  "label.recording": "Enregistrement",
+  "label.status": "Statut",
+  "nav.inbound": "Entrant",
+  "page.lede": "Lorsqu’un DID arrive sur un trunk, faites-le correspondre (et éventuellement l’identifiant d’appelant) et envoyez l’appel vers une destination. Les catégories s’étendent à mesure que des modules comme IVR ou files d’attente sont installés.",
+  "page.title": "Entrant",
+  "page.title_2": "Aucune route entrante",
+  "placeholder.e_g_14155550100": "p. ex. +14155550100",
+  "toast.inbound_route_deleted": "Route entrante supprimée"
+}

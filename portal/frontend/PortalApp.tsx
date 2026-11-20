@@ -1,0 +1,409 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, type AuthUser } from '@captaincore/api';
+import { BrandMark } from '@captaincore/Brand';
+import { AppFooter } from '@captaincore/Footer';
+import { IconCalls, IconConference, IconContacts, IconDashboard, IconGroups, IconHeadset, IconRecording, IconSettings, IconVoicemail, IconWatch } from '@captaincore/icons';
+import { useT } from '@captaincore/i18n';
+import { UserProfile } from '@captaincore/UserProfile';
+import { PortalPluginWidgets } from '@captaincore/plugins';
+import { PortalBanner as EmergencyBanner } from '@modules/captaincode/frontend/PortalBanner';
+import { ScreenPopCard } from '@modules/captainconnect/frontend/ScreenPopCard';
+import { Alert, BootSplash, useToast } from '@captaincore/ui';
+import { PortalDirectoryPage } from '@modules/directory/frontend/PortalDirectoryPage';
+import { ParkedCallsPanel } from '@modules/parking/frontend/ParkedCallsPanel';
+import { IncomingCallCard } from './IncomingCallCard';
+import { InCallBar } from './InCallBar';
+import { PortalCallsPage } from './PortalCallsPage';
+import { PortalHomePage } from './PortalHomePage';
+import { PortalPhonePage } from './PortalPhonePage';
+import { PortalPhoneProvider, usePortalPhone } from './PortalPhone';
+import { PortalQueuesPage } from './PortalQueuesPage';
+import { PortalSettingsPage } from './PortalSettingsPage';
+import { PortalWallboardPage } from './PortalWallboardPage';
+import { PortalVoicemailPage } from './PortalVoicemailPage';
+import { PortalRecordingsPage } from '@modules/recordings/frontend/PortalRecordingsPage';
+import { PortalConferencePage } from '@modules/conferences/frontend/PortalConferencePage';
+import { isWallboardDisplay, portalPage, portalPresence } from './portalUser';
+import type { PortalExtension, PortalHome } from './types';
+import { usePortalPresence } from './usePortalPresence';
+import { usePortalParkedCalls } from './usePortalParkedCalls';
+import { applyPhoneLoad } from './portalLoadTune';
+import { VOICEMAIL_CHANGED } from './voicemailEvents';
+import { partyLabel } from './format';
+import { pickupParkedCall } from './pickupParked';
+import './portal.css';
+import './portal-desk.css';
+import './portal-wallboard.css';
+
+export const routePath = '/portal';
+
+type Props = {
+  user: AuthUser;
+  page: string;
+  onGo: (path: string) => void;
+  onLogout: () => void;
+};
+
+const NAV = [
+  { path: '/portal', key: 'nav.home', Icon: IconDashboard, needsExt: false, permission: '' },
+  { path: '/portal/phone', key: 'nav.phone', Icon: IconHeadset, needsExt: true, permission: '' },
+  { path: '/portal/queues', key: 'nav.queues', Icon: IconGroups, needsExt: true, permission: '' },
+  { path: '/portal/wallboard', key: 'nav.wallboard', Icon: IconWatch, needsExt: false, permission: '' },
+  { path: '/portal/directory', key: 'nav.directory', Icon: IconContacts, needsExt: false, permission: '' },
+  { path: '/portal/calls', key: 'nav.calls', Icon: IconCalls, needsExt: false, permission: '' },
+  { path: '/portal/voicemail', key: 'nav.voicemail', Icon: IconVoicemail, needsExt: false, permission: '' },
+  { path: '/portal/recordings', key: 'nav.recordings', Icon: IconRecording, needsExt: false, permission: 'recordings.read' },
+  { path: '/portal/conferences', key: 'nav.conferences', Icon: IconConference, needsExt: false, permission: '' },
+  { path: '/portal/settings', key: 'nav.settings', Icon: IconSettings, needsExt: false, permission: '' },
+] as const;
+
+function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (dnd: boolean) => void }) {
+  const t = useT('portal');
+  const tp = useT('parking');
+  const toast = useToast();
+  const phone = usePortalPhone();
+  const parked = usePortalParkedCalls();
+  const [pickupBusy, setPickupBusy] = useState(false);
+  const [home, setHome] = useState<PortalHome | null>(null);
+  const [homeError, setHomeError] = useState(false);
+  const [prefill, setPrefill] = useState('');
+  const startedPhone = useRef(false);
+  const toastedVoicemail = useRef<Set<string>>(new Set());
+  const current = portalPage(page);
+  const displayBoard = isWallboardDisplay();
+
+  const reload = useCallback(async () => {
+    const res = await api('GET', '/api/v1/portal/home');
+    if (res.ok) {
+      const data = res.data as unknown as PortalHome;
+      applyPhoneLoad(data.phone_load);
+      setHome(data);
+      setHomeError(false);
+      return;
+    }
+    setHomeError(true);
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  // Feature codes update MariaDB via AMI; keep portal call-handling in sync even if WS drops.
+  useEffect(() => {
+    const tick = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') {
+        return;
+      }
+      void reload();
+    }, 8000);
+    return () => window.clearInterval(tick);
+  }, [reload]);
+
+  useEffect(() => {
+    function onVoicemail(ev: Event): void {
+      const detail = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
+      const messageId = typeof detail.message_id === 'string' ? detail.message_id : '';
+      if (messageId !== '' && toastedVoicemail.current.has(messageId)) {
+        void reload();
+        return;
+      }
+      if (messageId !== '') {
+        toastedVoicemail.current.add(messageId);
+      }
+      const caller =
+        (typeof detail.caller_name === 'string' && detail.caller_name.trim() !== ''
+          ? detail.caller_name
+          : null) ||
+        (typeof detail.caller_id === 'string' && detail.caller_id.trim() !== '' ? detail.caller_id : null) ||
+        t('vm.notify_unknown');
+      toast.info(t('vm.notify_title'), t('vm.notify_body', { caller }));
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          const n = new Notification(t('vm.notify_title'), {
+            body: t('vm.notify_body', { caller }),
+            tag: typeof detail.message_id === 'string' ? `vm-${detail.message_id}` : 'voicemail',
+          });
+          n.onclick = () => {
+            window.focus();
+            onGo('/portal/voicemail');
+            n.close();
+          };
+        } catch {
+          /* ignore */
+        }
+      }
+      void reload();
+    }
+    function onVoicemailChanged(ev: Event): void {
+      const unread = (ev as CustomEvent<{ unread?: number }>).detail?.unread;
+      if (typeof unread === 'number' && unread >= 0) {
+        setHome((prev) => (prev ? { ...prev, unread_voicemail: unread } : prev));
+      }
+      void reload();
+    }
+    function onExtensionFeatures(ev: Event): void {
+      const detail = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
+      setHome((prev) => {
+        if (!prev?.extension) {
+          return prev;
+        }
+        const next: PortalExtension = {
+          ...prev.extension,
+          dnd: Boolean(detail.dnd),
+          fwd_always: typeof detail.fwd_always === 'string' ? detail.fwd_always : prev.extension.fwd_always,
+        };
+        return { ...prev, extension: next };
+      });
+    }
+    window.addEventListener('captain:voicemail:deposited', onVoicemail);
+    window.addEventListener(VOICEMAIL_CHANGED, onVoicemailChanged);
+    window.addEventListener('captain:extension:features', onExtensionFeatures);
+    return () => {
+      window.removeEventListener('captain:voicemail:deposited', onVoicemail);
+      window.removeEventListener(VOICEMAIL_CHANGED, onVoicemailChanged);
+      window.removeEventListener('captain:extension:features', onExtensionFeatures);
+    };
+  }, [onGo, reload, t, toast]);
+
+  useEffect(() => {
+    onDnd(Boolean(home?.extension?.dnd));
+  }, [home?.extension?.dnd, onDnd]);
+
+  useEffect(() => {
+    if (home && home.extension === null && (current === '/portal/phone' || current === '/portal/queues')) {
+      onGo('/portal');
+    }
+    if (home) {
+      const canWall = home.queue_desk === 'supervisor' || home.queue_desk === 'both';
+      if (current === '/portal/wallboard' && !canWall) {
+        onGo('/portal');
+      }
+    }
+  }, [home, current, onGo]);
+
+  useEffect(() => {
+    if (startedPhone.current || !home?.extension) {
+      return;
+    }
+    startedPhone.current = true;
+    void phone.enable();
+  }, [home?.extension, phone]);
+
+  async function patchFeatures(patch: Partial<PortalExtension>): Promise<void> {
+    const res = await api('PATCH', '/api/v1/portal/features', patch as Record<string, unknown>);
+    if (res.ok && res.data.extension) {
+      setHome((prev) => (prev ? { ...prev, extension: res.data.extension as PortalExtension } : prev));
+      return;
+    }
+    toast.error(t('feat.save_failed'));
+  }
+
+  function goPhone(num?: string): void {
+    setPrefill(num ?? '');
+    onGo('/portal/phone');
+  }
+
+  const ext = home?.extension ?? null;
+  const who = partyLabel(ext?.display_name, ext?.number) || user.username;
+  const tenantLabel = home?.tenant.name || home?.tenant.slug || home?.tenant.sip_domain || '';
+  const phoneLive = phone.status === 'registered';
+  const phoneLabel =
+    phone.status === 'reconnecting'
+      ? t('status.reconnecting')
+      : phone.status === 'enabling'
+        ? t('status.enabling')
+        : phoneLive
+          ? t('status.registered')
+          : t('status.offline');
+  const presenceHook = usePortalPresence(home !== null);
+  const presence = portalPresence({
+    dnd: Boolean(ext?.dnd),
+    inCall: phone.call !== null,
+    phoneStatus: phone.status,
+    sipRegistered: Boolean(ext?.registered),
+    declared: presenceHook.mine?.state ?? null,
+  });
+  const presenceLabel = presenceHook.mine?.custom_label || t(`presence.${presence}`);
+  const canWall = home?.queue_desk === 'supervisor' || home?.queue_desk === 'both';
+
+  return (
+    <div className={`portal-shell${displayBoard ? ' is-display' : ''}`}>
+      <header className="portal-top">
+        <div className="portal-top-id">
+          <BrandMark variant="compact" />
+          <div className="portal-ext">
+            <strong>{who}</strong>
+            <small>{tenantLabel}</small>
+          </div>
+          <div className="portal-header-chips">
+            <button
+              type="button"
+              className={`portal-chip is-${presence}${presenceHook.saving ? ' is-saving' : ''}`}
+              onClick={() => onGo('/portal/settings')}
+              aria-busy={presenceHook.saving || undefined}
+              aria-label={`${t('header.presence')}: ${presenceHook.saving ? t('presence.saving') : presenceLabel}`}
+            >
+              {presenceHook.saving ? (
+                <span className="ax-spinner" aria-hidden="true" />
+              ) : (
+                <span className="portal-chip-dot" aria-hidden="true" />
+              )}
+              <span className="portal-chip-copy">
+                <small>{t('header.presence')}</small>
+                <strong>{presenceHook.saving ? t('presence.saving') : presenceLabel}</strong>
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`portal-chip is-phone-${phone.status}`}
+              onClick={() => onGo('/portal/phone')}
+              aria-label={`${t('header.phone')}: ${phoneLabel}`}
+            >
+              <span className="portal-chip-dot" aria-hidden="true" />
+              <span className="portal-chip-copy">
+                <small>{t('header.phone')}</small>
+                <strong>{phoneLabel}</strong>
+              </span>
+            </button>
+          </div>
+        </div>
+        <div className="portal-top-tools">
+          <UserProfile user={user} who={who} onLogout={onLogout} />
+        </div>
+      </header>
+      <div className="portal-body">
+        <nav className="portal-nav" aria-label={t('title')}>
+          {NAV.filter((item) => {
+            if (item.needsExt && ext === null) {
+              return false;
+            }
+            if (item.path === '/portal/wallboard') {
+              return canWall;
+            }
+            return item.permission === '' || (user.permissions ?? []).includes(item.permission);
+          }).map((item) => (
+            <button
+              key={item.path}
+              type="button"
+              className={`portal-nav-btn${current === item.path ? ' is-active' : ''}`}
+              onClick={() => onGo(item.path)}
+            >
+              <item.Icon />
+              <span>{t(item.key)}</span>
+              {item.path === '/portal/voicemail' && (home?.unread_voicemail ?? 0) > 0 ? (
+                <span className="portal-nav-badge">{home?.unread_voicemail}</span>
+              ) : null}
+            </button>
+          ))}
+        </nav>
+        <main className="portal-main">
+          <EmergencyBanner />
+          <ScreenPopCard />
+          <PortalPluginWidgets />
+          {home === null ? (
+            homeError ? (
+              <Alert>{t('home.load_failed')}</Alert>
+            ) : (
+              <BootSplash embed />
+            )
+          ) : current === '/portal/phone' ? (
+            <PortalPhonePage
+              home={home}
+              prefill={prefill}
+              presenceByExt={presenceHook.byExtension}
+              onGoVoicemail={() => onGo('/portal/voicemail')}
+            />
+          ) : current === '/portal/calls' ? (
+            <PortalCallsPage myNumber={ext?.number ?? ''} onDial={goPhone} />
+          ) : current === '/portal/directory' ? (
+            <PortalDirectoryPage onDial={goPhone} presenceByExt={presenceHook.byExtension} />
+          ) : current === '/portal/queues' ? (
+            <PortalQueuesPage
+              liveQueues={presenceHook.liveQueues}
+              presenceByExt={presenceHook.byExtension}
+              connected={presenceHook.connected}
+            />
+          ) : current === '/portal/wallboard' ? (
+            <PortalWallboardPage
+              liveQueues={presenceHook.liveQueues}
+              connected={presenceHook.connected}
+              display={displayBoard}
+            />
+          ) : current === '/portal/voicemail' ? (
+            <PortalVoicemailPage />
+          ) : current === '/portal/recordings' ? (
+            <PortalRecordingsPage />
+          ) : current === '/portal/conferences' ? (
+            <PortalConferencePage />
+          ) : current === '/portal/settings' ? (
+            <PortalSettingsPage
+              extension={ext}
+              onToggle={patchFeatures}
+              presence={presenceHook.mine}
+              savingPresence={presenceHook.saving}
+              onPresence={(p) => presenceHook.setMine(p)}
+            />
+          ) : (
+            <PortalHomePage
+              home={home}
+              onGoCalls={() => onGo('/portal/calls')}
+              onGoVoicemail={() => onGo('/portal/voicemail')}
+              onGoSettings={() => onGo('/portal/settings')}
+              parkedSlots={parked.slots}
+              parkedCalls={parked.calls}
+              pickupBusy={pickupBusy}
+              onPickupParked={(slot) => {
+                void (async () => {
+                  setPickupBusy(true);
+                  try {
+                    const result = await pickupParkedCall(phone, slot);
+                    if (result === 'offline') {
+                      toast.error(tp('live.phone_offline'));
+                    }
+                  } finally {
+                    setPickupBusy(false);
+                  }
+                })();
+              }}
+            />
+          )}
+        </main>
+      </div>
+      {displayBoard ? null : <AppFooter />}
+      {displayBoard ? null : <IncomingCallCard line={ext?.number ?? ''} />}
+      {displayBoard ? null : (
+        <InCallBar parkedBoardVisible={current === '/portal/phone' || current === '/portal'} />
+      )}
+      {displayBoard || current === '/portal/phone' || current === '/portal' || Boolean(phone.call) || phone.calls.length > 0 ? null : (
+        <ParkedCallsPanel
+          variant="banner"
+          slots={parked.slots}
+          calls={parked.calls}
+          pickupBusy={pickupBusy}
+          onPickup={(slot) => {
+            void (async () => {
+              setPickupBusy(true);
+              try {
+                const result = await pickupParkedCall(phone, slot);
+                if (result === 'offline') {
+                  toast.error(tp('live.phone_offline'));
+                }
+              } finally {
+                setPickupBusy(false);
+              }
+            })();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+export function PortalApp(props: Props) {
+  const [dnd, setDnd] = useState(false);
+  return (
+    <PortalPhoneProvider dnd={dnd}>
+      <PortalChrome {...props} onDnd={setDnd} />
+    </PortalPhoneProvider>
+  );
+}

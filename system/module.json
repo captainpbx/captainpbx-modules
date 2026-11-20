@@ -1,0 +1,30 @@
+{
+  "id": "system",
+  "name": "System",
+  "version": "1.0.1",
+  "description": "Health: Asterisk, MariaDB, Redis, Nginx, PHP-FPM, disk, memory, CPU. Captain Update Center manages modules and Debian OS packages.",
+  "implemented": true,
+  "core": true,
+  "depends": [
+    "core"
+  ],
+  "permissions": [
+    "system.health.read",
+    "system.modules.read",
+    "system.modules.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/system"
+  },
+  "menu": [
+    {
+      "id": "system-modules",
+      "label": "Captain Update Center",
+      "category": "system",
+      "order": 50,
+      "path": "/system/modules",
+      "permission": "system.modules.read",
+      "scope": "platform"
+    }
+  ]
+}

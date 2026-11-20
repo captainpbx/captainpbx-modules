@@ -1,0 +1,303 @@
+openapi: 3.1.0
+info:
+  title: Call recordings API
+  version: 1.0.0
+  description: CaptainPBX Call recordings module REST API (fragment).
+tags:
+  - name: recordings
+    description: Call recordings
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived access JWT from POST /api/v1/auth/token/refresh or SPA login.
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        fields:
+          type: object
+          additionalProperties: true
+    Ulid:
+      type: string
+      pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+
+paths:
+
+  /api/v1/recordings:
+    get:
+      summary: Call recordings report
+      tags: [recordings]
+      x-captain-permission: recordings.read
+      x-captain-access:
+        resource: recordings
+        level: read
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+
+    delete:
+      summary: Delete recordings
+      tags: [recordings]
+      x-captain-permission: recordings.write
+      x-captain-access:
+        resource: recordings
+        level: write
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: ids or filters
+
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+
+  /api/v1/recordings/cloud:
+    put:
+      summary: Configure cloud recording storage
+      tags: [recordings]
+      x-captain-permission: recordings.admin
+      x-captain-access:
+        resource: recordings
+        level: admin
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: Request payload
+
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+
+  /api/v1/recordings/summary:
+    get:
+      summary: Cached glance totals and charts
+      tags: [recordings]
+      x-captain-permission: recordings.read
+      x-captain-access:
+        resource: recordings
+        level: read
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Storage, direction, status, and volume from the recording index (not a disk scan)
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /api/v1/recordings/files:
+    get:
+      summary: Indexed file list
+      tags: [recordings]
+      x-captain-permission: recordings.read
+      x-captain-access:
+        resource: recordings
+        level: read
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /api/v1/recordings/settings:
+    get:
+      summary: Archive and cloud settings
+      tags: [recordings]
+      x-captain-permission: recordings.admin
+      x-captain-access:
+        resource: recordings
+        level: admin
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    put:
+      summary: Save archive settings
+      tags: [recordings]
+      x-captain-permission: recordings.admin
+      x-captain-access:
+        resource: recordings
+        level: admin
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /api/v1/recordings/{linkedid}:
+    get:
+      summary: Stream recording audio
+      tags: [recordings]
+      x-captain-permission: recordings.read
+      x-captain-access:
+        resource: recordings
+        level: read
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: linkedid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: WAV audio
+          content:
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+

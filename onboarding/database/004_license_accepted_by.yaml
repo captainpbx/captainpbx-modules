@@ -1,0 +1,8 @@
+module: onboarding
+version: "004"
+name: add_onboarding_license_accepted_by
+alter:
+  - table: onboarding_state
+    add:
+      license_accepted_by_id: { type: string, length: 26, nullable: true }
+      license_accepted_by: { type: string, length: 190, nullable: true }

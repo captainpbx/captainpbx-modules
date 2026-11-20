@@ -1,0 +1,401 @@
+/* TV wallboard - Figma tile board, live numbers, light + dark. */
+
+.portal-tv {
+  --tv-bg: #030508;
+  --tv-card: #0e1420;
+  --tv-line: #1a2540;
+  --tv-muted: #64748b;
+  --tv-fg: #e2e8f0;
+  --tv-good: #10b981;
+  --tv-warn: #f59e0b;
+  --tv-hot: #ef4444;
+  --tv-cyan: #00c8ff;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--tv-bg);
+  color: var(--tv-fg);
+}
+
+html[data-theme='light'] .portal-tv {
+  --tv-bg: #eef2f7;
+  --tv-card: #ffffff;
+  --tv-line: #d5deea;
+  --tv-muted: #64748b;
+  --tv-fg: #0d1b2a;
+  --tv-good: #059669;
+  --tv-warn: #d97706;
+  --tv-hot: #dc2626;
+  --tv-cyan: #0891b2;
+}
+
+.portal-tv .is-good { color: var(--tv-good); }
+.portal-tv .is-warn { color: var(--tv-warn); }
+.portal-tv .is-hot { color: var(--tv-hot); }
+.portal-tv .is-cyan { color: var(--tv-cyan); }
+.portal-tv .is-muted { color: var(--tv-muted); }
+
+.portal-tv-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1.5rem;
+  border-bottom: 1px solid var(--tv-line);
+  flex-shrink: 0;
+}
+
+.portal-tv-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.portal-tv-kicker h1 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--tv-muted);
+}
+
+.portal-tv-kicker small {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tv-good);
+}
+
+.portal-tv-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--tv-muted);
+}
+
+.portal-tv-dot.is-live {
+  background: var(--tv-hot);
+  animation: portal-tv-pulse 1.5s infinite;
+}
+
+.portal-tv-link {
+  border: 1px solid var(--tv-line);
+  background: transparent;
+  color: var(--tv-muted);
+  border-radius: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  font: inherit;
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+
+.portal-tv-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  cursor: help;
+}
+
+.portal-tv-clock-label,
+.portal-tv-pbx-label {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tv-muted);
+}
+
+.portal-tv-clock time {
+  font-family: var(--captain-font-mono);
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.portal-tv-date {
+  font-family: var(--captain-font-mono);
+  font-size: 0.75rem;
+  color: var(--tv-muted);
+}
+
+.portal-tv-pbx {
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.12rem;
+  min-width: 0;
+  cursor: help;
+}
+
+.portal-tv-pbx.is-empty {
+  cursor: default;
+}
+
+.portal-tv-pbx time {
+  font-family: var(--captain-font-mono);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.portal-tv-clock .portal-tv-zone,
+.portal-tv-zone {
+  font-family: var(--captain-font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--tv-muted);
+}
+
+.portal-tv-hero {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--tv-line);
+  border-bottom: 1px solid var(--tv-line);
+  flex-shrink: 0;
+}
+
+.portal-tv-hero > div {
+  background: var(--tv-bg);
+  padding: 1rem 1.2rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.portal-tv-hero span,
+.portal-tv-metrics span {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tv-muted);
+}
+
+.portal-tv-hero strong {
+  font-family: var(--captain-font-mono);
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.portal-tv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.65rem;
+  padding: 0.9rem 1.1rem;
+  overflow: auto;
+  flex: 1;
+  align-content: start;
+}
+
+.portal-tv-tile {
+  padding: 0.9rem 1.1rem 1rem;
+  border: 1px solid var(--tv-line);
+  border-radius: 0.65rem;
+  background: var(--tv-card);
+  transition: border-color 0.4s, background 0.4s, box-shadow 0.4s;
+}
+
+.portal-tv-tile.has-wait,
+.portal-tv-tile.is-heat-warn {
+  border-color: color-mix(in srgb, var(--tv-warn) 45%, var(--tv-line));
+}
+
+.portal-tv-tile.is-heat-warn {
+  background: color-mix(in srgb, var(--tv-warn) 9%, var(--tv-card));
+}
+
+.portal-tv-tile.is-heat-hot {
+  background: color-mix(in srgb, var(--tv-hot) 8%, var(--tv-card));
+  border-color: color-mix(in srgb, var(--tv-hot) 50%, var(--tv-line));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tv-hot) 30%, transparent);
+}
+
+.portal-tv-tile.is-focus {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tv-hot) 45%, transparent);
+}
+
+.portal-tv-tile > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.portal-tv-tile > header strong {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.portal-tv-tile.is-heat-hot > header strong {
+  color: #fca5a5;
+}
+
+html[data-theme='light'] .portal-tv-tile.is-heat-hot > header strong {
+  color: var(--tv-hot);
+}
+
+.portal-tv-tile.is-heat-warn > header strong {
+  color: color-mix(in srgb, var(--tv-warn) 85%, var(--tv-fg));
+}
+
+.portal-tv-tile > header span,
+.portal-tv-tile > header small {
+  display: block;
+  color: var(--tv-muted);
+  font-family: var(--captain-font-mono);
+  font-size: 0.62rem;
+}
+
+.portal-tv-tile > header em {
+  font-style: normal;
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tv-hot);
+  border: 1px solid color-mix(in srgb, var(--tv-hot) 35%, var(--tv-line));
+  border-radius: 0.2rem;
+  padding: 0.12rem 0.35rem;
+}
+
+.portal-tv-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0.55rem 0.5rem;
+}
+
+.portal-tv-metrics strong {
+  display: block;
+  font-family: var(--captain-font-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.portal-tv-metrics strong.is-lg {
+  font-size: 1.65rem;
+}
+
+.portal-tv-hero strong.is-flash,
+.portal-tv-metrics strong.is-flash {
+  animation: portal-tv-flash 0.7s ease;
+}
+
+.portal-tv-bar {
+  margin-top: 0.75rem;
+  height: 0.2rem;
+  border-radius: 99px;
+  background: var(--tv-line);
+  overflow: hidden;
+}
+
+.portal-tv-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--tv-good);
+  transition: width 0.5s ease;
+}
+
+.portal-tv-bar span.is-warn { background: var(--tv-warn); }
+.portal-tv-bar span.is-hot { background: var(--tv-hot); }
+
+.portal-tv-ticker {
+  border-top: 1px solid var(--tv-line);
+  overflow: hidden;
+  padding: 0.85rem 0;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--tv-card) 70%, var(--tv-bg));
+}
+
+.portal-tv-ticker-track {
+  display: flex;
+  align-items: center;
+  gap: 3rem;
+  width: max-content;
+  animation: portal-tv-ticker 36s linear infinite;
+  font-family: var(--captain-font-mono);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--tv-muted);
+}
+
+.portal-tv-ticker-track b { color: var(--tv-fg); }
+.portal-tv-ticker-track i {
+  font-style: normal;
+  margin-left: 1.4rem;
+  color: var(--tv-line);
+}
+
+.portal-tv.is-display .portal-tv-clock time {
+  font-size: 2.2rem;
+}
+
+.portal-tv.is-display .portal-tv-hero strong {
+  font-size: 2.6rem;
+}
+
+.portal-tv.is-display .portal-tv-grid {
+  grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr));
+  gap: 0.8rem;
+}
+
+.portal-tv.is-display .portal-tv-ticker {
+  padding: 1.05rem 0;
+}
+
+.portal-tv.is-display .portal-tv-ticker-track {
+  font-size: 1.25rem;
+  gap: 3.4rem;
+}
+
+@keyframes portal-tv-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tv-hot) 55%, transparent); }
+  50% { box-shadow: 0 0 0 5px transparent; }
+}
+
+@keyframes portal-tv-flash {
+  0% { transform: scale(1.12); filter: brightness(1.35); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes portal-tv-ticker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@media (max-width: 1100px) {
+  .portal-tv-hero {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .portal-tv-clock time {
+    font-size: 1.35rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-tv-dot,
+  .portal-tv-ticker-track,
+  .portal-tv-hero strong.is-flash,
+  .portal-tv-metrics strong.is-flash {
+    animation: none;
+  }
+}

@@ -1,0 +1,15 @@
+module: auth
+version: "005"
+name: create_auth_mfa_backup_codes
+tables:
+  auth_mfa_backup_codes:
+    kind: GLOBAL
+    columns:
+      auth_account_id: { type: ulid }
+      code_hash: { type: string, length: 128 }
+      used_at: { type: datetime, nullable: true }
+    indexes:
+      - [auth_account_id]
+      - [auth_account_id, used_at]
+    foreign:
+      - { column: auth_account_id, table: auth_accounts, ref: id }

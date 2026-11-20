@@ -1,0 +1,9 @@
+module: settings
+version: "001"
+name: create_settings_platform
+tables:
+  settings_platform:
+    kind: SYSTEM
+    columns:
+      product_name: { type: string, length: 128 }
+      logo_path: { type: string, length: 255, nullable: true }

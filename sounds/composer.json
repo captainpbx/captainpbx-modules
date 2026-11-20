@@ -1,0 +1,8 @@
+{
+  "name": "captainpbx/module-sounds",
+  "description": "CaptainPBX Sounds: prompts, announcements, and language packs",
+  "type": "library",
+  "license": "AGPL-3.0-or-later",
+  "require": { "php": "^8.4", "captainpbx/captaincore": "*" },
+  "autoload": { "psr-4": { "CaptainPbx\\Modules\\Sounds\\": "backend/" } }
+}

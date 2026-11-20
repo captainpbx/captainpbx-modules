@@ -1,0 +1,8 @@
+{
+  "action.create_sip_endpoint": "创建 SIP 终端",
+  "page.lede": "每个设备一个 PJSIP 终端，按分机命名（例如 acme-1001-1）。Apply 会写入 Asterisk 配置。密钥仅显示一次。",
+  "page.title": "设备",
+  "toast.apply_failed": "应用失败",
+  "toast.pjsip_applied": "PJSIP 已应用",
+  "toast.sip_endpoint_created": "SIP 终端已创建"
+}

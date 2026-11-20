@@ -1,0 +1,9 @@
+module: extensions
+version: "004"
+name: extension_fmfm
+alter:
+  - table: extensions_extensions
+    add:
+      fmfm_enabled: { type: boolean, default: false }
+      fmfm_strategy: { type: string, length: 16, default: hunt }
+      fmfm_list: { type: string, length: 255, nullable: true }

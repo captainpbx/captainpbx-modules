@@ -1,0 +1,30 @@
+{
+  "id": "businesshours",
+  "name": "Business Hours",
+  "version": "0.1.1",
+  "description": "Schedules and open/closed routing profiles for inbound, IVR, and other destinations.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk"
+  ],
+  "permissions": [
+    "businesshours.read",
+    "businesshours.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/businesshours"
+  },
+  "menu": [
+    {
+      "id": "businesshours",
+      "label": "Business Hours",
+      "category": "voice",
+      "order": 25,
+      "path": "/businesshours",
+      "permission": "businesshours.read",
+      "scope": "tenant"
+    }
+  ]
+}

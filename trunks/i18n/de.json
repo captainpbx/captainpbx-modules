@@ -1,0 +1,18 @@
+{
+  "action.save_trunk": "Trunk speichern",
+  "help.internal_memo_for_operators_not_sent_to_the_carr": "Interne Notiz für Betreiber. Wird nicht an den Carrier gesendet.",
+  "help.required_for_ip_auth_one_ip_or_cidr_per_line_so_": "Erforderlich für IP-Auth. Eine IP oder CIDR pro Zeile, damit eingehende INVITEs diesen Trunk treffen.",
+  "help.reveal_the_stored_secret_or_rotate_to_a_new_rand": "Gespeichertes Geheimnis anzeigen oder auf ein neues zufälliges rotieren. Für ein eigenes Geheimnis Express verwenden.",
+  "help.sip_password_stored_encrypted_never_shown_in_the": "SIP-Passwort. Verschlüsselt gespeichert; in der Listenansicht nie angezeigt.",
+  "label.notes": "Notizen",
+  "label.provider_ips_cidrs": "Anbieter-IPs / CIDRs",
+  "label.secret": "Geheimnis",
+  "label.secret_tools": "Geheimnis-Werkzeuge",
+  "nav.trunks": "Trunks",
+  "page.lede": "SIP-Pfade zu Ihren Carriern. Express für schnellen Start; Erweitert für anbieterspezifische Optionen. Nach dem Speichern Sync & Apply.",
+  "page.title": "Trunks",
+  "page.title_2": "Noch keine Trunks",
+  "placeholder.use_reveal_or_rotate": "Anzeigen oder Rotieren verwenden",
+  "toast.trunk_deleted": "Trunk gelöscht",
+  "toast.trunk_secret_rotated": "Trunk-Geheimnis rotiert"
+}

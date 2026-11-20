@@ -1,0 +1,38 @@
+{
+  "id": "apitokens",
+  "name": "API Tokens",
+  "version": "0.1.1",
+  "description": "Per-tenant developer API tokens with JWT access and rotating refresh.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "auth",
+    "users"
+  ],
+  "permissions": [
+    "api.tokens.read",
+    "api.tokens.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/api-tokens"
+  },
+  "menuCategories": [
+    {
+      "id": "integrations",
+      "label": "Integrations",
+      "order": 36
+    }
+  ],
+  "menu": [
+    {
+      "id": "api-tokens",
+      "label": "System API",
+      "category": "integrations",
+      "order": 10,
+      "path": "/settings/api",
+      "permission": "api.tokens.read",
+      "scope": "tenant"
+    }
+  ]
+}

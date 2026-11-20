@@ -1,0 +1,50 @@
+module: vault
+version: "001"
+name: create_vault_tables
+tables:
+  vault_destinations:
+    kind: SYSTEM
+    columns:
+      name: { type: string, length: 128 }
+      driver: { type: string, length: 32 }
+      config_json: { type: text }
+      secret_enc: { type: text, nullable: true }
+      last_test_ok: { type: string, length: 8, nullable: true }
+      last_test_at: { type: string, length: 32, nullable: true }
+      last_test_error: { type: text, nullable: true }
+      notes: { type: text, nullable: true }
+    indexes:
+      - [driver]
+  vault_schedules:
+    kind: SYSTEM
+    columns:
+      name: { type: string, length: 128 }
+      destination_id: { type: ulid }
+      cron: { type: string, length: 64 }
+      packs_json: { type: text, nullable: true }
+      retention_count: { type: integer, nullable: true }
+      enabled: { type: string, length: 8 }
+      last_run_at: { type: string, length: 32, nullable: true }
+    indexes:
+      - [destination_id]
+      - [enabled]
+  vault_runs:
+    kind: SYSTEM
+    columns:
+      kind: { type: string, length: 32 }
+      status: { type: string, length: 32 }
+      phase: { type: string, length: 32, nullable: true }
+      destination_id: { type: ulid, nullable: true }
+      schedule_id: { type: ulid, nullable: true }
+      remote_prefix: { type: string, length: 255, nullable: true }
+      packs_json: { type: text, nullable: true }
+      progress_json: { type: text, nullable: true }
+      error: { type: text, nullable: true }
+      bytes: { type: integer, nullable: true }
+      started_at: { type: string, length: 32, nullable: true }
+      finished_at: { type: string, length: 32, nullable: true }
+      trigger: { type: string, length: 32, nullable: true }
+    indexes:
+      - [status]
+      - [kind]
+      - [destination_id]

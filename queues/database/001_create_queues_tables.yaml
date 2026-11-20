@@ -1,0 +1,134 @@
+module: queues
+version: "001"
+name: create_queues_tables
+tables:
+  queues:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      number: { type: string, length: 16 }
+      strategy: { type: string, length: 32 }
+      weight: { type: integer }
+      moh_class_id: { type: ulid, nullable: true }
+      ringinuse: { type: boolean }
+      retry: { type: integer }
+      timeout: { type: integer }
+      timeoutrestart: { type: boolean }
+      wrapuptime: { type: integer }
+      memberdelay: { type: integer }
+      maxlen: { type: integer }
+      joinempty: { type: string, length: 32 }
+      leavewhenempty: { type: string, length: 32 }
+      servicelevel: { type: integer }
+      answer: { type: boolean }
+      ring_instead: { type: boolean }
+      reportholdtime: { type: boolean }
+      recording: { type: string, length: 16 }
+      autopause: { type: string, length: 16 }
+      autopausebusy: { type: boolean }
+      autopauseunavail: { type: boolean }
+      autopausedelay: { type: integer }
+      penaltymemberslimit: { type: integer }
+      announce_prompt_id: { type: ulid, nullable: true }
+      announce_frequency: { type: integer }
+      announce_holdtime: { type: string, length: 16 }
+      periodic_announce_prompt_id: { type: ulid, nullable: true }
+      periodic_announce_frequency: { type: integer }
+      cid_prefix: { type: string, length: 64, nullable: true }
+      max_wait: { type: integer }
+      exit_key: { type: string, length: 1, nullable: true }
+      dest_timeout_type: { type: string, length: 64 }
+      dest_timeout_id: { type: ulid, nullable: true }
+      dest_timeout_arg: { type: string, length: 128, nullable: true }
+      dest_full_type: { type: string, length: 64 }
+      dest_full_id: { type: ulid, nullable: true }
+      dest_full_arg: { type: string, length: 128, nullable: true }
+      dest_empty_type: { type: string, length: 64 }
+      dest_empty_id: { type: ulid, nullable: true }
+      dest_empty_arg: { type: string, length: 128, nullable: true }
+      dest_key_type: { type: string, length: 64 }
+      dest_key_id: { type: ulid, nullable: true }
+      dest_key_arg: { type: string, length: 128, nullable: true }
+      penalty_wait: { type: integer }
+      penalty_min: { type: integer }
+      enabled: { type: boolean }
+    unique:
+      - [tenant_id, number]
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, enabled]
+  queue_members:
+    kind: TENANT
+    columns:
+      queue_id: { type: ulid }
+      extension_id: { type: ulid }
+      mode: { type: string, length: 16 }
+      penalty: { type: integer }
+      paused: { type: boolean }
+      paused_reason: { type: string, length: 64, nullable: true }
+      logged_in: { type: boolean }
+      member_name: { type: string, length: 128, nullable: true }
+    unique:
+      - [tenant_id, queue_id, extension_id]
+    indexes:
+      - [tenant_id, queue_id]
+      - [tenant_id, extension_id]
+  queue_pause_reasons:
+    kind: TENANT
+    columns:
+      code: { type: string, length: 32 }
+      label: { type: string, length: 64 }
+      sort: { type: integer }
+    unique:
+      - [tenant_id, code]
+  queue_call_facts:
+    kind: TENANT
+    columns:
+      queue_id: { type: ulid, nullable: true }
+      queue_name: { type: string, length: 64 }
+      uniqueid: { type: string, length: 80 }
+      linkedid: { type: string, length: 80, nullable: true }
+      caller: { type: string, length: 64, nullable: true }
+      agent_interface: { type: string, length: 128, nullable: true }
+      disposition: { type: string, length: 32 }
+      wait_seconds: { type: integer }
+      talk_seconds: { type: integer }
+      position: { type: integer }
+      offered_at: { type: datetime }
+      ended_at: { type: datetime, nullable: true }
+      idempotency_key: { type: string, length: 80 }
+    unique:
+      - [tenant_id, uniqueid, queue_name]
+    indexes:
+      - [tenant_id, offered_at]
+      - [tenant_id, queue_id]
+  queue_attempt_facts:
+    kind: TENANT
+    columns:
+      queue_id: { type: ulid, nullable: true }
+      queue_name: { type: string, length: 64 }
+      uniqueid: { type: string, length: 80 }
+      agent_interface: { type: string, length: 128 }
+      outcome: { type: string, length: 32 }
+      ring_seconds: { type: integer }
+      occurred_at: { type: datetime }
+      idempotency_key: { type: string, length: 80 }
+    unique:
+      - [tenant_id, idempotency_key]
+    indexes:
+      - [tenant_id, uniqueid]
+  queue_member_facts:
+    kind: TENANT
+    columns:
+      queue_id: { type: ulid, nullable: true }
+      queue_name: { type: string, length: 64 }
+      extension_id: { type: ulid, nullable: true }
+      interface: { type: string, length: 128 }
+      kind: { type: string, length: 16 }
+      reason: { type: string, length: 64, nullable: true }
+      occurred_at: { type: datetime }
+      idempotency_key: { type: string, length: 80 }
+    unique:
+      - [tenant_id, idempotency_key]
+    indexes:
+      - [tenant_id, occurred_at]

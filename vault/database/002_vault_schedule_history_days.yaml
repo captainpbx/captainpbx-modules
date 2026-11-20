@@ -1,0 +1,7 @@
+module: vault
+version: "002"
+name: vault_schedule_history_days
+alter:
+  - table: vault_schedules
+    add:
+      history_days: { type: integer, nullable: true }

@@ -1,0 +1,12 @@
+module: asterisk
+version: "003"
+name: create_asterisk_global_sip
+tables:
+  asterisk_global_sip:
+    kind: SYSTEM
+    columns:
+      ice_support: { type: boolean }
+      stun_addr: { type: string, length: 255 }
+      turn_addr: { type: string, length: 255, nullable: true }
+      turn_username: { type: string, length: 128, nullable: true }
+      turn_password_enc: { type: text, nullable: true }

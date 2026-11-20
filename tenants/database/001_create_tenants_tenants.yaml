@@ -1,0 +1,17 @@
+module: tenants
+version: "001"
+name: create_tenants_tenants
+tables:
+  tenants_tenants:
+    kind: GLOBAL
+    columns:
+      name: { type: string, length: 128 }
+      slug: { type: string, length: 64 }
+      status: { type: string, length: 32 }
+      timezone: { type: string, length: 64 }
+      language: { type: string, length: 16 }
+      settings: { type: json, nullable: true }
+    unique:
+      - [slug]
+    indexes:
+      - [status]

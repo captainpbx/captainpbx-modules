@@ -1,0 +1,90 @@
+{
+  "key": "kyc-renewal",
+  "industry": "finance",
+  "name": "Document or account review",
+  "category": "financial",
+  "description": "Asks a customer to provide updated documents by a deadline.",
+  "variables": [],
+  "script": {
+    "message": "This is {business_name}. We need updated documents for your account by {due_date}. Please visit a branch or call us on {callback_number}.",
+    "machine": "Hello, this is {business_name} with a message for {first_name}. Please call us back on {callback_number}. Thank you.",
+    "no_input": "We did not hear a reply, so we will try again later. Goodbye.",
+    "identity": {
+      "mode": "press1",
+      "prompt": "Hello, this is {business_name} with a message for {first_name}. If you are {first_name}, press 1.",
+      "fail": "Sorry to have bothered you. Goodbye."
+    }
+  },
+  "keys": [
+    {
+      "key": "1",
+      "label": "Acknowledged",
+      "prompt": "To let us know you got this message, press 1.",
+      "action": "result",
+      "response": "acknowledged",
+      "reply": "Thank you. Goodbye.",
+      "positive": true
+    },
+    {
+      "key": "0",
+      "label": "Talk to us",
+      "prompt": "To speak to someone now, press 0.",
+      "action": "transfer",
+      "response": "transferred",
+      "reply": "Please hold while we connect you."
+    },
+    {
+      "key": "9",
+      "label": "Repeat",
+      "prompt": "To hear this message again, press 9.",
+      "action": "repeat"
+    },
+    {
+      "key": "8",
+      "label": "Stop calls",
+      "prompt": "To stop these reminder calls, press 8.",
+      "action": "result",
+      "response": "opted_out",
+      "reply": "You will not get any more reminder calls from us. Goodbye.",
+      "attention": "opted_out"
+    }
+  ],
+  "outcomes": [
+    {
+      "key": "completed",
+      "label": "Completed",
+      "success": true
+    },
+    {
+      "key": "overdue",
+      "label": "Overdue",
+      "success": false
+    }
+  ],
+  "schedule": [
+    {
+      "offset_minutes": -10080,
+      "at": "10:00"
+    },
+    {
+      "offset_minutes": -2880,
+      "at": "10:00"
+    }
+  ],
+  "rules": {
+    "retries": 2,
+    "retry_minutes": 60,
+    "amd": "leave",
+    "stop_when_confirmed": true,
+    "window_days": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "window_start": "10:00",
+    "window_end": "16:00",
+    "ring_seconds": 40
+  }
+}

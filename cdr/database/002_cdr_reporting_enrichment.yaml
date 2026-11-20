@@ -1,0 +1,23 @@
+module: cdr
+version: "002"
+name: cdr_reporting_enrichment
+alter:
+  - table: cdr_records
+    add:
+      direction: { type: string, length: 16, nullable: true }
+      did: { type: string, length: 64, nullable: true }
+      trunk_name: { type: string, length: 128, nullable: true }
+      ringsec: { type: integer, nullable: true }
+      recording_relative: { type: string, length: 512, nullable: true }
+      recording_uniqueid: { type: string, length: 64, nullable: true }
+  - table: cdr_report_daily
+    add:
+      inbound: { type: integer, nullable: true }
+      outbound: { type: integer, nullable: true }
+      internal: { type: integer, nullable: true }
+      missed: { type: integer, nullable: true }
+indexes:
+  cdr_records:
+    - [tenant_id, start_at, direction]
+    - [tenant_id, did, start_at]
+    - [tenant_id, recording_uniqueid]

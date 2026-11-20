@@ -1,0 +1,21 @@
+{
+  "action.add_class": "添加类别",
+  "body.create_a_class_and_add_hold_tracks_in_the_same_e": "创建类别，并在同一编辑器中添加等待音轨。",
+  "help.disabled_classes_are_not_written_into_asterisk_m": "已禁用的类别不会写入 Asterisk Music on Hold，也不能用于新的分配。",
+  "help.friendly_label_shown_when_picking_hold_music_on_": "在分机、呼入路由或队列上选择等待音乐时显示的友好标签。",
+  "help.optional_operator_notes_not_heard_by_callers": "可选的操作员备注。呼叫者听不到。",
+  "help.short_lowercase_id_letters_numbers_hyphens_leave": "简短小写 ID（字母、数字、连字符）。留空则从名称派生。",
+  "help.when_an_extension_or_route_does_not_pick_a_class": "当分机或路由未选择类别时，使用此类别。每个租户只能有一个默认。",
+  "label.enabled": "已启用",
+  "label.key": "键",
+  "label.name": "名称",
+  "label.notes": "备注",
+  "label.tenant_default": "租户默认",
+  "nav.moh": "等待音乐",
+  "page.lede": "此租户的等待音乐类别。在一处设置类别选项并添加音轨（上传或录制）。",
+  "page.title": "等待音乐",
+  "page.title_2": "没有 MOH 类别",
+  "placeholder.auto_from_name": "根据名称自动生成",
+  "toast.deleted": "已删除",
+  "toast.track_removed": "音轨已移除"
+}

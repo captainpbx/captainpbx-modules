@@ -1,0 +1,8 @@
+{
+  "action.create_sip_endpoint": "Crear extremo SIP",
+  "page.lede": "Un extremo PJSIP por dispositivo, nombrado a partir de la extensión (por ejemplo acme-1001-1). Aplicar escribe la configuración de Asterisk. El secreto se muestra una sola vez.",
+  "page.title": "Dispositivos",
+  "toast.apply_failed": "Error al aplicar",
+  "toast.pjsip_applied": "PJSIP aplicado",
+  "toast.sip_endpoint_created": "Extremo SIP creado"
+}

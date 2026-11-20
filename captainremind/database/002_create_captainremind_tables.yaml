@@ -1,0 +1,97 @@
+module: captainremind
+version: "002"
+name: create_captainremind_tables
+tables:
+  captainremind_settings:
+    kind: TENANT
+    columns:
+      business_name: { type: string, length: 128 }
+      callback_number: { type: string, length: 64, nullable: true }
+      caller_id: { type: string, length: 64, nullable: true }
+      timezone: { type: string, length: 64 }
+      window_days: { type: string, length: 32 }
+      window_start: { type: string, length: 5 }
+      window_end: { type: string, length: 5 }
+      max_concurrent: { type: integer, default: 2 }
+      calls_per_minute: { type: integer, default: 6 }
+      daily_cap: { type: integer, default: 1 }
+      allow_international: { type: boolean, default: 0 }
+      home_country_code: { type: string, length: 4, nullable: true }
+      require_consent: { type: boolean, default: 0 }
+      retention_days: { type: integer, default: 90 }
+      alert_email: { type: string, length: 190, nullable: true }
+      default_voice: { type: string, length: 64, nullable: true }
+      paused: { type: boolean, default: 0 }
+  captainremind_types:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      template_key: { type: string, length: 64, nullable: true }
+      industry: { type: string, length: 32, nullable: true }
+      category: { type: string, length: 16 }
+      color: { type: string, length: 16, nullable: true }
+      language: { type: string, length: 16 }
+      voice: { type: string, length: 64, nullable: true }
+      caller_id: { type: string, length: 64, nullable: true }
+      variables: { type: json }
+      script: { type: json }
+      keys_map: { type: json }
+      outcomes: { type: json }
+      schedule: { type: json }
+      rules: { type: json }
+      paused: { type: boolean, default: 0 }
+    unique:
+      - [tenant_id, name]
+  captainremind_reminders:
+    kind: TENANT
+    columns:
+      source: { type: string, length: 32 }
+      external_id: { type: string, length: 128 }
+      type_id: { type: ulid }
+      contact_name: { type: string, length: 128 }
+      phones: { type: json }
+      email: { type: string, length: 190, nullable: true }
+      escalation_phone: { type: string, length: 64, nullable: true }
+      due_at: { type: datetime }
+      timezone: { type: string, length: 64 }
+      variables: { type: json }
+      provider: { type: string, length: 128, nullable: true }
+      location: { type: string, length: 128, nullable: true }
+      language: { type: string, length: 16, nullable: true }
+      response: { type: string, length: 32, nullable: true }
+      response_at: { type: datetime, nullable: true }
+      outcome: { type: string, length: 32, nullable: true }
+      outcome_at: { type: datetime, nullable: true }
+      outcome_by: { type: string, length: 190, nullable: true }
+      attention: { type: string, length: 32, nullable: true }
+      handled_at: { type: datetime, nullable: true }
+      consent: { type: string, length: 8 }
+      notes: { type: text, nullable: true }
+      paused: { type: boolean, default: 0 }
+      recurrence: { type: json, nullable: true }
+      series_id: { type: ulid, nullable: true }
+      next_spawned: { type: boolean, default: 0 }
+    unique:
+      - [tenant_id, source, external_id]
+    indexes:
+      - [tenant_id, due_at]
+      - [tenant_id, type_id, due_at]
+      - [tenant_id, attention]
+      - [tenant_id, outcome, due_at]
+  captainremind_touches:
+    kind: TENANT
+    columns:
+      reminder_id: { type: ulid }
+      step: { type: integer }
+      phone_index: { type: integer, default: 0 }
+      purpose: { type: string, length: 16 }
+      due_at: { type: datetime }
+      next_try_at: { type: datetime }
+      state: { type: string, length: 16 }
+      skip_reason: { type: string, length: 32, nullable: true }
+      attempts: { type: integer, default: 0 }
+      last_attempt_id: { type: ulid, nullable: true }
+      result: { type: string, length: 32, nullable: true }
+    indexes:
+      - [tenant_id, state, next_try_at]
+      - [tenant_id, reminder_id]

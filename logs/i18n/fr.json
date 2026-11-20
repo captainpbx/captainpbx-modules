@@ -1,0 +1,23 @@
+{
+  "body.call_tracer_and_activity_require_a_tenant_contex": "Le traceur d’appels et l’activité nécessitent un contexte de tenant. Les journaux de pile de la plateforme sont disponibles en vue SYSTEM.",
+  "body.enter_a_uniqueid_or_linkedid_or_wait_for_cdr_row": "Saisissez un uniqueid ou linkedid, ou attendez des lignes CDR dans ce tenant.",
+  "body.structured_events_appear_here_as_the_stack_recor": "Les événements structurés apparaissent ici à mesure que la pile les enregistre pour ce tenant.",
+  "body.try_another_source_or_clear_the_filter": "Essayez une autre source ou effacez le filtre.",
+  "label.category": "Catégorie",
+  "label.filter": "Filtre",
+  "label.lines": "Lignes",
+  "label.search": "Recherche",
+  "label.source": "Source",
+  "label.uniqueid_linkedid": "Uniqueid / linkedid",
+  "nav.logs": "Journaux",
+  "page.title": "Journaux",
+  "page.title_2": "Aucune ligne",
+  "page.title_3": "Pas encore d’activité",
+  "page.title_4": "Rien à afficher",
+  "page.title_5": "Sélectionner un tenant",
+  "placeholder.app_voice": "app, voice…",
+  "placeholder.message_text": "texte du message…",
+  "placeholder.paste_a_call_id_or_leave_blank_for_recent_cdrs": "Collez un id d’appel, ou laissez vide pour les CDR récents",
+  "placeholder.substring": "sous-chaîne…",
+  "toast.download_started": "Téléchargement démarré"
+}

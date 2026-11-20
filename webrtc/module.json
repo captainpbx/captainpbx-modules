@@ -1,0 +1,28 @@
+{
+  "id": "webrtc",
+  "name": "WebRTC",
+  "version": "1.0.1",
+  "description": "WebRTC platform: WSS via nginx→Asterisk, session API for portal softphones.",
+  "implemented": true,
+  "core": false,
+  "depends": ["tenants", "asterisk", "extensions", "devices", "certs"],
+  "permissions": [
+    "webrtc.read",
+    "webrtc.write",
+    "webrtc.admin"
+  ],
+  "api": {
+    "prefix": "/api/v1/webrtc"
+  },
+  "menu": [
+    {
+      "id": "webrtc",
+      "label": "Browser phone",
+      "category": "platform",
+      "order": 22,
+      "path": "/webrtc",
+      "permission": "webrtc.admin",
+      "scope": "platform"
+    }
+  ]
+}

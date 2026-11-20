@@ -1,0 +1,28 @@
+{
+  "id": "systemwatch",
+  "name": "Captain Watch",
+  "version": "1.0.1",
+  "description": "Real-time monitoring of the PBX. Widget layout is per-user.",
+  "implemented": true,
+  "core": true,
+  "depends": [
+    "core"
+  ],
+  "permissions": [
+    "systemwatch.read"
+  ],
+  "api": {
+    "prefix": "/api/v1/systemwatch"
+  },
+  "menu": [
+    {
+      "id": "systemwatch",
+      "label": "Captain Watch",
+      "category": "home",
+      "order": 10,
+      "path": "/systemwatch",
+      "permission": "systemwatch.read",
+      "scope": "both"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "aria-label.date_range": "Datumsbereich",
+  "aria-label.series": "Serie",
+  "aria-label.toggle_call_flow": "Anrufverlauf umschalten",
+  "help.mos": "Mean Opinion Score von Asterisk beim Auflegen (1.00–5.00). Unbeantwortete Anrufe und leere Statistik zeigen —. Schlechte Qualität ist MOS unter 3.50; mittel 3.50–3.99; gut ab 4.00.",
+  "nav.cdr-records": "Anrufanalysen",
+  "page.lede": "Filtern, messen und jeden Anruf prüfen — ein linkedid-Cradle.",
+  "page.title": "Anrufanalysen",
+  "page.title_2": "Benötigt recordings.read",
+  "placeholder.number_or_extension": "Nummer oder Nebenstelle"
+}

@@ -1,0 +1,15 @@
+module: endpointwatch
+version: "003"
+name: create_trunk_reg_history
+tables:
+  endpointwatch_trunk_reg_history:
+    kind: TENANT
+    columns:
+      trunk_id: { type: ulid }
+      event: { type: string, length: 16 }
+      status: { type: string, length: 32 }
+      server_uri: { type: string, length: 255, nullable: true }
+      occurred_at: { type: datetime }
+    indexes:
+      - [tenant_id, trunk_id, occurred_at]
+      - [tenant_id, occurred_at]

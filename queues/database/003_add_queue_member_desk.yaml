@@ -1,0 +1,7 @@
+module: queues
+version: "003"
+name: add_queue_member_desk
+alter:
+  - table: queue_members
+    add:
+      desk: { type: string, length: 16, default: "agent" }

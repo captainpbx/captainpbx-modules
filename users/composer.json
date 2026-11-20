@@ -1,0 +1,20 @@
+{
+  "name": "captainpbx/module-users",
+  "description": "CaptainPBX module: users",
+  "type": "library",
+  "license": "AGPL-3.0-or-later",
+  "require": {
+    "php": "^8.4",
+    "captainpbx/captaincore": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "CaptainPbx\\Modules\\Users\\": "backend/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "CaptainPbx\\Modules\\Users\\Tests\\": "tests/"
+    }
+  }
+}

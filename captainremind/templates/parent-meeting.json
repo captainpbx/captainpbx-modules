@@ -1,0 +1,107 @@
+{
+  "key": "parent-meeting",
+  "industry": "education",
+  "name": "Parent meeting",
+  "category": "informational",
+  "description": "Reminds parents of a meeting at school.",
+  "variables": [
+    {
+      "key": "student_name",
+      "label": "Student's name",
+      "type": "text",
+      "required": true,
+      "example": "Sam"
+    }
+  ],
+  "script": {
+    "message": "This is {business_name} reminding you of the parent meeting for {student_name} on {due_date} at {due_time}.",
+    "machine": "Hello, this is {business_name} with a message for {first_name}. Please call us back on {callback_number}. Thank you.",
+    "no_input": "We did not hear a reply, so we will try again later. Goodbye.",
+    "identity": {
+      "mode": "none"
+    }
+  },
+  "keys": [
+    {
+      "key": "1",
+      "label": "Confirmed",
+      "prompt": "To confirm, press 1.",
+      "action": "result",
+      "response": "confirmed",
+      "reply": "Thank you, you are confirmed. Goodbye.",
+      "positive": true
+    },
+    {
+      "key": "2",
+      "label": "Cancel",
+      "prompt": "To cancel, press 2.",
+      "action": "result",
+      "response": "cancelled",
+      "confirm_twice": true,
+      "confirm_prompt": "To cancel your meeting, press 2 again. To go back, press any other key.",
+      "reply": "Your meeting has been cancelled. We will be in touch. Goodbye.",
+      "attention": "cancelled"
+    },
+    {
+      "key": "3",
+      "label": "Change",
+      "prompt": "To change your meeting, press 3.",
+      "action": "worklist",
+      "response": "change_requested",
+      "reply": "Thank you. We will call you back to arrange a new time. Goodbye.",
+      "attention": "change_requested"
+    },
+    {
+      "key": "9",
+      "label": "Repeat",
+      "prompt": "To hear this message again, press 9.",
+      "action": "repeat"
+    },
+    {
+      "key": "8",
+      "label": "Stop calls",
+      "prompt": "To stop these reminder calls, press 8.",
+      "action": "result",
+      "response": "opted_out",
+      "reply": "You will not get any more reminder calls from us. Goodbye.",
+      "attention": "opted_out"
+    }
+  ],
+  "outcomes": [
+    {
+      "key": "attended",
+      "label": "Attended",
+      "success": true
+    },
+    {
+      "key": "absent",
+      "label": "Did not attend",
+      "success": false
+    }
+  ],
+  "schedule": [
+    {
+      "offset_minutes": -2880,
+      "at": "15:00"
+    },
+    {
+      "offset_minutes": -240
+    }
+  ],
+  "rules": {
+    "retries": 2,
+    "retry_minutes": 60,
+    "amd": "leave",
+    "stop_when_confirmed": true,
+    "window_days": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "window_start": "10:00",
+    "window_end": "16:00",
+    "ring_seconds": 40
+  }
+}

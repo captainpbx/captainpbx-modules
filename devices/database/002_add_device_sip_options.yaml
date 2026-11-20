@@ -1,0 +1,9 @@
+module: devices
+version: "002"
+name: add_device_sip_options
+alter:
+  - table: devices_devices
+    add:
+      dtmf_mode: { type: string, length: 16, default: rfc4733 }
+      codecs: { type: string, length: 128, default: "ulaw,alaw,g722" }
+      max_contacts: { type: integer, default: 1 }

@@ -1,0 +1,44 @@
+module: outbound
+version: "001"
+name: create_outbound_tables
+tables:
+  outbound_routes:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      priority: { type: integer }
+      emergency: { type: boolean }
+      enabled: { type: boolean }
+      outbound_cid: { type: string, length: 64 }
+      cid_mode: { type: string, length: 32 }
+      record: { type: string, length: 16 }
+    unique:
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, priority]
+  outbound_patterns:
+    kind: TENANT
+    columns:
+      route_id: { type: ulid }
+      match_pattern: { type: string, length: 128 }
+      prepend: { type: string, length: 64 }
+      prefix_remove: { type: string, length: 64 }
+      strip_count: { type: integer }
+      sort_order: { type: integer }
+    indexes:
+      - [tenant_id, route_id, sort_order]
+    foreign:
+      - { column: route_id, table: outbound_routes, ref: id }
+  outbound_route_trunks:
+    kind: TENANT
+    columns:
+      route_id: { type: ulid }
+      trunk_id: { type: ulid }
+      sort_order: { type: integer }
+    unique:
+      - [tenant_id, route_id, trunk_id]
+    indexes:
+      - [tenant_id, route_id, sort_order]
+    foreign:
+      - { column: route_id, table: outbound_routes, ref: id }
+      - { column: trunk_id, table: trunks_trunks, ref: id }

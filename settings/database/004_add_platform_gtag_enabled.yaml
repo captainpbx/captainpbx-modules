@@ -1,0 +1,7 @@
+module: settings
+version: "004"
+name: add_platform_gtag_enabled
+alter:
+  - table: settings_platform
+    add:
+      gtag_enabled: { type: boolean, default: true }

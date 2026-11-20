@@ -1,0 +1,8 @@
+{
+  "action.create_sip_endpoint": "Créer une extrémité SIP",
+  "page.lede": "Une extrémité PJSIP par appareil, nommée d’après le poste (par exemple acme-1001-1). Apply écrit la configuration Asterisk. Le secret n’est affiché qu’une fois.",
+  "page.title": "Appareils",
+  "toast.apply_failed": "Échec de l’application",
+  "toast.pjsip_applied": "PJSIP appliqué",
+  "toast.sip_endpoint_created": "Extrémité SIP créée"
+}

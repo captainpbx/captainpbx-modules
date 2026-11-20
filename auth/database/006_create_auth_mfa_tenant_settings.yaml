@@ -1,0 +1,14 @@
+module: auth
+version: "006"
+name: create_auth_mfa_tenant_settings
+tables:
+  auth_mfa_tenant_settings:
+    kind: TENANT
+    columns:
+      mode: { type: string, length: 16 }
+      surfaces: { type: string, length: 16 }
+      updated_by: { type: ulid, nullable: true }
+    unique:
+      - [tenant_id]
+    indexes:
+      - [tenant_id]

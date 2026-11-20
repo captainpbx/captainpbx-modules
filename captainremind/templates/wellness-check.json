@@ -1,0 +1,90 @@
+{
+  "key": "wellness-check",
+  "industry": "care",
+  "name": "Daily wellness check",
+  "category": "informational",
+  "description": "A daily check-in call. Pressing 2, or not answering at all, alerts staff and can call an emergency contact.",
+  "variables": [],
+  "script": {
+    "message": "Good day {first_name}, this is your daily check-in call from {business_name}.",
+    "machine": "Hello, this is {business_name} with a message for {first_name}. Please call us back on {callback_number}. Thank you.",
+    "no_input": "We did not hear a reply, so we will try again later. Goodbye.",
+    "identity": {
+      "mode": "none"
+    }
+  },
+  "keys": [
+    {
+      "key": "1",
+      "label": "I am OK",
+      "prompt": "If you are OK, press 1.",
+      "action": "result",
+      "response": "ok",
+      "reply": "Thank you. Have a good day. Goodbye.",
+      "positive": true
+    },
+    {
+      "key": "2",
+      "label": "I need help",
+      "prompt": "If you need help, press 2.",
+      "action": "transfer",
+      "response": "needs_help",
+      "reply": "We are getting someone to help you now. Please hold.",
+      "attention": "needs_help"
+    },
+    {
+      "key": "9",
+      "label": "Repeat",
+      "prompt": "To hear this message again, press 9.",
+      "action": "repeat"
+    }
+  ],
+  "outcomes": [
+    {
+      "key": "ok",
+      "label": "OK",
+      "success": true
+    },
+    {
+      "key": "needed_help",
+      "label": "Needed help",
+      "success": false
+    },
+    {
+      "key": "unreachable",
+      "label": "Not reached",
+      "success": false
+    }
+  ],
+  "schedule": [
+    {
+      "offset_minutes": 0
+    }
+  ],
+  "rules": {
+    "retries": 3,
+    "retry_minutes": 15,
+    "amd": "hangup",
+    "stop_when_confirmed": true,
+    "window_days": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "window_start": "10:00",
+    "window_end": "16:00",
+    "ring_seconds": 40
+  },
+  "recurrence": {
+    "freq": "daily",
+    "interval": 1
+  },
+  "escalation": {
+    "on_unreachable": true,
+    "on_help": true,
+    "call_contact": true,
+    "email": true
+  }
+}

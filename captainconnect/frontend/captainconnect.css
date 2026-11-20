@@ -1,0 +1,40 @@
+/* Captain Connect. Theme tokens only; status is never shown by color alone. */
+.cx-muted { color: var(--captain-color-muted); font-size: 0.92em; }
+.cx-ok { color: var(--captain-color-success); }
+.cx-bad { color: var(--captain-color-danger); font-size: 0.92em; }
+.cx-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.cx-gap { margin: 0.75rem 0; }
+.cx-h3 { margin: 1.25rem 0 0.5rem; font-size: 1rem; }
+.cx-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.75rem; }
+.cx-card {
+  display: flex; flex-direction: column; gap: 0.35rem; text-align: left; padding: 0.85rem 1rem;
+  border: 1px solid var(--captain-color-line); border-radius: var(--captain-radius-md);
+  background: var(--captain-color-surface); color: inherit; cursor: pointer;
+}
+.cx-card span { color: var(--captain-color-muted); font-size: 0.9em; }
+.cx-card:hover, .cx-card:focus-visible { border-color: var(--captain-color-accent); outline: none; }
+.cx-card.is-on { border-color: var(--captain-color-accent); box-shadow: 0 0 0 1px var(--captain-color-accent) inset; }
+.cx-card.is-on strong::after { content: ' ✓'; }
+.cx-chips { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; }
+.cx-url { word-break: break-all; font-size: 0.85em; }
+.cx-disclose { background: none; border: 0; padding: 0.25rem 0; color: var(--captain-color-accent); cursor: pointer; text-align: left; }
+.cx-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.75rem; }
+.cx-checks fieldset { border: 1px solid var(--captain-color-line); border-radius: var(--captain-radius-md); padding: 0.5rem 0.75rem; margin: 0; }
+.cx-checks legend { font-weight: 600; padding: 0 0.25rem; }
+.cx-checks label { display: block; padding: 0.15rem 0; }
+.cx-code {
+  white-space: pre-wrap; word-break: break-word; padding: 0.75rem; border-radius: var(--captain-radius-md); font-size: 0.85em;
+  background: var(--captain-color-chip); border: 1px solid var(--captain-color-line);
+}
+.cx-secret { margin: 0.75rem 0; }
+.cx-secret-head { display: flex; justify-content: space-between; align-items: center; }
+.cx-secret code { display: block; word-break: break-all; padding: 0.5rem; border-radius: var(--captain-radius-sm); background: var(--captain-color-chip); }
+.cx-steps { padding-left: 1.25rem; }
+.cx-steps li { margin: 0.35rem 0; }
+.cx-event { border-bottom: 1px solid var(--captain-color-line); padding: 0.25rem 0; }
+.cx-pop {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+  margin: 0 0 1rem; padding: 0.75rem 1rem; border-radius: var(--captain-radius-md);
+  border: 1px solid var(--captain-color-accent); background: var(--captain-color-surface);
+}
+.cx-how { margin: 0.25rem 0 0.75rem; }

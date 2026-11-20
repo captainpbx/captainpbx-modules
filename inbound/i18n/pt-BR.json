@@ -1,0 +1,23 @@
+{
+  "action.save_route": "Salvar rota",
+  "help.called_number_as_delivered_by_the_trunk_leave_em": "Número chamado conforme entregue pelo tronco. Deixe vazio para corresponder a qualquer DID deste inquilino (use com parcimônia).",
+  "help.disabled_routes_are_ignored_until_you_enable_the": "Rotas desativadas são ignoradas até você habilitá-las novamente.",
+  "help.lower_numbers_are_preferred_when_several_routes_": "Números menores têm preferência quando várias rotas podem corresponder ao mesmo DID. Use rotas com prioridade de CID para chamadores VIP.",
+  "help.optional_label_in_the_inbound_list_e_g_main_supp": "Rótulo opcional na lista de entrada (p. ex. Principal, Suporte).",
+  "help.optional_only_match_calls_from_this_caller_id_le": "Opcional. Corresponde apenas a chamadas deste identificador de chamadas. Deixe vazio para aceitar qualquer chamador neste DID.",
+  "help.override_call_recording_for_this_did_inherit_kee": "Substituir a gravação de chamadas para este DID. Herdar mantém o padrão do ramal ou do sistema.",
+  "help.when_enabled_this_route_is_preferred_when_the_ca": "Quando ativada, esta rota é preferida quando o identificador de chamadas corresponde, mesmo que exista outra rota só de DID.",
+  "label.caller_id_match": "Correspondência de identificador de chamadas",
+  "label.cid_priority": "Prioridade de CID",
+  "label.did_match": "Correspondência de DID",
+  "label.name": "Nome",
+  "label.priority": "Prioridade",
+  "label.recording": "Gravação",
+  "label.status": "Status",
+  "nav.inbound": "Entrada",
+  "page.lede": "Quando um DID chega em um tronco, corresponda-o (e opcionalmente o identificador de chamadas) e envie a chamada a um destino. As categorias crescem conforme módulos como URA ou filas são instalados.",
+  "page.title": "Entrada",
+  "page.title_2": "Nenhuma rota de entrada",
+  "placeholder.e_g_14155550100": "p. ex. +14155550100",
+  "toast.inbound_route_deleted": "Rota de entrada excluída"
+}

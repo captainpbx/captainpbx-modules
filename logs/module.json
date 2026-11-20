@@ -1,0 +1,34 @@
+{
+  "id": "logs",
+  "name": "Logs",
+  "version": "0.1.1",
+  "description": "Platform system log viewer via System Agent (Asterisk, web, jobs, database). Not shown in tenant view — use CDR for call detail.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "core",
+    "cdr",
+    "ivr"
+  ],
+  "permissions": [
+    "logs.read",
+    "logs.platform",
+    "logs.admin"
+  ],
+  "api": {
+    "prefix": "/api/v1/logs"
+  },
+  "menu": [
+    {
+      "id": "logs",
+      "label": "Logs",
+      "category": "insights",
+      "order": 25,
+      "path": "/logs",
+      "permission": "logs.platform",
+      "scope": "platform",
+      "hidden": true
+    }
+  ]
+}

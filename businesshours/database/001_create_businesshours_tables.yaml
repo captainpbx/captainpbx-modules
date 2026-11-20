@@ -1,0 +1,52 @@
+module: businesshours
+version: "001"
+name: create_businesshours_tables
+tables:
+  businesshours_schedules:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      notes: { type: string, length: 255 }
+      enabled: { type: boolean }
+    unique:
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, enabled]
+  businesshours_schedule_intervals:
+    kind: TENANT
+    columns:
+      schedule_id: { type: ulid }
+      time_start: { type: string, length: 8 }
+      time_finish: { type: string, length: 8 }
+      weekday_start: { type: string, length: 8 }
+      weekday_finish: { type: string, length: 8 }
+      mday_start: { type: string, length: 8 }
+      mday_finish: { type: string, length: 8 }
+      month_start: { type: string, length: 8 }
+      month_finish: { type: string, length: 8 }
+      sort_order: { type: integer }
+    indexes:
+      - [tenant_id, schedule_id, sort_order]
+    foreign:
+      - { column: schedule_id, table: businesshours_schedules, ref: id }
+  businesshours_profiles:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      schedule_id: { type: ulid }
+      timezone: { type: string, length: 64 }
+      open_destination_type: { type: string, length: 64 }
+      open_destination_id: { type: ulid, nullable: true }
+      open_destination_arg: { type: string, length: 128, nullable: true }
+      closed_destination_type: { type: string, length: 64 }
+      closed_destination_id: { type: ulid, nullable: true }
+      closed_destination_arg: { type: string, length: 128, nullable: true }
+      override: { type: string, length: 16 }
+      enabled: { type: boolean }
+    unique:
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, enabled]
+      - [tenant_id, schedule_id]
+    foreign:
+      - { column: schedule_id, table: businesshours_schedules, ref: id }

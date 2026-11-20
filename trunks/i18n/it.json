@@ -1,0 +1,18 @@
+{
+  "action.save_trunk": "Salva trunk",
+  "help.internal_memo_for_operators_not_sent_to_the_carr": "Nota interna per gli operatori. Non inviata al carrier.",
+  "help.required_for_ip_auth_one_ip_or_cidr_per_line_so_": "Richiesto per autenticazione IP. Un IP o CIDR per riga così gli INVITE in ingresso corrispondono a questo trunk.",
+  "help.reveal_the_stored_secret_or_rotate_to_a_new_rand": "Mostra il segreto archiviato o ruotalo con uno nuovo casuale. Per digitare un segreto personalizzato, usa Express.",
+  "help.sip_password_stored_encrypted_never_shown_in_the": "Password SIP. Archiviata cifrata; mai mostrata nella vista elenco.",
+  "label.notes": "Note",
+  "label.provider_ips_cidrs": "IP / CIDR del provider",
+  "label.secret": "Segreto",
+  "label.secret_tools": "Strumenti segreto",
+  "nav.trunks": "Trunk",
+  "page.lede": "Percorsi SIP verso i tuoi carrier. Usa Express per un avvio rapido; Avanzate per opzioni specifiche del provider. Sync e Apply dopo il salvataggio.",
+  "page.title": "Trunk",
+  "page.title_2": "Nessun trunk",
+  "placeholder.use_reveal_or_rotate": "Usa Mostra o Ruota",
+  "toast.trunk_deleted": "Trunk eliminato",
+  "toast.trunk_secret_rotated": "Segreto trunk ruotato"
+}

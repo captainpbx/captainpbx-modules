@@ -1,0 +1,31 @@
+{
+  "id": "ringgroups",
+  "name": "Ring groups",
+  "version": "0.1.1",
+  "description": "Ring several extensions with ringall, hunt, or memoryhunt; then route on no answer.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk",
+    "extensions"
+  ],
+  "permissions": [
+    "ringgroups.read",
+    "ringgroups.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/ringgroups"
+  },
+  "menu": [
+    {
+      "id": "ringgroups",
+      "label": "Ring groups",
+      "category": "voice",
+      "order": 28,
+      "path": "/ringgroups",
+      "permission": "ringgroups.read",
+      "scope": "tenant"
+    }
+  ]
+}

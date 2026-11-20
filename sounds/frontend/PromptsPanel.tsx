@@ -1,0 +1,237 @@
+import { useEffect, useState } from 'react';
+import { api, formatApiError, postMultipart } from '@captaincore/api';
+import { useT } from '@captaincore/i18n';
+import {
+  Alert,
+  Badge,
+  Button,
+  CellSub,
+  CellTitle,
+  Confirm,
+  EmptyState,
+  Field,
+  Fields,
+  MediaAuthorStudio,
+  Modal,
+  Table,
+  useToast,
+  type MediaAuthorSaveResult,
+} from '@captaincore/ui';
+import './prompts.css';
+
+type Prompt = {
+  id: string;
+  name: string;
+  description: string | null;
+  status: string;
+  source: string;
+  bytes: number | null;
+  has_audio: boolean;
+  stream_url: string;
+};
+
+type Props = {
+  /** When set, open create modal immediately (from Announcements CTA). */
+  openCreateToken?: number;
+  onChanged?: () => void;
+};
+
+export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
+  const t = useT('sounds');
+  const toast = useToast();
+  const [prompts, setPrompts] = useState<Prompt[]>([]);
+  const [error, setError] = useState('');
+  const [edit, setEdit] = useState<Prompt | null | undefined>(undefined);
+  const [confirmDelete, setConfirmDelete] = useState<Prompt | null>(null);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+
+  async function reload(): Promise<void> {
+    const res = await api('GET', '/api/v1/prompts');
+    if (!res.ok) {
+      throw new Error(String(res.data.error ?? 'load_failed'));
+    }
+    setPrompts(Array.isArray(res.data.prompts) ? (res.data.prompts as Prompt[]) : []);
+  }
+
+  useEffect(() => {
+    reload().catch((e: Error) => setError(e.message));
+  }, []);
+
+  useEffect(() => {
+    if (openCreateToken > 0) {
+      openCreate();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openCreateToken]);
+
+  function openCreate(): void {
+    setEdit(null);
+    setName('');
+    setDescription('');
+    setProgress(null);
+    setError('');
+  }
+
+  function openEdit(row: Prompt): void {
+    setEdit(row);
+    setName(row.name);
+    setDescription(row.description ?? '');
+    setProgress(null);
+    setError('');
+  }
+
+  async function saveMedia(result: MediaAuthorSaveResult): Promise<void> {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      throw new Error('Name is required');
+    }
+    if (!edit && !result.file) {
+      throw new Error('Add audio via Upload or Record before saving');
+    }
+    setBusy(true);
+    setProgress(result.file ? 0 : null);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.set('name', trimmed);
+      fd.set('description', description);
+      fd.set('source', result.file ? result.source : 'upload');
+      if (result.file) fd.set('file', result.file);
+      const url = edit ? `/api/v1/prompts/${edit.id}` : '/api/v1/prompts';
+      const body = await postMultipart(url, fd, setProgress);
+      toast.success(edit ? 'Prompt updated' : 'Prompt created');
+      const saved = body.prompt;
+      if (saved && typeof saved === 'object' && typeof (saved as Prompt).id === 'string') {
+        const row = saved as Prompt;
+        setPrompts((prev) => {
+          const next = prev.filter((p) => p.id !== row.id);
+          next.push(row);
+          next.sort((a, b) => a.name.localeCompare(b.name));
+          return next;
+        });
+      }
+      setEdit(undefined);
+      await reload();
+      onChanged?.();
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+
+  async function removeConfirmed(): Promise<void> {
+    const row = confirmDelete;
+    if (!row) return;
+    setConfirmDelete(null);
+    try {
+      const res = await api('DELETE', `/api/v1/prompts/${row.id}`);
+      if (!res.ok) throw new Error(formatApiError(res.data, 'delete_failed'));
+      toast.success(t('toast.prompt_deleted'));
+      await reload();
+      onChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'delete_failed');
+    }
+  }
+
+  return (
+    <div className="sounds-panel">
+      {error && edit === undefined ? <Alert tone="danger">{error}</Alert> : null}
+      <div className="prompts-toolbar">
+        <Button type="button" onClick={openCreate}>
+          {t('action.add_prompt')}
+        </Button>
+      </div>
+      {prompts.length === 0 ? (
+        <EmptyState title={t('page.prompts_empty')}>{t('body.create_a_prompt_then_upload_or_record_a_greeting')}</EmptyState>
+      ) : (
+        <Table
+          columns={[
+            { key: 'name', header: 'Name' },
+            { key: 'status', header: 'Status' },
+            { key: 'audio', header: 'Audio' },
+            { key: 'actions', header: '' },
+          ]}
+          rows={prompts.map((p) => ({
+            key: p.id,
+            name: (
+              <>
+                <CellTitle>{p.name}</CellTitle>
+                {p.description ? <CellSub>{p.description}</CellSub> : null}
+              </>
+            ),
+            status: <Badge>{p.status}</Badge>,
+            audio: p.has_audio ? (
+              <audio controls preload="none" src={p.stream_url} className="prompts-audio" />
+            ) : (
+              <span className="prompts-muted">No file</span>
+            ),
+            actions: (
+              <div className="prompts-row-actions">
+                <Button type="button" variant="ghost" onClick={() => openEdit(p)}>
+                  Edit
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setConfirmDelete(p)}>
+                  {t('action.delete')}
+                </Button>
+              </div>
+            ),
+          }))}
+        />
+      )}
+
+      {edit !== undefined ? (
+        <Modal
+          size="lg"
+          title={edit ? 'Edit prompt' : 'Add prompt'}
+          hint="Upload WAV/MP3/WebM (converted on the appliance) or record in the browser, then Save."
+          onClose={() => {
+            if (!busy) setEdit(undefined);
+          }}
+        >
+          <MediaAuthorStudio
+            filename={`${(name || 'prompt').replace(/[^a-zA-Z0-9._-]+/g, '_') || 'prompt'}.wav`}
+            accept=".wav,.mp3,.m4a,.aac,.ogg,.webm,.flac,audio/*"
+            requireAudio={!edit}
+            existingUrl={edit?.has_audio ? edit.stream_url : null}
+            existingLabel={edit ? edit.name : undefined}
+            busy={busy}
+            uploadProgress={progress}
+            saveLabel={edit ? 'Save prompt' : 'Create prompt'}
+            onCancel={() => setEdit(undefined)}
+            onSave={saveMedia}
+            header={
+              <Fields>
+                <Field
+                  name="name"
+                  label={t('label.name')}
+                  required
+                  help={t('help.label_shown_when_picking_this_prompt_in_ivr_anno')}
+                >
+                  <input value={name} onChange={(e) => setName(e.target.value)} required disabled={busy} />
+                </Field>
+                <Field name="description" label={t('label.description')} help={t('help.optional_notes_for_operators_not_heard_by_caller')}>
+                  <input value={description} onChange={(e) => setDescription(e.target.value)} disabled={busy} />
+                </Field>
+              </Fields>
+            }
+          />
+        </Modal>
+      ) : null}
+
+      {confirmDelete ? (
+        <Confirm
+          title={t('confirm.delete_prompt_title')}
+          body={t('confirm.delete_prompt_body', { name: confirmDelete.name })}
+          confirmLabel={t('action.delete')}
+          danger
+          onCancel={() => setConfirmDelete(null)}
+          onConfirm={() => void removeConfirmed()}
+        />
+      ) : null}
+    </div>
+  );
+}

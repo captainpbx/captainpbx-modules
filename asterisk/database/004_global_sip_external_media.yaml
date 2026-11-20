@@ -1,0 +1,7 @@
+module: asterisk
+version: "004"
+name: global_sip_external_media
+alter:
+  - table: asterisk_global_sip
+    add:
+      external_media_address: { type: string, length: 64, nullable: true }

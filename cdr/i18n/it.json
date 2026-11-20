@@ -1,0 +1,11 @@
+{
+  "aria-label.date_range": "Intervallo date",
+  "aria-label.series": "Serie",
+  "aria-label.toggle_call_flow": "Mostra o nascondi flusso chiamata",
+  "help.mos": "Mean Opinion Score di Asterisk al riaggancio (1.00–5.00). Chiamate senza risposta o senza statistiche mostrano —. Qualità scarsa è MOS sotto 3.50; discreta 3.50–3.99; buona da 4.00.",
+  "nav.cdr-records": "Analisi chiamate",
+  "page.lede": "Filtra, misura e ispeziona ogni chiamata — un cradle linkedid.",
+  "page.title": "Analisi chiamate",
+  "page.title_2": "Richiede recordings.read",
+  "placeholder.number_or_extension": "Numero o interno"
+}

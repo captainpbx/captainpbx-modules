@@ -1,0 +1,27 @@
+{
+  "id": "certs",
+  "name": "Captain Trust",
+  "version": "0.1.1",
+  "description": "Appliance TLS certificate inventory, self-signed ensure/regenerate, PEM import, and deploy to nginx HTTPS.",
+  "implemented": true,
+  "core": false,
+  "depends": ["core", "captainsystem"],
+  "permissions": [
+    "certs.read",
+    "certs.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/certs"
+  },
+  "menu": [
+    {
+      "id": "certs",
+      "label": "Captain Trust",
+      "category": "system",
+      "order": 48,
+      "path": "/certs",
+      "permission": "certs.read",
+      "scope": "platform"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "settings",
+  "name": "Settings",
+  "version": "1.0.1",
+  "description": "Platform branding and database retention. OS timezone and language live in Captain Bridge.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "core",
+    "tenants"
+  ],
+  "permissions": [
+    "settings.read",
+    "settings.write",
+    "settings.branding.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/settings"
+  },
+  "menu": [
+    {
+      "id": "settings",
+      "label": "Settings",
+      "category": "platform",
+      "order": 50,
+      "path": "/settings",
+      "permission": "settings.read",
+      "scope": "platform"
+    },
+    {
+      "id": "settings-maintenance",
+      "label": "Maintenance",
+      "category": "system",
+      "order": 52,
+      "path": "/settings/maintenance",
+      "permission": "settings.write",
+      "scope": "platform"
+    }
+  ]
+}

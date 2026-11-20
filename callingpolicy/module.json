@@ -1,0 +1,44 @@
+{
+  "id": "callingpolicy",
+  "name": "Calling Policy",
+  "version": "1.0.1",
+  "description": "Who may dial whom and which outside lines — internal peers, outbound routes, destinations, feature codes, PIN, account codes, hours, and usage reports.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk",
+    "extensions",
+    "outbound",
+    "groups"
+  ],
+  "permissions": [
+    "callingpolicy.read",
+    "callingpolicy.write",
+    "callingpolicy.reports.read",
+    "callingpolicy.reports.export"
+  ],
+  "api": {
+    "prefix": "/api/v1/calling-policy"
+  },
+  "menu": [
+    {
+      "id": "callingpolicy",
+      "label": "Calling Policy",
+      "category": "voice",
+      "order": 42,
+      "path": "/calling-policy",
+      "permission": "callingpolicy.read",
+      "scope": "tenant"
+    },
+    {
+      "id": "calling-policy-analytics",
+      "label": "Calling Policy Analytics",
+      "category": "insights",
+      "order": 25,
+      "path": "/calling-policy-analytics",
+      "permission": "callingpolicy.reports.read",
+      "scope": "tenant"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "action.add_class": "Klasse hinzufügen",
+  "body.create_a_class_and_add_hold_tracks_in_the_same_e": "Eine Klasse erstellen und Warteschleifen-Tracks im selben Editor hinzufügen.",
+  "help.disabled_classes_are_not_written_into_asterisk_m": "Deaktivierte Klassen werden nicht in Asterisk Music on Hold geschrieben und können nicht für neue Zuweisungen ausgewählt werden.",
+  "help.friendly_label_shown_when_picking_hold_music_on_": "Freundliche Bezeichnung beim Auswählen der Wartemusik an einer Nebenstelle, einer eingehenden Route oder einer Warteschlange.",
+  "help.optional_operator_notes_not_heard_by_callers": "Optionale Operatornotizen. Werden von Anrufern nicht gehört.",
+  "help.short_lowercase_id_letters_numbers_hyphens_leave": "Kurze ID in Kleinbuchstaben (Buchstaben, Zahlen, Bindestriche). Leer lassen, um aus dem Namen abzuleiten.",
+  "help.when_an_extension_or_route_does_not_pick_a_class": "Wenn eine Nebenstelle oder Route keine Klasse wählt, wird diese verwendet. Nur eine Standardklasse pro Mandant.",
+  "label.enabled": "Aktiviert",
+  "label.key": "Schlüssel",
+  "label.name": "Name",
+  "label.notes": "Notizen",
+  "label.tenant_default": "Mandantenstandard",
+  "nav.moh": "Wartemusik",
+  "page.lede": "Wartemusik-Klassen für diesen Mandanten. Klassenoptionen setzen und Tracks (Hochladen oder Aufnehmen) an einem Ort hinzufügen.",
+  "page.title": "Wartemusik",
+  "page.title_2": "Keine MOH-Klassen",
+  "placeholder.auto_from_name": "automatisch aus Name",
+  "toast.deleted": "Gelöscht",
+  "toast.track_removed": "Track entfernt"
+}

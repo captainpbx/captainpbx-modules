@@ -1,0 +1,18 @@
+module: directory
+version: "002"
+name: extension_presence
+tables:
+  directory_extension_presence:
+    kind: TENANT
+    columns:
+      extension_id: { type: ulid }
+      state: { type: string, length: 32 }
+      custom_label: { type: string, length: 64, nullable: true }
+      note: { type: string, length: 255, nullable: true }
+      source: { type: string, length: 32 }
+    unique:
+      - [tenant_id, extension_id]
+    indexes:
+      - [tenant_id, updated_at]
+    foreign:
+      - { column: extension_id, table: extensions_extensions, ref: id }

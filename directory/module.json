@@ -1,0 +1,33 @@
+{
+  "id": "directory",
+  "name": "Directory",
+  "version": "0.1.1",
+  "description": "Contacts you can find and call: staff from Extensions, outside numbers, lists, and Favorites.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "users",
+    "extensions",
+    "groups"
+  ],
+  "permissions": [
+    "directory.read",
+    "directory.write",
+    "directory.admin"
+  ],
+  "api": {
+    "prefix": "/api/v1/directory"
+  },
+  "menu": [
+    {
+      "id": "directory-people",
+      "label": "Contacts",
+      "category": "people",
+      "order": 30,
+      "path": "/directory",
+      "permission": "directory.read",
+      "scope": "tenant"
+    }
+  ]
+}

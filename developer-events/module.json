@@ -1,0 +1,18 @@
+{
+  "id": "developer-events",
+  "name": "Developer Events",
+  "version": "0.0.1",
+  "description": "Subscribe/publish webhooks and streams for community integrations. Design only — not implemented.",
+  "implemented": false,
+  "core": false,
+  "depends": ["core", "tenants"],
+  "permissions": [
+    "developer_events.read",
+    "developer_events.write",
+    "developer_events.admin"
+  ],
+  "api": {
+    "prefix": "/api/v1/developer-events"
+  },
+  "menu": []
+}

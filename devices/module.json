@@ -1,0 +1,12 @@
+{
+  "id": "devices",
+  "name": "Devices",
+  "version": "1.0.1",
+  "description": "SIP endpoints for an extension. Provisioned from the Extensions page. Extra devices remain allowed via API.",
+  "implemented": true,
+  "core": false,
+  "depends": ["extensions", "asterisk"],
+  "permissions": ["devices.read", "devices.write", "devices.secret.rotate"],
+  "api": { "prefix": "/api/v1/devices" },
+  "menu": []
+}

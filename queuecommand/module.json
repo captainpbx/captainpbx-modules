@@ -1,0 +1,19 @@
+{
+  "id": "queuecommand",
+  "name": "Queue Command Center",
+  "version": "0.1.1",
+  "description": "Portal queue desk and wallboard. Wallboard is for queue supervisors, and only shows queues they supervise.",
+  "implemented": true,
+  "core": false,
+  "depends": ["queues"],
+  "permissions": [
+    "queuecommand.operate",
+    "queuecommand.wallboard",
+    "queuecommand.agent",
+    "queuecommand.coach"
+  ],
+  "api": {
+    "prefix": "/api/v1/queue-command"
+  },
+  "menu": []
+}

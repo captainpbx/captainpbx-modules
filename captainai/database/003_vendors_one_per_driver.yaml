@@ -1,0 +1,8 @@
+module: captainai
+version: "003"
+name: vendors_one_per_driver
+# One credential set per STT driver. Fresh installs already get this unique from 001;
+# Core Schema::createIndex skips when the name exists so this stays safe for upgrades.
+unique:
+  captainai_vendors:
+    - [driver]

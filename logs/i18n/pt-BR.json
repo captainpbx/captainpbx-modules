@@ -1,0 +1,23 @@
+{
+  "body.call_tracer_and_activity_require_a_tenant_contex": "O rastreador de chamadas e a atividade exigem um contexto de inquilino. Os logs da pilha da plataforma estão disponíveis na visão SYSTEM.",
+  "body.enter_a_uniqueid_or_linkedid_or_wait_for_cdr_row": "Digite um uniqueid ou linkedid, ou aguarde linhas de CDR neste inquilino.",
+  "body.structured_events_appear_here_as_the_stack_recor": "Eventos estruturados aparecem aqui à medida que a pilha os registra para este inquilino.",
+  "body.try_another_source_or_clear_the_filter": "Tente outra fonte ou limpe o filtro.",
+  "label.category": "Categoria",
+  "label.filter": "Filtro",
+  "label.lines": "Linhas",
+  "label.search": "Pesquisar",
+  "label.source": "Fonte",
+  "label.uniqueid_linkedid": "Uniqueid / linkedid",
+  "nav.logs": "Logs",
+  "page.title": "Logs",
+  "page.title_2": "Nenhuma linha",
+  "page.title_3": "Nenhuma atividade ainda",
+  "page.title_4": "Nada a mostrar",
+  "page.title_5": "Selecionar um inquilino",
+  "placeholder.app_voice": "app, voice…",
+  "placeholder.message_text": "texto da mensagem…",
+  "placeholder.paste_a_call_id_or_leave_blank_for_recent_cdrs": "Cole um id de chamada, ou deixe em branco para CDRs recentes",
+  "placeholder.substring": "substring…",
+  "toast.download_started": "Download iniciado"
+}

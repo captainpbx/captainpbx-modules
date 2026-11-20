@@ -1,0 +1,11 @@
+{
+  "aria-label.date_range": "Intervalo de fechas",
+  "aria-label.series": "Serie",
+  "aria-label.toggle_call_flow": "Mostrar u ocultar flujo de llamada",
+  "help.mos": "Puntuación MOS de Asterisk al colgar (1.00–5.00). Llamadas sin respuesta o sin estadísticas muestran —. Calidad pobre es MOS menor que 3.50; regular 3.50–3.99; buena 4.00 o más.",
+  "nav.cdr-records": "Analítica de llamadas",
+  "page.lede": "Filtre, mida e inspeccione cada llamada — una cuna linkedid.",
+  "page.title": "Analítica de llamadas",
+  "page.title_2": "Se requiere recordings.read",
+  "placeholder.number_or_extension": "Número o extensión"
+}

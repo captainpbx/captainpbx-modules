@@ -1,0 +1,88 @@
+{
+  "key": "medication-reminder",
+  "industry": "care",
+  "name": "Medication reminder",
+  "category": "healthcare",
+  "description": "A reminder to take medication at set times. The label is chosen by the patient or carer.",
+  "variables": [
+    {
+      "key": "medication_label",
+      "label": "Medication label",
+      "type": "text",
+      "required": true,
+      "example": "your morning tablets",
+      "help": "Use the words the patient knows, not a clinical name."
+    }
+  ],
+  "script": {
+    "message": "Hello {first_name}, this is {business_name} reminding you to take {medication_label}.",
+    "machine": "Hello, this is {business_name} with a message for {first_name}. Please call us back on {callback_number}. Thank you.",
+    "no_input": "We did not hear a reply, so we will try again later. Goodbye.",
+    "identity": {
+      "mode": "none"
+    }
+  },
+  "keys": [
+    {
+      "key": "1",
+      "label": "Done",
+      "prompt": "When you have taken it, press 1.",
+      "action": "result",
+      "response": "taken",
+      "reply": "Thank you. Goodbye.",
+      "positive": true
+    },
+    {
+      "key": "9",
+      "label": "Repeat",
+      "prompt": "To hear this message again, press 9.",
+      "action": "repeat"
+    },
+    {
+      "key": "8",
+      "label": "Stop calls",
+      "prompt": "To stop these reminder calls, press 8.",
+      "action": "result",
+      "response": "opted_out",
+      "reply": "You will not get any more reminder calls from us. Goodbye.",
+      "attention": "opted_out"
+    }
+  ],
+  "outcomes": [
+    {
+      "key": "taken",
+      "label": "Taken",
+      "success": true
+    },
+    {
+      "key": "not_confirmed",
+      "label": "Not confirmed",
+      "success": false
+    }
+  ],
+  "schedule": [
+    {
+      "offset_minutes": 0
+    }
+  ],
+  "rules": {
+    "retries": 2,
+    "retry_minutes": 15,
+    "amd": "leave",
+    "stop_when_confirmed": true,
+    "window_days": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "window_start": "10:00",
+    "window_end": "16:00",
+    "ring_seconds": 40
+  },
+  "recurrence": {
+    "freq": "daily",
+    "interval": 1
+  }
+}

@@ -1,0 +1,51 @@
+module: cdr
+version: "001"
+name: create_cdr_tables
+tables:
+  cdr_records:
+    kind: TENANT
+    columns:
+      uniqueid: { type: string, length: 64 }
+      linkedid: { type: string, length: 64 }
+      cel_row_id: { type: integer, nullable: true }
+      source: { type: string, length: 64 }
+      destination: { type: string, length: 64 }
+      start_at: { type: datetime, nullable: true }
+      answer_at: { type: datetime, nullable: true }
+      end_at: { type: datetime, nullable: true }
+      duration: { type: integer }
+      billsec: { type: integer }
+      disposition: { type: string, length: 32 }
+      hangup_cause: { type: string, length: 64, nullable: true }
+    unique:
+      - [tenant_id, linkedid]
+    indexes:
+      - [start_at]
+      - [tenant_id, uniqueid]
+      - [tenant_id, disposition]
+      - [tenant_id, start_at]
+  cdr_events:
+    kind: TENANT
+    columns:
+      type: { type: string, length: 64 }
+      source: { type: string, length: 16 }
+      cel_row_id: { type: integer, nullable: true }
+      linkedid: { type: string, length: 64 }
+      payload: { type: json }
+      occurred_at: { type: datetime }
+    indexes:
+      - [linkedid]
+      - [tenant_id, occurred_at]
+      - [tenant_id, linkedid]
+  cdr_report_daily:
+    kind: TENANT
+    columns:
+      day: { type: string, length: 10 }
+      calls: { type: integer }
+      answered: { type: integer }
+      failed: { type: integer }
+      talk_seconds: { type: integer }
+    unique:
+      - [tenant_id, day]
+    indexes:
+      - [tenant_id, day]

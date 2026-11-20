@@ -1,0 +1,202 @@
+.captain-auth-page-lead {
+  margin: 0 0 1.25rem;
+  color: var(--captain-color-muted);
+  max-width: 42rem;
+}
+
+.captain-auth-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.captain-auth-kpi {
+  padding: 0.9rem 1rem;
+  border-radius: var(--captain-radius-md, 0.65rem);
+  border: 1px solid var(--captain-color-line);
+  background: var(--captain-color-surface-raised, var(--captain-color-surface));
+  color: var(--captain-color-text);
+}
+
+.captain-auth-kpi[data-tone='ok'] {
+  border-color: color-mix(in srgb, var(--captain-color-success) 45%, var(--captain-color-line));
+  background: color-mix(in srgb, var(--captain-color-success) 12%, var(--captain-color-surface-raised, var(--captain-color-surface)));
+}
+
+.captain-auth-kpi[data-tone='warn'] {
+  border-color: color-mix(in srgb, var(--captain-color-warning) 45%, var(--captain-color-line));
+  background: color-mix(in srgb, var(--captain-color-warning) 12%, var(--captain-color-surface-raised, var(--captain-color-surface)));
+}
+
+.captain-auth-kpi-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--captain-color-muted);
+}
+
+.captain-auth-kpi-value {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 1.5rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--captain-color-text);
+}
+
+.captain-auth-kpi[data-tone='ok'] .captain-auth-kpi-value {
+  color: var(--captain-color-success);
+}
+
+.captain-auth-kpi[data-tone='warn'] .captain-auth-kpi-value {
+  color: var(--captain-color-warning);
+}
+
+.captain-auth-muted {
+  color: var(--captain-color-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.captain-auth-tabs {
+  margin: 0.35rem 0 0.85rem;
+}
+
+.captain-auth-tabs .ax-tabs,
+.captain-auth-tabs .ax-tabs--sm,
+.captain-auth-tabs .ax-tabs--bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem !important;
+  width: auto;
+  max-width: 100%;
+  padding: 0.4rem !important;
+}
+
+.captain-auth-tabs .ax-tab,
+.captain-auth-tabs button.ax-tab {
+  padding: 0.4rem 1.15rem !important;
+  min-width: 6rem;
+  justify-content: center;
+  margin: 0;
+}
+
+.captain-auth-tabs .ax-tab__label {
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.captain-auth-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin: 0.65rem 0 0.85rem;
+  font-size: 0.9rem;
+}
+
+.captain-auth-bulk-hint {
+  color: var(--captain-color-muted);
+}
+
+.captain-auth-table .captain-auth-mfa-cell {
+  min-width: 11rem;
+  white-space: nowrap;
+}
+
+.captain-auth-table .ax-cell-title {
+  display: inline-block;
+  margin-right: 0.4rem;
+  vertical-align: middle;
+}
+
+.captain-auth-table td .ax-badge {
+  vertical-align: middle;
+}
+
+.captain-auth-gate {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: var(--captain-color-bg);
+  color: var(--captain-color-text);
+}
+
+.captain-auth-gate-card {
+  width: min(28rem, 100%);
+  padding: 1.5rem;
+  border-radius: var(--captain-radius-lg, 1rem);
+  border: 1px solid var(--captain-color-line);
+  background: var(--captain-color-surface-raised, var(--captain-color-surface));
+  color: var(--captain-color-text);
+  box-shadow: var(--captain-shadow);
+}
+
+.captain-auth-gate-card h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.35rem;
+}
+
+.captain-auth-qr {
+  display: grid;
+  place-items: center;
+  margin: 1rem 0;
+  padding: 0.75rem;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.captain-auth-qr svg {
+  width: 180px;
+  height: 180px;
+}
+
+.captain-auth-secret {
+  display: block;
+  margin: 0.5rem 0 1rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--captain-radius-sm, 0.45rem);
+  border: 1px solid var(--captain-color-line);
+  background: var(--captain-color-surface);
+  color: var(--captain-color-text);
+  word-break: break-all;
+  font-size: 0.9rem;
+}
+
+.captain-auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.captain-auth-backup-list {
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+}
+
+.captain-auth-ack {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-top: 1rem;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 720px) {
+  .captain-auth-kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .captain-auth-backup-list {
+    grid-template-columns: 1fr;
+  }
+}

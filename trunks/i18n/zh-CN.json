@@ -1,0 +1,18 @@
+{
+  "action.save_trunk": "保存中继",
+  "help.internal_memo_for_operators_not_sent_to_the_carr": "供运维人员使用的内部备忘。不会发送给运营商。",
+  "help.required_for_ip_auth_one_ip_or_cidr_per_line_so_": "IP 认证必需。每行一个 IP 或 CIDR，以便入局 INVITE 匹配此中继。",
+  "help.reveal_the_stored_secret_or_rotate_to_a_new_rand": "显示已存储的密钥，或轮换为新的随机密钥。若要输入自定义密钥，请使用快速创建。",
+  "help.sip_password_stored_encrypted_never_shown_in_the": "SIP 密码。加密存储；列表视图中永不显示。",
+  "label.notes": "备注",
+  "label.provider_ips_cidrs": "提供商 IP / CIDR",
+  "label.secret": "密钥",
+  "label.secret_tools": "密钥工具",
+  "nav.trunks": "中继",
+  "page.lede": "通往运营商的 SIP 路径。使用快速创建可快速上线；高级用于提供商特定选项。保存后请执行同步并应用。",
+  "page.title": "中继",
+  "page.title_2": "尚无中继",
+  "placeholder.use_reveal_or_rotate": "使用显示或轮换",
+  "toast.trunk_deleted": "中继已删除",
+  "toast.trunk_secret_rotated": "中继密钥已轮换"
+}

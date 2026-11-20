@@ -1,0 +1,47 @@
+module: recordings
+version: "002"
+name: recordings_archive
+tables:
+  recordings_settings:
+    kind: TENANT
+    columns:
+      discard_empty: { type: boolean }
+      min_bytes: { type: integer }
+      retain_count: { type: integer }
+      retain_unit: { type: string, length: 16 }
+      auto_rotate: { type: boolean }
+      notice: { type: string, length: 16 }
+      notice_prompt_id: { type: string, length: 32, nullable: true }
+      split_channels: { type: boolean }
+      encrypt_at_rest: { type: boolean }
+      keep_local_after_cloud: { type: boolean }
+      transcribe: { type: boolean }
+      file_key_enc: { type: string, length: 512, nullable: true }
+    indexes:
+      - [tenant_id]
+  recordings_items:
+    kind: TENANT
+    columns:
+      linkedid: { type: string, length: 80 }
+      uniqueid: { type: string, length: 80, nullable: true }
+      cdr_record_id: { type: string, length: 32, nullable: true }
+      relative_path: { type: string, length: 512 }
+      bytes: { type: integer }
+      duration_ms: { type: integer }
+      location: { type: string, length: 16 }
+      status: { type: string, length: 16 }
+      legal_hold: { type: boolean }
+      encrypted: { type: boolean }
+      transcript_status: { type: string, length: 16 }
+      cloud_key: { type: string, length: 512, nullable: true }
+    unique:
+      - [tenant_id, linkedid]
+    indexes:
+      - [tenant_id, status]
+      - [tenant_id, legal_hold]
+alter:
+  - table: recordings_cloud_settings
+    add:
+      access_key: { type: string, length: 128, nullable: true }
+      secret_enc: { type: string, length: 512, nullable: true }
+      keep_local: { type: boolean, default: true }

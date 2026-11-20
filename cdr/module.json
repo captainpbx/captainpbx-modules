@@ -1,0 +1,31 @@
+{
+  "id": "cdr",
+  "name": "Call Analytics",
+  "version": "1.0.1",
+  "description": "Call Analytics — tenant-aware call records and reports from CaptainPBX CDR tables.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk"
+  ],
+  "permissions": [
+    "cdr.read",
+    "cdr.export",
+    "cdr.reports.read"
+  ],
+  "api": {
+    "prefix": "/api/v1/cdr"
+  },
+  "menu": [
+    {
+      "id": "call-analytics",
+      "label": "Call Analytics",
+      "category": "insights",
+      "order": 10,
+      "path": "/call-analytics",
+      "permission": "cdr.read",
+      "scope": "tenant"
+    }
+  ]
+}

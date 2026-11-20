@@ -1,0 +1,11 @@
+module: directory
+version: "005"
+name: add_contact_team_id
+alter:
+  - table: directory_contacts
+    add:
+      team_id: { type: string, length: 26, nullable: true }
+indexes:
+  directory_contacts:
+    - [tenant_id, team_id]
+    - [tenant_id, kind, team_id, name_sort]

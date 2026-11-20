@@ -1,0 +1,20 @@
+{
+  "name": "captainpbx/module-audit",
+  "description": "CaptainPBX module: audit",
+  "type": "library",
+  "license": "AGPL-3.0-or-later",
+  "require": {
+    "php": "^8.4",
+    "captainpbx/captaincore": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "CaptainPbx\\Modules\\Audit\\": "backend/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "CaptainPbx\\Modules\\Audit\\Tests\\": "tests/"
+    }
+  }
+}

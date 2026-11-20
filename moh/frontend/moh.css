@@ -1,0 +1,54 @@
+.moh-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 0.85rem;
+}
+
+.moh-muted {
+  color: var(--captain-color-muted);
+  font-size: 0.85rem;
+}
+
+.moh-flags,
+.moh-row-actions,
+.moh-modal-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.moh-modal-actions {
+  margin-top: 1rem;
+}
+
+.moh-hint {
+  margin: 0.75rem 0 0;
+  color: var(--captain-color-muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.moh-heading {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.moh-track-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.moh-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--captain-color-border, rgba(0, 0, 0, 0.08));
+}

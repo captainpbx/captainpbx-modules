@@ -1,0 +1,30 @@
+{
+  "id": "tenants",
+  "name": "Organizations",
+  "version": "1.0.1",
+  "description": "Customer organizations: list, create, edit, enable/disable.",
+  "implemented": true,
+  "core": true,
+  "depends": [
+    "core",
+    "auth"
+  ],
+  "permissions": [
+    "tenants.read",
+    "tenants.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/tenants"
+  },
+  "menu": [
+    {
+      "id": "tenants",
+      "label": "Organizations",
+      "category": "platform",
+      "order": 10,
+      "path": "/tenants",
+      "permission": "tenants.read",
+      "scope": "platform"
+    }
+  ]
+}

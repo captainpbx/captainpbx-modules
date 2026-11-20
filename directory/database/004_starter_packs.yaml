@@ -1,0 +1,17 @@
+module: directory
+version: "004"
+name: starter_packs
+alter:
+  - table: directory_lists
+    add:
+      is_starter: { type: boolean, default: false }
+indexes:
+  directory_lists:
+    - [tenant_id, is_starter, team_id]
+tables:
+  directory_favorite_seed:
+    kind: TENANT
+    columns:
+      user_id: { type: ulid }
+    unique:
+      - [tenant_id, user_id]

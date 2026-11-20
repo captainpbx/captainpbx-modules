@@ -1,0 +1,27 @@
+module: endpointwatch
+version: "002"
+name: create_trunk_usage_tables
+tables:
+  endpointwatch_trunk_samples:
+    kind: TENANT
+    columns:
+      sampled_at: { type: datetime }
+      overall_current: { type: integer }
+      overall_inbound: { type: integer }
+      overall_outbound: { type: integer }
+      payload_json: { type: text, nullable: true }
+    indexes:
+      - [tenant_id, sampled_at]
+  endpointwatch_trunk_hourly:
+    kind: TENANT
+    columns:
+      hour_at: { type: datetime }
+      trunk_id: { type: ulid, nullable: true }
+      peak: { type: integer }
+      answered: { type: integer }
+      inbound: { type: integer }
+      outbound: { type: integer }
+      talk_seconds: { type: integer }
+    indexes:
+      - [tenant_id, hour_at]
+      - [tenant_id, trunk_id, hour_at]

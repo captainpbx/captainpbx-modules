@@ -1,0 +1,14 @@
+module: featurecodes
+version: "001"
+name: create_featurecodes_overrides
+tables:
+  featurecodes_overrides:
+    kind: TENANT
+    columns:
+      feature_id: { type: string, length: 64 }
+      pattern: { type: string, length: 32, nullable: true }
+      enabled: { type: boolean, nullable: true }
+    unique:
+      - [tenant_id, feature_id]
+    indexes:
+      - [tenant_id]

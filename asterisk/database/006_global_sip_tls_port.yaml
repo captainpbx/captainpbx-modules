@@ -1,0 +1,9 @@
+module: asterisk
+version: "006"
+name: global_sip_tls_port
+alter:
+  - table: asterisk_global_sip
+    add:
+      sip_tls_port: { type: integer, default: 5061 }
+      tls_cert_file: { type: string, length: 255, nullable: true }
+      tls_privkey_file: { type: string, length: 255, nullable: true }

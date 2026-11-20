@@ -1,0 +1,33 @@
+{
+  "id": "endpointwatch",
+  "name": "EndpointWatch",
+  "version": "1.0.1",
+  "description": "Tenant endpoint and trunk registration monitoring with alerts.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "core",
+    "devices",
+    "extensions",
+    "trunks"
+  ],
+  "permissions": [
+    "endpointwatch.read",
+    "endpointwatch.write",
+    "endpointwatch.admin"
+  ],
+  "api": {
+    "prefix": "/api/v1/endpointwatch"
+  },
+  "menu": [
+    {
+      "id": "endpointwatch",
+      "label": "EndpointWatch",
+      "category": "home",
+      "order": 15,
+      "path": "/endpointwatch",
+      "permission": "endpointwatch.read",
+      "scope": "tenant"
+    }
+  ]
+}

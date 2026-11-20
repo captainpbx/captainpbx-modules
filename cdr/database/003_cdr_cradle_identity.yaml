@@ -1,0 +1,21 @@
+module: cdr
+version: "003"
+name: cdr_cradle_identity
+alter:
+  - table: cdr_records
+    add:
+      original_destination: { type: string, length: 64, nullable: true }
+      orig_channel: { type: string, length: 128, nullable: true }
+tables:
+  cdr_link_aliases:
+    kind: TENANT
+    columns:
+      alias_linkedid: { type: string, length: 64 }
+      canonical_linkedid: { type: string, length: 64 }
+    unique:
+      - [tenant_id, alias_linkedid]
+    indexes:
+      - [tenant_id, canonical_linkedid]
+indexes:
+  cdr_records:
+    - [tenant_id, original_destination, start_at]

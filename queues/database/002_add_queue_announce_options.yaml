@@ -1,0 +1,17 @@
+module: queues
+version: "002"
+name: add_queue_announce_options
+alter:
+  - table: queues
+    add:
+      announce_position: { type: string, length: 16, default: "no" }
+      announce_position_limit: { type: integer, default: 5 }
+      min_announce_frequency: { type: integer, default: 15 }
+      announce_round_seconds: { type: integer, default: 0 }
+      announce_to_first_user: { type: boolean, default: 0 }
+      relative_periodic_announce: { type: boolean, default: 0 }
+      random_periodic_announce: { type: boolean, default: 0 }
+      agent_announce_prompt_id: { type: string, length: 26, nullable: true }
+  - table: queue_members
+    add:
+      member_ringinuse: { type: string, length: 16, default: "inherit" }

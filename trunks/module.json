@@ -1,0 +1,30 @@
+{
+  "id": "trunks",
+  "name": "Trunks",
+  "version": "1.0.1",
+  "description": "Tenant-scoped SIP carrier trunks and generated PJSIP configuration.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk"
+  ],
+  "permissions": [
+    "trunks.read",
+    "trunks.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/trunks"
+  },
+  "menu": [
+    {
+      "id": "trunks",
+      "label": "Trunks",
+      "category": "routes",
+      "order": 10,
+      "path": "/trunks",
+      "permission": "trunks.read",
+      "scope": "tenant"
+    }
+  ]
+}

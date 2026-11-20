@@ -1,0 +1,10 @@
+module: cdr
+version: "005"
+name: cdr_trunk_id
+alter:
+  - table: cdr_records
+    add:
+      trunk_id: { type: string, length: 26, nullable: true }
+indexes:
+  cdr_records:
+    - [tenant_id, trunk_id, start_at]

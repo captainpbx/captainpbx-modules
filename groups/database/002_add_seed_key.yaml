@@ -1,0 +1,7 @@
+module: groups
+version: "002"
+name: add_group_seed_key
+alter:
+  - table: groups_groups
+    add:
+      seed_key: { type: string, length: 32, nullable: true }

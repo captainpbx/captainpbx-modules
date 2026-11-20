@@ -1,0 +1,23 @@
+{
+  "action.save_route": "Guardar ruta",
+  "help.called_number_as_delivered_by_the_trunk_leave_em": "Número a coincidir desde un tronco o cuando un teléfono marca esos dígitos. Déjelo vacío para coincidir con cualquier número restante de este inquilino (úselo con moderación).",
+  "help.disabled_routes_are_ignored_until_you_enable_the": "Las rutas deshabilitadas se ignoran hasta que las vuelva a habilitar.",
+  "help.lower_numbers_are_preferred_when_several_routes_": "Se prefieren los números más bajos cuando varias rutas podrían coincidir con el mismo DID. Use rutas con prioridad de CID para llamantes VIP.",
+  "help.optional_label_in_the_inbound_list_e_g_main_supp": "Etiqueta opcional en la lista de entrantes (p. ej. Principal, Soporte).",
+  "help.optional_only_match_calls_from_this_caller_id_le": "Opcional. Solo coincidir llamadas de este identificador de llamada. Déjelo vacío para aceptar cualquier llamante en este DID.",
+  "help.override_call_recording_for_this_did_inherit_kee": "Anular la grabación de llamadas para este DID. Heredar mantiene el predeterminado de la extensión o del sistema.",
+  "help.when_enabled_this_route_is_preferred_when_the_ca": "Cuando está habilitada, esta ruta se prefiere cuando coincide el identificador de llamada, aunque exista otra ruta solo de DID.",
+  "label.caller_id_match": "Coincidencia de identificador de llamada",
+  "label.cid_priority": "Prioridad de CID",
+  "label.did_match": "Coincidencia de DID",
+  "label.name": "Nombre",
+  "label.priority": "Prioridad",
+  "label.recording": "Grabación",
+  "label.status": "Estado",
+  "nav.inbound": "Entrantes",
+  "page.lede": "Cuando un DID llega por un tronco, coincídalo (y un identificador de llamada opcional) y envíe la llamada a un destino. Las categorías crecen al instalar módulos como IVR o colas.",
+  "page.title": "Entrantes",
+  "page.title_2": "No hay rutas entrantes",
+  "placeholder.e_g_14155550100": "p. ej. +14155550100",
+  "toast.inbound_route_deleted": "Ruta entrante eliminada"
+}

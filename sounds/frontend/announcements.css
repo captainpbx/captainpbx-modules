@@ -1,0 +1,22 @@
+.ann-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 0.85rem;
+}
+
+.ann-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.ann-row-actions,
+.ann-modal-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.ann-modal-actions {
+  margin-top: 1rem;
+}

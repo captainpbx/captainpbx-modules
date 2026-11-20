@@ -1,0 +1,2042 @@
+# Captain Connect developer API. Every route in backend/http/ConnectApiController.php and
+# ConnectAdminController.php is listed here (checked by tests).
+openapi: 3.1.0
+info:
+  title: Captain Connect API
+  version: 0.1.0
+  description: |-
+    Connect your own software to CaptainPBX: call events (webhooks, event list, live WebSocket), call control, caller lookup, app-driven call flows and live call audio.
+
+    **Authentication.** Connect an app in Captain Connect → Apps. You get a refresh key (long-lived) and an access token (1 hour). Send `Authorization: Bearer <access token>` on every call; when it expires, POST `{"refresh_token":"…"}` to `/api/v1/auth/token/refresh` for a new one.
+
+    **Errors.** 401 bad or expired token, 403 the app may not do this (see the permission on each operation), 404 not found (for calls: the call has ended), 422 invalid input with `fields`, 409 the phone system refused the action.
+
+    **Retries.** Every POST under /calls accepts an `Idempotency-Key` header: a repeat with the same key within 24 hours returns the first answer without doing it twice.
+
+    **Webhooks.** Each event is one signed POST (headers `webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64 HMAC-SHA256 of id.timestamp.body>`). Answer 2xx within 5 seconds; failures are retried with growing waits for about two days, and an app whose deliveries all fail for three days is turned off. The same event can arrive twice: use its `id` to ignore repeats, and `sequence` to keep the order within a call.
+
+    **Live audio.** The phone system sends call audio over a local audio socket to a media bridge on the same server; the bridge opens the app's `wss://` address and speaks the standard JSON media-stream format (see the MediaFrame schema): base64 μ-law, 8 kHz, mono, a `media` frame every 20 ms. The opening request carries the same three signature headers, signed with an empty body. Start it with a "Stream call audio to an app" or "Let an app talk with the caller" call-flow step, or with `POST /api/v1/connect/calls/{callId}/stream` for a call already going on. In talk mode the app's `media` frames are queued (up to five minutes) and played in order; `mark` tells the app when its audio up to that point has played, `clear` drops what has not played, and closing the socket hands the call to the next destination.
+
+    **Provisioning** (users, extensions, routes and other settings) uses the system API with its own tokens; see the full API reference.
+tags:
+- name: Getting started
+- name: Events
+- name: Call control
+- name: Live audio
+- name: Lookup
+- name: Webhooks
+- name: Call flows
+- name: Connect screens
+security:
+- bearerAuth: []
+paths:
+  /api/v1/connect/me:
+    get:
+      operationId: connectMe
+      summary: Check your key
+      description: |-
+        Who this key belongs to and what it may do. A good first call.
+
+        Permission: `any Captain Connect ability`.
+      tags:
+      - Getting started
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  app:
+                    type:
+                    - object
+                    - 'null'
+                    properties:
+                      id:
+                        type: string
+                      name:
+                        type: string
+                      enabled:
+                        type: boolean
+                  can:
+                    type: object
+                    additionalProperties:
+                      type: boolean
+                    example:
+                      events: true
+                      calls: true
+                      lookup: true
+                      listen: false
+                      talk: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/connect/event-types:
+    get:
+      operationId: connectEventTypes
+      summary: List event types
+      description: |-
+        Every public event with a description and an example.
+
+        Permission: `captainconnect.events`.
+      tags:
+      - Events
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  event_types:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EventType'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/connect/events:
+    get:
+      operationId: connectListEvents
+      summary: Read events
+      description: |-
+        Events in order, oldest first. Pass the last id you processed as `after` to catch up after a disconnect (events are kept 7 days). Without `after` you get the last hour.
+
+        Permission: `captainconnect.events`.
+      tags:
+      - Events
+      parameters:
+      - name: after
+        in: query
+        schema:
+          type: string
+        description: Event id to continue after (evt_…).
+      - name: types
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated event types. Default: the app''s own choice (all if none).'
+        example: call.started,call.ended
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Event'
+                  next_after:
+                    type: string
+                    description: Pass as `after` next time.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /api/v1/connect/events/stream:
+    post:
+      operationId: connectEventStream
+      summary: Open the live event stream
+      description: |-
+        Returns a one-time WebSocket address valid for 60 seconds. Frames: `{"topic":"connect.ready"}` once, then `{"topic":"connect.event","event":{…Event}}` for each event. Send `{"topic":"ping"}` to get `{"topic":"pong"}`. After a disconnect, read GET /events?after=<last id> and open a new stream.
+
+        Permission: `captainconnect.events`.
+      tags:
+      - Events
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    example: wss://pbx.example.com/api/v1/portal/events/ws?ticket=…
+                  expires_in:
+                    type: integer
+                    example: 60
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/connect/calls:
+    get:
+      operationId: connectLiveCalls
+      summary: List live calls
+      description: |-
+        Calls in progress right now, with their legs.
+
+        Permission: `captainconnect.calls`.
+      tags:
+      - Call control
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  calls:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LiveCall'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: connectDial
+      summary: Click-to-call
+      description: |-
+        Rings the extension's phone; when it is answered, the number is dialled as if typed on that phone (same calling rules, caller ID and recording rules). Events follow as the call progresses.
+
+        Permission: `captainconnect.calls`.
+      tags:
+      - Call control
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - from
+              - to
+              properties:
+                from:
+                  type: string
+                  description: Extension number to ring first.
+                  example: '1001'
+                to:
+                  type: string
+                  description: Number or extension to dial.
+                  example: 07700900123
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ringing
+                  from:
+                    type: string
+                  to:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /api/v1/connect/calls/{callId}/hangup:
+    post:
+      operationId: connectHangup
+      summary: Hang up
+      description: |-
+        Hangs up the whole call, or one leg.
+
+        Permission: `captainconnect.calls`.
+      tags:
+      - Call control
+      parameters:
+      - &id001
+        name: callId
+        in: path
+        required: true
+        description: The call_id from events or GET /calls (same for every leg of one call).
+        schema:
+          type: string
+          example: '1763600000.101'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                leg_id: &id002
+                  type: string
+                  description: 'Optional: one leg of the call (from GET /calls). Default: the caller''s side.'
+                  example: '1763600000.102'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  legs_hung_up:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/CallNotFound'
+  /api/v1/connect/calls/{callId}/transfer:
+    post:
+      operationId: connectTransfer
+      summary: Transfer
+      description: |-
+        Blind transfer: the caller (or the given leg) goes to the number; the other side is released. Use a parking number to park the call.
+
+        Permission: `captainconnect.calls`.
+      tags:
+      - Call control
+      parameters:
+      - *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - to
+              properties:
+                to:
+                  type: string
+                  example: '1002'
+                leg_id: *id002
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: transferring
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/CallNotFound'
+  /api/v1/connect/calls/{callId}/recording:
+    post:
+      operationId: connectRecording
+      summary: Start or stop recording
+      description: |-
+        Recordings appear in Recordings and on the call record, like any other recording.
+
+        Permission: `captainconnect.calls`.
+      tags:
+      - Call control
+      parameters:
+      - *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - action
+              properties:
+                action:
+                  type: string
+                  enum:
+                  - start
+                  - stop
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recording:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/CallNotFound'
+  /api/v1/connect/calls/{callId}/dtmf:
+    post:
+      operationId: connectDtmf
+      summary: Send keypad tones
+      description: |-
+        Plays keypad tones into the call, for example to work a menu at the far end.
+
+        Permission: `captainconnect.calls`.
+      tags:
+      - Call control
+      parameters:
+      - *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - digits
+              properties:
+                digits:
+                  type: string
+                  pattern: ^[0-9*#A-D]{1,32}$
+                  example: 1234#
+                leg_id: *id002
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sent:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/CallNotFound'
+  /api/v1/connect/calls/{callId}/supervise:
+    post:
+      operationId: connectSupervise
+      summary: Listen, whisper or barge
+      description: |-
+        Rings a supervisor's extension; when answered they listen to the call, whisper to the agent only, or join the conversation.
+
+        Permission: `captainconnect.calls`.
+      tags:
+      - Call control
+      parameters:
+      - *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - supervisor
+              properties:
+                supervisor:
+                  type: string
+                  example: '1009'
+                mode:
+                  type: string
+                  enum:
+                  - listen
+                  - whisper
+                  - barge
+                  default: listen
+                leg_id: *id002
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ringing_supervisor
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/CallNotFound'
+  /api/v1/connect/calls/{callId}/stream:
+    post:
+      operationId: connectStartStream
+      summary: Stream this call's audio
+      description: |-
+        Starts a listen-only copy of the call audio to the app's WebSocket, using a "Stream call audio to an app" entry from Captain Connect → Call flows. Frames are described in the MediaFrame schema.
+
+        Permission: `captainconnect.listen`.
+      tags:
+      - Live audio
+      parameters:
+      - *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - live_audio
+              properties:
+                live_audio:
+                  type: string
+                  description: Name or id of the live audio entry.
+                  example: Live transcription
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stream_id:
+                    type: string
+                    example: ms_5f2…
+                  status:
+                    type: string
+                    example: starting
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/CallNotFound'
+  /api/v1/connect/calls/{callId}/stream/stop:
+    post:
+      operationId: connectStopStream
+      summary: Stop streaming
+      description: |-
+        Stops every live audio stream of this call. The call carries on.
+
+        Permission: `captainconnect.listen`.
+      tags:
+      - Live audio
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  streams_stopping:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/CallNotFound'
+  /api/v1/connect/directory:
+    get:
+      operationId: connectDirectory
+      summary: List extensions
+      description: |-
+        Extensions of this organization and their names, to match calls to people.
+
+        Permission: `captainconnect.lookup`.
+      tags:
+      - Lookup
+      parameters:
+      - name: number
+        in: query
+        schema:
+          type: string
+        description: Only this extension number.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  extensions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        extension:
+                          type: string
+                          example: '1001'
+                        name:
+                          type: string
+                          example: Front desk
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /api/v1/connect/options:
+    get:
+      operationId: connectOptions
+      summary: Screen options
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.read`.
+      tags:
+      - Connect screens
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/connect/apps:
+    get:
+      operationId: connectListApps
+      summary: List apps
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.read`.
+      tags:
+      - Connect screens
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: connectCreateApp
+      summary: Connect an app (returns its key once)
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.write`.
+      tags:
+      - Connect screens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /api/v1/connect/apps/{id}:
+    put:
+      operationId: connectUpdateApp
+      summary: Change an app
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.write`.
+      tags:
+      - Connect screens
+      parameters:
+      - &id003
+        name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Ulid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    delete:
+      operationId: connectDeleteApp
+      summary: Delete an app (its key stops working)
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.write`.
+      tags:
+      - Connect screens
+      parameters:
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /api/v1/connect/apps/{id}/rotate:
+    post:
+      operationId: connectRotateApp
+      summary: New key (and optionally signing secret)
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.write`.
+      tags:
+      - Connect screens
+      parameters:
+      - *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /api/v1/connect/apps/{id}/enabled:
+    put:
+      operationId: connectEnableApp
+      summary: Turn an app on or off
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.write`.
+      tags:
+      - Connect screens
+      parameters:
+      - *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /api/v1/connect/apps/{id}/test:
+    post:
+      operationId: connectTestApp
+      summary: Send a test event to the webhook
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.write`.
+      tags:
+      - Connect screens
+      parameters:
+      - *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /api/v1/connect/activity:
+    get:
+      operationId: connectActivity
+      summary: Webhook deliveries (7 days)
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.read`.
+      tags:
+      - Connect screens
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/connect/deliveries/{id}/retry:
+    post:
+      operationId: connectRetryDelivery
+      summary: Send a delivery again
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.write`.
+      tags:
+      - Connect screens
+      parameters:
+      - *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /api/v1/connect/flows:
+    get:
+      operationId: connectListFlows
+      summary: List call flows and recent live audio
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.read`.
+      tags:
+      - Connect screens
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: connectCreateFlow
+      summary: Create a call flow
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.write`.
+      tags:
+      - Connect screens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /api/v1/connect/flows/{id}:
+    put:
+      operationId: connectUpdateFlow
+      summary: Change a call flow
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.write`.
+      tags:
+      - Connect screens
+      parameters:
+      - *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    delete:
+      operationId: connectDeleteFlow
+      summary: Delete a call flow
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.write`.
+      tags:
+      - Connect screens
+      parameters:
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /api/v1/connect/settings:
+    put:
+      operationId: connectSaveSettings
+      summary: Save screen pop settings
+      description: |-
+        Used by the Captain Connect screens (signed-in admin, CSRF header on writes). Also works with an API token that has this permission.
+
+        Permission: `captainconnect.write`.
+      tags:
+      - Connect screens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+webhooks:
+  call.started:
+    post:
+      operationId: event_call_started
+      summary: A new call started (first leg).
+      description: 'Group: Calls. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: call.started
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                from: 07700900123
+                to: '1001'
+                direction: inbound
+      responses:
+        2XX:
+          description: Received
+  call.ringing:
+    post:
+      operationId: event_call_ringing
+      summary: An extension is ringing for a call.
+      description: 'Group: Calls. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: call.ringing
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                extension: '1001'
+                from: 07700900123
+      responses:
+        2XX:
+          description: Received
+  call.answered:
+    post:
+      operationId: event_call_answered
+      summary: A leg of the call was answered.
+      description: 'Group: Calls. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: call.answered
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                leg_id: '1763600000.102'
+                extension: '1001'
+      responses:
+        2XX:
+          description: Received
+  call.held:
+    post:
+      operationId: event_call_held
+      summary: A party put the call on hold.
+      description: 'Group: Calls. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: call.held
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                leg_id: '1763600000.102'
+      responses:
+        2XX:
+          description: Received
+  call.resumed:
+    post:
+      operationId: event_call_resumed
+      summary: The call came off hold.
+      description: 'Group: Calls. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: call.resumed
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                leg_id: '1763600000.102'
+      responses:
+        2XX:
+          description: Received
+  call.transferred:
+    post:
+      operationId: event_call_transferred
+      summary: The call was transferred.
+      description: 'Group: Calls. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: call.transferred
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                kind: blind
+                to: '1002'
+      responses:
+        2XX:
+          description: Received
+  call.parked:
+    post:
+      operationId: event_call_parked
+      summary: The call was parked.
+      description: 'Group: Calls. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: call.parked
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                slot: '701'
+      responses:
+        2XX:
+          description: Received
+  call.dtmf:
+    post:
+      operationId: event_call_dtmf
+      summary: A key was pressed during the call.
+      description: 'Group: Calls. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: call.dtmf
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                leg_id: '1763600000.101'
+                digit: '5'
+      responses:
+        2XX:
+          description: Received
+  call.ended:
+    post:
+      operationId: event_call_ended
+      summary: The whole call ended (all legs).
+      description: 'Group: Calls. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: call.ended
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+      responses:
+        2XX:
+          description: Received
+  cdr.completed:
+    post:
+      operationId: event_cdr_completed
+      summary: The final call record is ready.
+      description: 'Group: Call history. Sent to the app''s webhook address. Check the signature (see the WebhookSignature
+        schema), answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about
+        two days; use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: cdr.completed
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                from: 07700900123
+                to: '1001'
+                direction: inbound
+                started_at: '2026-11-20T10:00:00Z'
+                answered_at: '2026-11-20T10:00:04Z'
+                ended_at: '2026-11-20T10:02:10Z'
+                duration: 130
+                talk_seconds: 126
+                result: ANSWERED
+                recording: true
+      responses:
+        2XX:
+          description: Received
+  voicemail.deposited:
+    post:
+      operationId: event_voicemail_deposited
+      summary: A new voicemail was left.
+      description: 'Group: Voicemail. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: voicemail.deposited
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                message_id: 01J…
+                extension: '1001'
+                from: 07700900123
+                seconds: 23
+      responses:
+        2XX:
+          description: Received
+  queue.caller_joined:
+    post:
+      operationId: event_queue_caller_joined
+      summary: A caller joined a queue.
+      description: 'Group: Queues. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: queue.caller_joined
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                queue: Sales
+                position: 2
+      responses:
+        2XX:
+          description: Received
+  queue.caller_left:
+    post:
+      operationId: event_queue_caller_left
+      summary: A caller left a queue (answered or moved on).
+      description: 'Group: Queues. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: queue.caller_left
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                queue: Sales
+      responses:
+        2XX:
+          description: Received
+  queue.caller_abandoned:
+    post:
+      operationId: event_queue_caller_abandoned
+      summary: A caller hung up while waiting in a queue.
+      description: 'Group: Queues. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: queue.caller_abandoned
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                queue: Sales
+                waited_seconds: 48
+      responses:
+        2XX:
+          description: Received
+  agent.pause_changed:
+    post:
+      operationId: event_agent_pause_changed
+      summary: An agent paused or unpaused.
+      description: 'Group: Queues. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: agent.pause_changed
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                queue: Sales
+                agent: '1001'
+                reason: Lunch
+      responses:
+        2XX:
+          description: Received
+  code.activated:
+    post:
+      operationId: event_code_activated
+      summary: An emergency code was called.
+      description: 'Group: Captain Code. Sent to the app''s webhook address. Check the signature (see the WebhookSignature
+        schema), answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about
+        two days; use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: code.activated
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                incident_activation: '1763600000101'
+                code_id: 01J…
+                location: '412'
+                extension: '1001'
+      responses:
+        2XX:
+          description: Received
+  code.response:
+    post:
+      operationId: event_code_response
+      summary: Someone answered an emergency call-out on the keypad.
+      description: 'Group: Captain Code. Sent to the app''s webhook address. Check the signature (see the WebhookSignature
+        schema), answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about
+        two days; use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: code.response
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                incident_activation: '1763600000101'
+                kind: responding
+                who: '1002'
+      responses:
+        2XX:
+          description: Received
+  media_stream.started:
+    post:
+      operationId: event_media_stream_started
+      summary: Live call audio started streaming to an app.
+      description: 'Group: Live audio. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: media_stream.started
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                stream_id: ms_5f2…
+                mode: listen
+      responses:
+        2XX:
+          description: Received
+  media_stream.stopped:
+    post:
+      operationId: event_media_stream_stopped
+      summary: Live call audio stopped.
+      description: 'Group: Live audio. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: media_stream.stopped
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                call_id: '1763600000.101'
+                stream_id: ms_5f2…
+                seconds: 125
+      responses:
+        2XX:
+          description: Received
+  app.test:
+    post:
+      operationId: event_app_test
+      summary: A test event sent from the Captain Connect screen.
+      description: 'Group: Apps. Sent to the app''s webhook address. Check the signature (see the WebhookSignature schema),
+        answer any 2xx within 5 seconds, and process the event afterwards. Non-2xx answers are retried for about two days;
+        use `id` to ignore duplicates.'
+      tags:
+      - Webhooks
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            example:
+              id: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+              type: app.test
+              version: 1
+              sequence: 1
+              occurred_at: '2026-11-20T10:00:00Z'
+              data:
+                message: This is a test event from Captain Connect.
+      responses:
+        2XX:
+          description: Received
+  call.flow:
+    post:
+      operationId: flow_step
+      summary: '"Ask an app": what to do with this call'
+      tags:
+      - Call flows
+      description: Sent to the address of an "Ask an app" call flow while the caller waits. Answer within the flow's wait
+        time (default 3 seconds) with one FlowReply. If the app is slow, down or answers something unusable, the call goes
+        to the flow's fallback destination.
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowRequest'
+      responses:
+        '200':
+          description: What to do next
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowReply'
+  call.lookup:
+    post:
+      operationId: lookup_step
+      summary: '"Look up caller": who is calling'
+      tags:
+      - Call flows
+      description: Sent before the call rings. Answer within the wait time with the caller's name, and optionally where to
+        send the call or block it.
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowRequest'
+      responses:
+        '200':
+          description: Caller details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LookupReply'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token of a Captain Connect app.
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 128
+      description: Any unique string. Repeating a request with the same key within 24 hours returns the first answer.
+    WebhookId:
+      name: webhook-id
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Same as the event id; use it to ignore duplicates.
+    WebhookTimestamp:
+      name: webhook-timestamp
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Unix seconds when it was sent. Reject if older than 5 minutes.
+    WebhookSignature:
+      name: webhook-signature
+      in: header
+      required: true
+      schema:
+        type: string
+        example: v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=
+      description: One or more `v1,<base64 HMAC-SHA256>` values separated by spaces (two while the secret is being changed).
+        See WebhookSignature.
+  responses:
+    Unauthorized:
+      description: Missing, expired or revoked token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: The app is not allowed to do this
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Invalid:
+      description: Invalid input; `fields` says what to fix
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    CallNotFound:
+      description: No live call with this call_id (it may have ended)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorResponse:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        permission:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    Ulid:
+      type: string
+      pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+    Event:
+      type: object
+      required:
+      - id
+      - type
+      - version
+      - occurred_at
+      - data
+      properties:
+        id:
+          type: string
+          description: Unique, ordered event id.
+          example: evt_01jd8z3k5q2m7n4p6r8s0t2v4w
+        type:
+          type: string
+          enum:
+          - call.started
+          - call.ringing
+          - call.answered
+          - call.held
+          - call.resumed
+          - call.transferred
+          - call.parked
+          - call.dtmf
+          - call.ended
+          - cdr.completed
+          - voicemail.deposited
+          - queue.caller_joined
+          - queue.caller_left
+          - queue.caller_abandoned
+          - agent.pause_changed
+          - code.activated
+          - code.response
+          - media_stream.started
+          - media_stream.stopped
+          - app.test
+        version:
+          type: integer
+          const: 1
+        sequence:
+          type: integer
+          description: Order of this event within its call (0 when not about a call).
+        occurred_at:
+          type: string
+          format: date-time
+        data:
+          type: object
+          additionalProperties: true
+          description: Depends on the type; see each webhook for an example. Phone numbers show only the last 4 digits when
+            the app hides numbers.
+    EventType:
+      type: object
+      properties:
+        type:
+          type: string
+        group:
+          type: string
+        description:
+          type: string
+        example:
+          type: object
+    LiveCall:
+      type: object
+      properties:
+        call_id:
+          type: string
+        legs:
+          type: array
+          items:
+            type: object
+            properties:
+              leg_id:
+                type: string
+              extension:
+                type:
+                - string
+                - 'null'
+                description: Extension number when this leg is a phone of this organization.
+              caller:
+                type: string
+              connected:
+                type: string
+              state:
+                type: string
+                example: up
+              seconds:
+                type: integer
+    WebhookSignature:
+      type: string
+      description: |-
+        How to check a request came from this phone system:
+
+        1. signed = webhook-id + "." + webhook-timestamp + "." + raw request body
+        2. key = base64-decode(the signing secret without its "whsec_" prefix)
+        3. expected = base64(HMAC-SHA256(key, signed))
+        4. Accept if any "v1,<sig>" value in webhook-signature equals expected (constant-time compare) and the timestamp is within 5 minutes.
+
+        Live audio WebSockets carry the same three headers, signed over webhook-id + "." + webhook-timestamp + "." (empty body).
+    FlowRequest:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+          - call.flow
+          - call.lookup
+        version:
+          type: integer
+        occurred_at:
+          type: string
+          format: date-time
+        data:
+          type: object
+          properties:
+            call_id:
+              type: string
+            from:
+              type: string
+            to:
+              type: string
+            flow:
+              type: string
+              description: Name of the call flow.
+            step:
+              type: integer
+              description: 1 for the first question, then 2, 3 … after play / gather / say_number (call.flow only).
+            digits:
+              type: string
+              description: Keys pressed in the last gather (call.flow only).
+    FlowReply:
+      type: object
+      required:
+      - action
+      properties:
+        action:
+          type: string
+          enum:
+          - transfer
+          - hangup
+          - play
+          - gather
+          - say_number
+          - talk
+          - continue
+          description: 'transfer: send the call to `to`. play: play `prompt`, then ask again. gather: play `prompt` and collect
+            up to `max_digits` keys (wait `timeout` seconds), then ask again with `digits`. say_number: read `number` aloud,
+            then ask again. talk: hand the caller to a "Let an app talk with the caller" entry (`live_audio`). continue: go
+            to the fallback destination. hangup: end the call.'
+        to:
+          type: string
+          example: '1002'
+        prompt:
+          type: string
+          description: Name or id of a prompt in Sounds → Prompts.
+          example: Welcome
+        max_digits:
+          type: integer
+          minimum: 1
+          maximum: 20
+        timeout:
+          type: integer
+          minimum: 1
+          maximum: 30
+        number:
+          type: string
+          example: '42'
+        live_audio:
+          type: string
+          example: Voice assistant
+        caller_name:
+          type: string
+          maxLength: 40
+          description: 'Optional with any action: shown on the phones that ring.'
+      examples:
+      - action: gather
+        prompt: Enter account
+        max_digits: 6
+        timeout: 5
+      - action: transfer
+        to: '1002'
+        caller_name: Acme Ltd
+    LookupReply:
+      type: object
+      properties:
+        caller_name:
+          type: string
+          maxLength: 40
+          example: Acme Ltd
+        route_to:
+          type: string
+          description: 'Optional: send the call straight to this number.'
+          example: '1002'
+        block:
+          type: boolean
+          description: true hangs up the call.
+    MediaFrame:
+      type: object
+      description: |-
+        Live audio WebSocket frames (standard JSON media-stream format). Audio is base64 μ-law, 8 kHz, mono, 20 ms per media frame.
+
+        To the app: `connected`, `start` (start.callSid, start.streamSid, start.customParameters {call_id, from, to, mode, name}, start.mediaFormat), `media` (media.payload), `dtmf` (dtmf.digit), `mark` (mark.name, when the app's audio up to that mark has played), `stop`.
+
+        From the app (only "talk" entries): `media` (media.payload), `mark` (mark.name), `clear` (drop audio not yet played; pending marks are returned at once). Close the socket to end the conversation; the call goes to the next destination.
+      properties:
+        event:
+          type: string
+          enum:
+          - connected
+          - start
+          - media
+          - dtmf
+          - mark
+          - stop
+          - clear
+        sequenceNumber:
+          type: string
+        streamSid:
+          type: string
+        start:
+          type: object
+        media:
+          type: object
+          properties:
+            track:
+              type: string
+            chunk:
+              type: string
+            timestamp:
+              type: string
+            payload:
+              type: string
+              contentEncoding: base64
+        dtmf:
+          type: object
+          properties:
+            digit:
+              type: string
+        mark:
+          type: object
+          properties:
+            name:
+              type: string

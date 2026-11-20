@@ -1,0 +1,21 @@
+{
+  "action.add_class": "Aggiungi classe",
+  "body.create_a_class_and_add_hold_tracks_in_the_same_e": "Crea una classe e aggiungi le tracce di attesa nello stesso editor.",
+  "help.disabled_classes_are_not_written_into_asterisk_m": "Le classi disabilitate non vengono scritte in Asterisk Music on Hold e non possono essere selezionate per nuove assegnazioni.",
+  "help.friendly_label_shown_when_picking_hold_music_on_": "Etichetta amichevole mostrata quando si sceglie la musica di attesa su un interno, una rotta in ingresso o una coda.",
+  "help.optional_operator_notes_not_heard_by_callers": "Note operatore opzionali. Non ascoltate dai chiamanti.",
+  "help.short_lowercase_id_letters_numbers_hyphens_leave": "Id breve minuscolo (lettere, numeri, trattini). Lascia vuoto per derivarlo dal nome.",
+  "help.when_an_extension_or_route_does_not_pick_a_class": "Quando un interno o una rotta non sceglie una classe, viene usata questa. Una sola predefinita per tenant.",
+  "label.enabled": "Abilitata",
+  "label.key": "Chiave",
+  "label.name": "Nome",
+  "label.notes": "Note",
+  "label.tenant_default": "Predefinita del tenant",
+  "nav.moh": "Musica di attesa",
+  "page.lede": "Classi di musica di attesa per questo tenant. Imposta le opzioni della classe e aggiungi tracce (carica o registra) in un unico posto.",
+  "page.title": "Musica di attesa",
+  "page.title_2": "Nessuna classe MOH",
+  "placeholder.auto_from_name": "automatico dal nome",
+  "toast.deleted": "Eliminato",
+  "toast.track_removed": "Traccia rimossa"
+}

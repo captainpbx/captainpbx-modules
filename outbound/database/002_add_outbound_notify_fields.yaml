@@ -1,0 +1,10 @@
+module: outbound
+version: "002"
+name: add_outbound_notify_fields
+alter:
+  - table: outbound_routes
+    add:
+      notify_email_enabled: { type: boolean, default: false }
+      notify_email: { type: string, length: 255, default: "" }
+      notify_excess: { type: boolean, default: false }
+      notify_in_app: { type: boolean, default: true }

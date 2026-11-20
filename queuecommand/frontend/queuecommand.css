@@ -1,0 +1,47 @@
+.qcc-board {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.qcc-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.75rem;
+}
+
+.qcc-tile {
+  border: 1px solid var(--ax-line, #d7dde5);
+  border-radius: 0.6rem;
+  padding: 0.75rem 0.9rem;
+}
+
+.qcc-tile strong {
+  display: block;
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.qcc-wall .qcc-tile strong {
+  font-size: 3rem;
+}
+
+.qcc-wall .ax-page-head,
+.qcc-wall .ax-shell-nav {
+  display: none;
+}
+
+.qcc-agents,
+.qcc-callers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.qcc-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}

@@ -1,0 +1,19 @@
+module: auth
+version: "002"
+name: create_auth_login_events
+tables:
+  auth_login_events:
+    kind: SYSTEM
+    columns:
+      account_id: { type: ulid, nullable: true }
+      login: { type: string, length: 255 }
+      ip: { type: string, length: 64 }
+      user_agent: { type: string, length: 512, nullable: true }
+      request_id: { type: string, length: 64, nullable: true }
+      success: { type: boolean }
+    indexes:
+      - [ip]
+      - [login]
+      - [created_at]
+      - [account_id]
+      - [request_id]

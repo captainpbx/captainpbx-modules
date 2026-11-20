@@ -1,0 +1,7 @@
+module: asterisk
+version: "007"
+name: global_sip_asterisk_stun
+alter:
+  - table: asterisk_global_sip
+    add:
+      asterisk_stun: { type: boolean, default: false }

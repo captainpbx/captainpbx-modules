@@ -1,0 +1,10 @@
+module: directory
+version: "003"
+name: add_list_team_id
+alter:
+  - table: directory_lists
+    add:
+      team_id: { type: string, length: 26, nullable: true }
+indexes:
+  directory_lists:
+    - [tenant_id, team_id]

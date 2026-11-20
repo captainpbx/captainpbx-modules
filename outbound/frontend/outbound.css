@@ -1,0 +1,233 @@
+.outbound-card {
+  overflow: hidden;
+  border: 1px solid var(--captain-color-line);
+  border-top: 3px solid var(--captain-color-accent);
+  border-radius: var(--captain-radius-lg);
+  background: var(--captain-color-surface);
+  box-shadow: var(--captain-shadow-sm);
+}
+.outbound-define {
+  margin: 0 0 0.9rem;
+  padding: 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--captain-brand-primary) 22%, var(--captain-color-line));
+  border-radius: var(--captain-radius-lg);
+  background: color-mix(in srgb, var(--captain-brand-primary) 7%, var(--captain-color-chip));
+}
+.outbound-define strong {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+.outbound-define p {
+  margin: 0;
+  color: var(--captain-color-muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.outbound-define code {
+  font-size: 0.8em;
+}
+.outbound-linkish,
+.app-main button.outbound-linkish[type='button'] {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--captain-brand-primary);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+  box-shadow: none;
+}
+.outbound-vars {
+  margin-top: 0.85rem;
+}
+.outbound-vars strong {
+  display: block;
+  margin-bottom: 0.45rem;
+}
+.outbound-var-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+button.outbound-var,
+.app-main button.outbound-var[type='button'] {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--captain-brand-primary) 24%, var(--captain-color-line));
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-surface);
+  color: var(--captain-color-text);
+  cursor: pointer;
+  font: inherit;
+  box-shadow: none;
+}
+button.outbound-var:hover,
+.app-main button.outbound-var[type='button']:hover {
+  border-color: color-mix(in srgb, var(--captain-brand-primary) 45%, var(--captain-color-line));
+  background: color-mix(in srgb, var(--captain-brand-primary) 8%, var(--captain-color-surface));
+}
+button.outbound-var code {
+  color: var(--captain-brand-primary);
+  font-size: 0.78rem;
+}
+button.outbound-var span {
+  color: var(--captain-color-muted);
+  font-size: 0.72rem;
+}
+.outbound-email-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+}
+.outbound-preview {
+  margin-top: 0.9rem;
+  padding: 0.85rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-lg);
+  background: var(--captain-color-bg);
+}
+.outbound-preview-subject {
+  margin: 0.35rem 0 0.55rem;
+  font-weight: 650;
+}
+.outbound-preview pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--captain-font-mono);
+  font-size: 0.82rem;
+  color: var(--captain-color-text);
+}
+.outbound-form .ax-tabs {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  margin-bottom: 0.85rem;
+}
+.outbound-lede {
+  margin: 0 0 0.85rem;
+  color: var(--captain-color-muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.outbound-order, .outbound-actions, .outbound-section-head, .outbound-foot {
+  display: flex;
+  gap: .4rem;
+  align-items: center;
+}
+.outbound-actions { justify-content: flex-end; }
+.outbound-presets {
+  margin-bottom: 1rem;
+  padding: 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--captain-brand-primary) 22%, var(--captain-color-line));
+  border-radius: var(--captain-radius-lg);
+  background: color-mix(in srgb, var(--captain-brand-primary) 8%, var(--captain-color-chip));
+}
+.outbound-presets-title {
+  display: block;
+  color: var(--captain-color-text);
+  font-size: 0.92rem;
+}
+.outbound-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.65rem;
+}
+button.outbound-preset,
+.app-main button.outbound-preset[type='button'] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  text-align: left;
+  padding: 0.75rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--captain-brand-primary) 24%, var(--captain-color-line));
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-surface);
+  color: var(--captain-color-text);
+  cursor: pointer;
+  font: inherit;
+  box-shadow: none;
+}
+button.outbound-preset:hover,
+.app-main button.outbound-preset[type='button']:hover {
+  border-color: color-mix(in srgb, var(--captain-brand-primary) 45%, var(--captain-color-line));
+  background: color-mix(in srgb, var(--captain-brand-primary) 8%, var(--captain-color-surface));
+}
+button.outbound-preset strong {
+  font-size: 0.9rem;
+}
+button.outbound-preset span {
+  color: var(--captain-brand-primary);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+button.outbound-preset small {
+  color: var(--captain-color-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.outbound-section {
+  margin-top: 0.25rem;
+  padding: .9rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-lg);
+  background: var(--captain-color-bg);
+}
+.outbound-section-head {
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: .6rem;
+}
+.outbound-section-head p,
+.outbound-hint {
+  margin: 0.25rem 0 0;
+  color: var(--captain-color-muted);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+.outbound-pattern {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr .7fr auto;
+  gap: .4rem;
+  align-items: end;
+  margin-top: .45rem;
+}
+.outbound-trunks { display: grid; gap: .4rem; margin-top: .6rem; }
+.outbound-trunks label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: .55rem;
+  align-items: center;
+  padding: .6rem .7rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-surface);
+  color: var(--captain-color-text);
+}
+.outbound-trunks label.is-on {
+  border-color: color-mix(in srgb, var(--captain-color-accent) 45%, var(--captain-color-line));
+  box-shadow: inset 3px 0 0 var(--captain-color-accent);
+}
+.outbound-trunks input { width: auto; accent-color: var(--captain-color-accent); }
+.outbound-trunks small { color: var(--captain-color-muted); }
+.outbound-foot {
+  justify-content: space-between;
+  margin-top: 1rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--captain-color-line);
+}
+@media (max-width: 900px) {
+  .outbound-preset-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .outbound-pattern { grid-template-columns: 1fr; }
+  .outbound-actions { flex-direction: column; }
+}

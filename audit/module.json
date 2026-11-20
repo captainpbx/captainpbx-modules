@@ -1,0 +1,28 @@
+{
+  "id": "audit",
+  "name": "Captain Audit",
+  "version": "1.0.1",
+  "description": "Who created, changed, or deleted something in the UI, plus sign-in and sign-out. Platform admin (System view) only.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "core"
+  ],
+  "permissions": [
+    "audit.read"
+  ],
+  "api": {
+    "prefix": "/api/v1/audit"
+  },
+  "menu": [
+    {
+      "id": "audit",
+      "label": "Captain Audit",
+      "category": "system",
+      "order": 38,
+      "path": "/audit",
+      "permission": "audit.read",
+      "scope": "platform"
+    }
+  ]
+}

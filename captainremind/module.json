@@ -1,0 +1,52 @@
+{
+  "id": "captainremind",
+  "name": "Captain Remind",
+  "version": "0.1.0",
+  "description": "Automated reminder calls with keypad replies, a staff worklist and Reminder Analytics.",
+  "implemented": true,
+  "core": false,
+  "min_core_version": "1.0.1",
+  "depends": [
+    "tenants",
+    "asterisk",
+    "extensions",
+    "outbound",
+    "sounds"
+  ],
+  "permissions": [
+    "captainremind.read",
+    "captainremind.write",
+    "captainremind.worklist",
+    "captainremind.admin"
+  ],
+  "api": {
+    "prefix": "/api/v1/captainremind"
+  },
+  "menuCategories": [
+    {
+      "id": "apps",
+      "label": "Captain Apps",
+      "order": 32
+    }
+  ],
+  "menu": [
+    {
+      "id": "captain-remind",
+      "label": "Captain Remind",
+      "category": "apps",
+      "order": 10,
+      "path": "/captain-remind",
+      "permission": "captainremind.read",
+      "scope": "tenant"
+    },
+    {
+      "id": "reminder-analytics",
+      "label": "Reminder Analytics",
+      "category": "insights",
+      "order": 12,
+      "path": "/reminder-analytics",
+      "permission": "captainremind.read",
+      "scope": "tenant"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+module: callingpolicy
+version: "003"
+name: add_policy_kind_and_dual_slots
+alter:
+  - table: calling_policies
+    add:
+      kind: { type: string, length: 16, default: outside }
+      template_key: { type: string, length: 96, nullable: true }
+  - table: extensions_extensions
+    add:
+      calling_internal_policy_id: { type: string, length: 26, nullable: true }
+      calling_outside_policy_id: { type: string, length: 26, nullable: true }
+  - table: groups_groups
+    add:
+      calling_internal_policy_id: { type: string, length: 26, nullable: true }
+      calling_outside_policy_id: { type: string, length: 26, nullable: true }

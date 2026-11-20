@@ -1,0 +1,9 @@
+module: extensions
+version: "005"
+name: extension_device_ring
+alter:
+  - table: extensions_extensions
+    add:
+      device_ring_mode: { type: string, length: 16, default: together }
+      device_ring_order: { type: string, length: 512, nullable: true }
+      device_ring_delay: { type: integer, default: 5 }

@@ -1,0 +1,30 @@
+{
+  "id": "captainshield",
+  "name": "Captain Shield",
+  "version": "1.0.1",
+  "description": "Host firewall \u2014 allow/block (IP+FQDN), geo, IDS, rates, APIBAN community list via system agent.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "core",
+    "system"
+  ],
+  "permissions": [
+    "captainshield.read",
+    "captainshield.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/captainshield"
+  },
+  "menu": [
+    {
+      "id": "captainshield",
+      "label": "Captain Shield",
+      "category": "system",
+      "order": 35,
+      "path": "/captain-shield",
+      "permission": "captainshield.read",
+      "scope": "platform"
+    }
+  ]
+}

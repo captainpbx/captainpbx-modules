@@ -1,0 +1,14 @@
+module: extensions
+version: "001"
+name: create_extensions_tables
+tables:
+  extensions_extensions:
+    kind: TENANT
+    columns:
+      number: { type: string, length: 16 }
+      display_name: { type: string, length: 128 }
+      status: { type: string, length: 32 }
+    unique:
+      - [tenant_id, number]
+    indexes:
+      - [tenant_id, status]

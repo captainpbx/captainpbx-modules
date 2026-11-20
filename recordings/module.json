@@ -1,0 +1,32 @@
+{
+  "id": "recordings",
+  "name": "Call recordings",
+  "version": "0.2.1",
+  "description": "Call-recording report, glance charts, archive settings, and portal own-only playback.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk",
+    "cdr"
+  ],
+  "permissions": [
+    "recordings.read",
+    "recordings.write",
+    "recordings.admin"
+  ],
+  "api": {
+    "prefix": "/api/v1/recordings"
+  },
+  "menu": [
+    {
+      "id": "recordings",
+      "label": "Call recordings",
+      "category": "media",
+      "order": 20,
+      "path": "/recordings",
+      "permission": "recordings.read",
+      "scope": "tenant"
+    }
+  ]
+}

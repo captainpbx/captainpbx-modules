@@ -1,0 +1,148 @@
+module: callingpolicy
+version: "001"
+name: create_callingpolicy_tables
+tables:
+  calling_policies:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      description: { type: string, length: 255 }
+      enabled: { type: boolean }
+      internal_mode: { type: string, length: 32 }
+      destinations_mode: { type: string, length: 32 }
+      features_mode: { type: string, length: 32 }
+      pin_list_id: { type: ulid, nullable: true }
+      pin_scope: { type: string, length: 32 }
+      account_code_mode: { type: string, length: 32 }
+      account_code_list_id: { type: ulid, nullable: true }
+      business_hours_profile_id: { type: ulid, nullable: true }
+      closed_mode: { type: string, length: 48 }
+      deny_sound: { type: string, length: 128, nullable: true }
+    unique:
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, enabled]
+  calling_policy_internal_peers:
+    kind: TENANT
+    columns:
+      policy_id: { type: ulid }
+      peer_policy_id: { type: ulid }
+    unique:
+      - [tenant_id, policy_id, peer_policy_id]
+    foreign:
+      - { column: policy_id, table: calling_policies, ref: id }
+  calling_policy_outbound_routes:
+    kind: TENANT
+    columns:
+      policy_id: { type: ulid }
+      outbound_route_id: { type: ulid }
+    unique:
+      - [tenant_id, policy_id, outbound_route_id]
+    foreign:
+      - { column: policy_id, table: calling_policies, ref: id }
+  calling_policy_closed_outbound_routes:
+    kind: TENANT
+    columns:
+      policy_id: { type: ulid }
+      outbound_route_id: { type: ulid }
+    unique:
+      - [tenant_id, policy_id, outbound_route_id]
+    foreign:
+      - { column: policy_id, table: calling_policies, ref: id }
+  calling_policy_pin_routes:
+    kind: TENANT
+    columns:
+      policy_id: { type: ulid }
+      outbound_route_id: { type: ulid }
+    unique:
+      - [tenant_id, policy_id, outbound_route_id]
+    foreign:
+      - { column: policy_id, table: calling_policies, ref: id }
+  calling_policy_account_code_routes:
+    kind: TENANT
+    columns:
+      policy_id: { type: ulid }
+      outbound_route_id: { type: ulid }
+    unique:
+      - [tenant_id, policy_id, outbound_route_id]
+    foreign:
+      - { column: policy_id, table: calling_policies, ref: id }
+  calling_policy_pattern_denies:
+    kind: TENANT
+    columns:
+      policy_id: { type: ulid }
+      match_pattern: { type: string, length: 128 }
+      label: { type: string, length: 128 }
+      sort_order: { type: integer }
+    indexes:
+      - [tenant_id, policy_id, sort_order]
+    foreign:
+      - { column: policy_id, table: calling_policies, ref: id }
+  calling_policy_destinations:
+    kind: TENANT
+    columns:
+      policy_id: { type: ulid }
+      destination_type: { type: string, length: 64 }
+      destination_id: { type: string, length: 64, nullable: true }
+    indexes:
+      - [tenant_id, policy_id]
+    foreign:
+      - { column: policy_id, table: calling_policies, ref: id }
+  calling_policy_features:
+    kind: TENANT
+    columns:
+      policy_id: { type: ulid }
+      feature_id: { type: string, length: 64 }
+    unique:
+      - [tenant_id, policy_id, feature_id]
+    foreign:
+      - { column: policy_id, table: calling_policies, ref: id }
+  calling_pin_lists:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      description: { type: string, length: 255 }
+    unique:
+      - [tenant_id, name]
+  calling_pin_list_pins:
+    kind: TENANT
+    columns:
+      pin_list_id: { type: ulid }
+      pin_hash: { type: string, length: 255 }
+      pin_enc: { type: string, length: 512 }
+      label: { type: string, length: 64 }
+    indexes:
+      - [tenant_id, pin_list_id]
+    foreign:
+      - { column: pin_list_id, table: calling_pin_lists, ref: id }
+  calling_account_code_lists:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      description: { type: string, length: 255 }
+    unique:
+      - [tenant_id, name]
+  calling_account_codes:
+    kind: TENANT
+    columns:
+      list_id: { type: ulid }
+      code_hash: { type: string, length: 255 }
+      code_enc: { type: string, length: 512 }
+      label: { type: string, length: 64 }
+    indexes:
+      - [tenant_id, list_id]
+    foreign:
+      - { column: list_id, table: calling_account_code_lists, ref: id }
+  calling_policy_events:
+    kind: TENANT
+    columns:
+      event_type: { type: string, length: 48 }
+      policy_id: { type: ulid, nullable: true }
+      caller_ext: { type: string, length: 64 }
+      peer_or_dialed: { type: string, length: 128 }
+      route_id: { type: ulid, nullable: true }
+      detail: { type: string, length: 255 }
+      occurred_at: { type: datetime }
+    indexes:
+      - [tenant_id, occurred_at]
+      - [tenant_id, event_type, occurred_at]

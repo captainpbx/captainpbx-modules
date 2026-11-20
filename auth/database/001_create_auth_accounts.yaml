@@ -1,0 +1,25 @@
+module: auth
+version: "001"
+name: create_auth_accounts
+tables:
+  auth_accounts:
+    kind: GLOBAL
+    columns:
+      username: { type: string, length: 64 }
+      email: { type: string, length: 255, nullable: true }
+      password_hash: { type: text }
+      status: { type: string, length: 32 }
+      is_platform_admin: { type: boolean }
+      failed_login_count: { type: integer }
+      locked_until: { type: datetime, nullable: true }
+      last_login_at: { type: datetime, nullable: true }
+      password_changed_at: { type: datetime, nullable: true }
+      provider: { type: string, length: 32 }
+      external_subject: { type: string, length: 255, nullable: true }
+    unique:
+      - [username]
+      - [email]
+    indexes:
+      - [provider]
+      - [provider, external_subject]
+      - [status]

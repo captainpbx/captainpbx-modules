@@ -1,0 +1,8 @@
+module: settings
+version: "003"
+name: add_platform_locale
+alter:
+  - table: settings_platform
+    add:
+      timezone: { type: string, length: 64, default: UTC }
+      language: { type: string, length: 16, default: en }

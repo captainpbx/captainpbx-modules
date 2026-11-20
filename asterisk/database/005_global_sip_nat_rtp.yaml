@@ -1,0 +1,12 @@
+module: asterisk
+version: "005"
+name: global_sip_nat_rtp
+alter:
+  - table: asterisk_global_sip
+    add:
+      external_signaling_address: { type: string, length: 64, nullable: true }
+      local_nets: { type: string, length: 2048, nullable: true }
+      rtp_start: { type: integer, default: 10000 }
+      rtp_end: { type: integer, default: 20000 }
+      sip_udp_port: { type: integer, default: 5060 }
+      sip_tcp_port: { type: integer, default: 5060 }

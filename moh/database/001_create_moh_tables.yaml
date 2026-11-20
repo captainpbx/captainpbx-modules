@@ -1,0 +1,30 @@
+module: moh
+version: "001"
+name: create_moh_tables
+tables:
+  moh_classes:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      class_key: { type: string, length: 64 }
+      sort: { type: string, length: 16 }
+      mode: { type: string, length: 16 }
+      is_default: { type: boolean }
+      enabled: { type: boolean }
+      notes: { type: string, length: 255, nullable: true }
+    unique:
+      - [tenant_id, name]
+      - [tenant_id, class_key]
+    indexes:
+      - [tenant_id, enabled]
+  moh_files:
+    kind: TENANT
+    columns:
+      class_id: { type: ulid }
+      filename: { type: string, length: 128 }
+      bytes: { type: integer, nullable: true }
+      sort_order: { type: integer }
+    indexes:
+      - [tenant_id, class_id, sort_order]
+    foreign:
+      - { column: class_id, table: moh_classes, ref: id }

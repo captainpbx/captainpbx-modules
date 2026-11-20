@@ -1,0 +1,33 @@
+module: ringgroups
+version: "001"
+name: create_ringgroups_tables
+tables:
+  ringgroups:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      extension: { type: string, length: 16 }
+      strategy: { type: string, length: 32 }
+      ring_time: { type: integer }
+      skip_busy: { type: boolean }
+      cid_prefix: { type: string, length: 64, nullable: true }
+      destination_type: { type: string, length: 64 }
+      destination_id: { type: ulid, nullable: true }
+      destination_arg: { type: string, length: 128, nullable: true }
+      enabled: { type: boolean }
+    unique:
+      - [tenant_id, extension]
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, enabled]
+  ringgroup_members:
+    kind: TENANT
+    columns:
+      ringgroup_id: { type: ulid }
+      extension_id: { type: ulid }
+      sort: { type: integer }
+    unique:
+      - [tenant_id, ringgroup_id, extension_id]
+    indexes:
+      - [tenant_id, ringgroup_id, sort]
+      - [tenant_id, extension_id]

@@ -1,0 +1,8 @@
+{
+  "action.create_sip_endpoint": "Crea endpoint SIP",
+  "page.lede": "Un endpoint PJSIP per dispositivo, denominato dall’interno (ad esempio acme-1001-1). Apply scrive la config Asterisk. Il segreto viene mostrato una sola volta.",
+  "page.title": "Dispositivi",
+  "toast.apply_failed": "Applicazione non riuscita",
+  "toast.pjsip_applied": "PJSIP applicato",
+  "toast.sip_endpoint_created": "Endpoint SIP creato"
+}

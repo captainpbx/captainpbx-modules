@@ -1,0 +1,8 @@
+module: onboarding
+version: "003"
+name: add_onboarding_license
+alter:
+  - table: onboarding_state
+    add:
+      license_accepted_at: { type: string, length: 32, nullable: true }
+      license_version: { type: string, length: 16, nullable: true }

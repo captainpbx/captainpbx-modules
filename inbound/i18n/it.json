@@ -1,0 +1,23 @@
+{
+  "action.save_route": "Salva rotta",
+  "help.called_number_as_delivered_by_the_trunk_leave_em": "Numero chiamato come consegnato dal trunk. Lascia vuoto per corrispondere a qualsiasi DID di questo tenant (usa con parsimonia).",
+  "help.disabled_routes_are_ignored_until_you_enable_the": "Le rotte disabilitate vengono ignorate finché non le riabiliti.",
+  "help.lower_numbers_are_preferred_when_several_routes_": "I numeri più bassi sono preferiti quando più rotte potrebbero corrispondere allo stesso DID. Usa rotte con priorità CID per chiamanti VIP.",
+  "help.optional_label_in_the_inbound_list_e_g_main_supp": "Etichetta opzionale nell’elenco in ingresso (es. Principale, Supporto).",
+  "help.optional_only_match_calls_from_this_caller_id_le": "Opzionale. Corrisponde solo alle chiamate da questo caller ID. Lascia vuoto per accettare qualsiasi chiamante su questo DID.",
+  "help.override_call_recording_for_this_did_inherit_kee": "Sovrascrivi la registrazione chiamate per questo DID. Eredita mantiene il predefinito dell’interno o di sistema.",
+  "help.when_enabled_this_route_is_preferred_when_the_ca": "Se abilitata, questa rotta è preferita quando il caller ID corrisponde, anche se esiste un’altra rotta solo DID.",
+  "label.caller_id_match": "Corrispondenza caller ID",
+  "label.cid_priority": "Priorità CID",
+  "label.did_match": "Corrispondenza DID",
+  "label.name": "Nome",
+  "label.priority": "Priorità",
+  "label.recording": "Registrazione",
+  "label.status": "Stato",
+  "nav.inbound": "In ingresso",
+  "page.lede": "Quando un DID arriva su un trunk, abbinalo (e un caller ID opzionale) e invia la chiamata a una destinazione. Le categorie crescono man mano che si installano moduli come IVR o code.",
+  "page.title": "In ingresso",
+  "page.title_2": "Nessuna rotta in ingresso",
+  "placeholder.e_g_14155550100": "es. +14155550100",
+  "toast.inbound_route_deleted": "Rotta in ingresso eliminata"
+}

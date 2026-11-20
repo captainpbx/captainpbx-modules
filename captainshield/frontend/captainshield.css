@@ -1,0 +1,659 @@
+/* Tab track/active styling comes from @captaincore/ui - keep only layout here. */
+.captainshield-shell > .ax-tabs {
+  width: 100%;
+  max-width: 100%;
+}
+
+.captainshield-shell .ax-panel {
+  border-radius: var(--captain-radius-lg);
+  border: 1px solid var(--captain-color-line);
+  background: var(--captain-color-surface);
+  box-shadow: var(--captain-shadow-sm);
+  border-top: 3px solid var(--captain-color-accent);
+  padding: 1.05rem 1.15rem 1.2rem;
+}
+
+.captainshield-shell .ax-panel-title {
+  font-size: 0.98rem;
+  letter-spacing: 0.01em;
+  padding-bottom: 0.55rem;
+  margin-bottom: 0.85rem;
+  border-bottom: 1px solid var(--captain-color-line);
+}
+
+.captainshield-shell .ax-panel-grid {
+  gap: 1.15rem;
+}
+
+.captainshield-sip-live-fix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.captainshield-sip-live-fix .ax-alert {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+.captainshield-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.captainshield-action-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-bg);
+}
+
+.captainshield-action-copy strong {
+  display: block;
+  margin: 0 0 0.2rem;
+  font-size: 0.9rem;
+  color: var(--captain-color-text);
+}
+
+.captainshield-action-copy .ax-help-text {
+  margin: 0;
+}
+
+.captainshield-action-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+
+.captainshield-setup-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem 1.25rem;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 0 1rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: var(--captain-radius-lg);
+  border: 1px solid color-mix(in srgb, var(--captain-color-warning) 50%, var(--captain-color-line));
+  background: color-mix(in srgb, var(--captain-color-warning) 10%, var(--captain-color-surface));
+  box-shadow: var(--captain-shadow);
+}
+
+.captainshield-setup-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: min(100%, 18rem);
+  flex: 1;
+}
+
+.captainshield-setup-banner-copy strong {
+  font-size: 0.95rem;
+  color: var(--captain-color-text);
+}
+
+.captainshield-setup-banner-copy span {
+  color: var(--captain-color-muted);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.captainshield-setup-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.captainshield-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  justify-content: flex-end;
+}
+
+.captainshield-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+
+.captainshield-wizard-body {
+  padding-top: 0.35rem;
+}
+
+.captainshield-step-title {
+  margin: 0 0 0.45rem;
+  font-size: 1.15rem;
+  font-weight: 650;
+  color: var(--captain-color-text);
+}
+
+.captainshield-bullet {
+  margin: 0.75rem 0 1rem;
+  padding-left: 1.2rem;
+  color: var(--captain-color-text);
+  line-height: 1.55;
+  font-size: 0.92rem;
+}
+
+.captainshield-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.1rem;
+}
+
+.captainshield-inline-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.65rem 0.75rem;
+  align-items: end;
+  margin: 0.85rem 0;
+}
+
+.captainshield-inline-form .ax-field {
+  margin: 0;
+}
+
+.captainshield-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.85rem;
+}
+
+.captainshield-exposure-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.captainshield-exposure-list > li {
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-bg);
+}
+
+.captainshield-exposure-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.3rem;
+}
+
+.captainshield-exposure-list code {
+  font-size: 0.82rem;
+}
+
+.captainshield-list-entries {
+  list-style: none;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.captainshield-list-entries > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.65rem 0.85rem;
+  align-items: center;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-bg);
+}
+
+.captainshield-list-entry-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.captainshield-list-entry-title code {
+  word-break: break-all;
+}
+
+.captainshield-list-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .captainshield-list-entries > li {
+    grid-template-columns: 1fr;
+  }
+
+  .captainshield-list-entry-actions {
+    justify-content: flex-start;
+  }
+}
+
+.captainshield-console-field {
+  margin: 1rem 0 0;
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--captain-radius-md);
+  border: 1px solid color-mix(in srgb, var(--captain-color-accent) 28%, var(--captain-color-line));
+  background: color-mix(in srgb, var(--captain-color-accent) 6%, var(--captain-color-bg));
+}
+
+.captainshield-console-head {
+  margin-bottom: 0.55rem;
+}
+
+.captainshield-console-head strong {
+  display: block;
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
+}
+
+.captainshield-console-head .ax-help-text {
+  margin: 0;
+}
+
+.captainshield-console-field .ax-check {
+  margin: 0.15rem 0 0.45rem;
+  align-items: flex-start;
+  min-height: auto;
+}
+
+.captainshield-console-field .ax-check input {
+  margin-top: 0.2rem;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  accent-color: var(--captain-color-accent);
+}
+
+.captainshield-console-field .ax-check span {
+  color: var(--captain-color-text);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.captainshield-console-field.is-on {
+  border-color: color-mix(in srgb, var(--captain-color-warning) 45%, var(--captain-color-line));
+  background: color-mix(in srgb, var(--captain-color-warning) 8%, var(--captain-color-bg));
+}
+
+.captainshield-console-outcome {
+  margin: 0.45rem 0 0;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--captain-radius-sm);
+  border: 1px solid var(--captain-color-line);
+  background: var(--captain-color-surface);
+  color: var(--captain-color-text);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.captainshield-console-outcome.is-warn {
+  border-color: color-mix(in srgb, var(--captain-color-warning) 40%, var(--captain-color-line));
+}
+
+.captainshield-console-outcome strong {
+  display: inline;
+}
+
+.captainshield-chips {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.captainshield-chips li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--captain-radius-md);
+  border: 1px solid var(--captain-color-line);
+  background: var(--captain-color-bg);
+}
+
+.captainshield-chips code {
+  font-size: 0.86rem;
+  word-break: break-all;
+}
+
+.captainshield-chips button {
+  flex-shrink: 0;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: var(--captain-color-accent);
+  padding: 0.15rem 0.25rem;
+}
+
+.captainshield-chips button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.captainshield-managed-list {
+  margin: 0.5rem 0 0.85rem;
+}
+
+.captainshield-list-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.captainshield-managed-list .ax-toolbar {
+  margin-bottom: 0.65rem;
+}
+
+.captainshield-managed-list .ax-pagination {
+  margin-top: 0.75rem;
+}
+
+.captainshield-ids-jail {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+  background: color-mix(in srgb, var(--captain-color-surface) 80%, var(--captain-color-bg));
+}
+
+.captainshield-ids-jail-copy {
+  margin-bottom: 0.65rem;
+}
+
+.captainshield-ids-jail-copy .ax-help-text {
+  margin: 0.2rem 0 0;
+}
+
+.captainshield-ids-jail .ax-fields {
+  margin-bottom: 0;
+}
+
+.captainshield-busy strong {
+  display: block;
+  margin-bottom: 0.15rem;
+}
+
+.captainshield-busy .ax-help-text {
+  margin: 0;
+}
+
+.captainshield-busy .ax-spinner {
+  margin-top: 0.15rem;
+  margin-right: 0;
+  flex-shrink: 0;
+}
+
+.captainshield-geo-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 0.75rem 0 1.1rem;
+}
+
+.captainshield-geo-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: flex-start;
+  text-align: left;
+  padding: 0.85rem 0.9rem;
+  border-radius: var(--captain-radius-md);
+  border: 1px solid var(--captain-color-line);
+  background: var(--captain-color-bg);
+  color: var(--captain-color-text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.captainshield-geo-mode strong {
+  font-size: 0.95rem;
+}
+
+.captainshield-geo-mode span {
+  color: var(--captain-color-muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.captainshield-geo-mode.is-active {
+  border-color: var(--captain-color-accent);
+  background: color-mix(in srgb, var(--captain-color-accent) 10%, var(--captain-color-surface));
+  box-shadow: inset 0 0 0 1px var(--captain-color-accent);
+}
+
+.captainshield-country-pick {
+  margin: 0 0 1.1rem;
+}
+
+.captainshield-country-pick-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  margin-bottom: 0.45rem;
+}
+
+.captainshield-country-pick-head span {
+  color: var(--captain-color-muted);
+  font-size: 0.85rem;
+}
+
+.captainshield-country-tools {
+  margin: -0.35rem 0 1rem;
+}
+
+.captainshield-country-selected {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 0.65rem;
+}
+
+.captainshield-country-selected button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font: inherit;
+  cursor: pointer;
+  padding: 0.28rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--captain-color-accent) 40%, var(--captain-color-line));
+  background: color-mix(in srgb, var(--captain-color-accent) 12%, var(--captain-color-surface));
+  color: var(--captain-color-text);
+}
+
+.captainshield-country-selected code {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.captainshield-country-search {
+  width: 100%;
+  max-width: 28rem;
+  margin: 0 0 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--captain-radius-md);
+  border: 1px solid var(--captain-color-line);
+  background: var(--captain-color-bg);
+  color: var(--captain-color-text);
+  font: inherit;
+}
+
+.captainshield-countries {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  gap: 0.4rem;
+  max-height: 18rem;
+  overflow: auto;
+  padding: 0.35rem;
+  margin: 0;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+  background: color-mix(in srgb, var(--captain-color-surface) 70%, var(--captain-color-bg));
+}
+
+.captainshield-countries button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--captain-radius-md);
+  border: 1px solid transparent;
+  background: var(--captain-color-bg);
+  color: var(--captain-color-text);
+  text-align: left;
+}
+
+.captainshield-countries button:hover {
+  border-color: var(--captain-color-line);
+}
+
+.captainshield-countries button.is-active {
+  background: var(--captain-color-accent);
+  border-color: transparent;
+  color: var(--captain-color-on-accent);
+}
+
+.captainshield-country-name {
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+
+.captainshield-country-code {
+  font-size: 0.72rem;
+  opacity: 0.8;
+}
+
+.captainshield-linkish {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--captain-color-accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+@media (max-width: 860px) {
+  .captainshield-geo-modes {
+    grid-template-columns: 1fr;
+  }
+}
+
+.captainshield-dl {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0 0 1rem;
+}
+
+.captainshield-dl > div {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.captainshield-dl dt {
+  margin: 0;
+  color: var(--captain-color-muted);
+  font-size: 0.82rem;
+}
+
+.captainshield-dl dd {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.captainshield-apiban-credit {
+  margin: 1.1rem 0 0;
+  color: var(--captain-color-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.captainshield-apiban-credit a {
+  color: var(--captain-color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.captainshield-plain-list {
+  margin: 0 0 0.75rem;
+  padding-left: 1.15rem;
+  line-height: 1.55;
+  font-size: 0.92rem;
+}
+
+.captainshield-ports-extra-title {
+  margin: 1.25rem 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+.captainshield-port-extra {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 1fr) 5.5rem 5.5rem minmax(6.5rem, 0.9fr) minmax(8rem, 1.1fr) auto;
+  gap: 0.65rem 0.75rem;
+  align-items: end;
+  margin-bottom: 0.75rem;
+}
+
+.captainshield-port-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .captainshield-inline-form {
+    grid-template-columns: 1fr;
+  }
+
+  .captainshield-dl > div {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+
+  .captainshield-action-row {
+    grid-template-columns: 1fr;
+  }
+
+  .captainshield-action-controls {
+    justify-content: flex-start;
+  }
+
+  .captainshield-port-extra {
+    grid-template-columns: 1fr;
+  }
+}

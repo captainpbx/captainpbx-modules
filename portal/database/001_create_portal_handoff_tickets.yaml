@@ -1,0 +1,18 @@
+module: portal
+version: "001"
+name: create_portal_handoff_tickets
+tables:
+  portal_handoff_tickets:
+    kind: SYSTEM
+    columns:
+      token_hash: { type: string, length: 64 }
+      target_user_id: { type: ulid }
+      subject_tenant_id: { type: ulid }
+      extension_id: { type: ulid }
+      actor_user_id: { type: ulid }
+      expires_at: { type: datetime }
+      used_at: { type: datetime, nullable: true }
+    unique:
+      - [token_hash]
+    indexes:
+      - [expires_at]

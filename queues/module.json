@@ -1,0 +1,24 @@
+{
+  "id": "queues",
+  "name": "Queue",
+  "version": "0.1.1",
+  "description": "Define queues, static and dynamic agents, and the destinations a call takes when it cannot wait.",
+  "implemented": true,
+  "core": false,
+  "depends": ["tenants", "asterisk", "extensions", "sounds", "moh"],
+  "permissions": ["queues.read", "queues.write"],
+  "api": {
+    "prefix": "/api/v1/queues"
+  },
+  "menu": [
+    {
+      "id": "queues",
+      "label": "Queue",
+      "category": "queues",
+      "order": 10,
+      "path": "/queues",
+      "permission": "queues.read",
+      "scope": "tenant"
+    }
+  ]
+}

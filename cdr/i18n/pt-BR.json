@@ -1,0 +1,11 @@
+{
+  "aria-label.date_range": "Intervalo de datas",
+  "aria-label.series": "Série",
+  "aria-label.toggle_call_flow": "Alternar fluxo da chamada",
+  "help.mos": "Mean Opinion Score do Asterisk no desligamento (1.00–5.00). Chamadas sem atendimento ou sem estatísticas mostram —. Qualidade ruim é MOS abaixo de 3.50; regular 3.50–3.99; boa a partir de 4.00.",
+  "nav.cdr-records": "Análise de chamadas",
+  "page.lede": "Filtre, meça e inspecione cada chamada — um berço linkedid.",
+  "page.title": "Análise de chamadas",
+  "page.title_2": "Requer recordings.read",
+  "placeholder.number_or_extension": "Número ou ramal"
+}

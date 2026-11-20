@@ -1,0 +1,43 @@
+{
+  "id": "captainconnect",
+  "name": "Captain Connect",
+  "version": "0.1.0",
+  "description": "Connect your apps: call events by webhook or live stream, call control, ask-an-app call flows, live call audio, caller lookup and screen pop.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "apitokens",
+    "cdr"
+  ],
+  "min_core_version": "1.0.1",
+  "permissions": [
+    "captainconnect.read",
+    "captainconnect.write",
+    "captainconnect.events",
+    "captainconnect.calls",
+    "captainconnect.lookup",
+    "captainconnect.listen",
+    "captainconnect.talk"
+  ],
+  "api": {
+    "prefix": "/api/v1/connect"
+  },
+  "menuCategories": [
+    {
+      "id": "integrations",
+      "label": "Integrations",
+      "order": 36
+    }
+  ],
+  "menu": [
+    {
+      "id": "captain-connect",
+      "label": "Captain Connect",
+      "category": "integrations",
+      "order": 20,
+      "path": "/captain-connect",
+      "permission": "captainconnect.read",
+      "scope": "tenant"
+    }
+  ]
+}

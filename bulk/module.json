@@ -1,0 +1,22 @@
+{
+  "id": "bulk",
+  "name": "Captain Bulk",
+  "version": "0.1.1",
+  "description": "Captain Bulk — Bulk Import & Export via DataPacks.",
+  "implemented": true,
+  "core": false,
+  "depends": ["core"],
+  "permissions": ["bulk.read", "bulk.write"],
+  "api": { "prefix": "/api/v1/bulk" },
+  "menu": [
+    {
+      "id": "captain-bulk",
+      "label": "Captain Bulk",
+      "category": "system",
+      "order": 43,
+      "path": "/captain-bulk",
+      "permission": "bulk.read",
+      "scope": "platform"
+    }
+  ]
+}

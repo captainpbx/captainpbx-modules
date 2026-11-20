@@ -1,0 +1,23 @@
+{
+  "action.save_route": "保存路由",
+  "help.called_number_as_delivered_by_the_trunk_leave_em": "中继送达的被叫号码。留空可匹配此租户的任意 DID（请谨慎使用）。",
+  "help.disabled_routes_are_ignored_until_you_enable_the": "已禁用的路由会被忽略，直到您再次启用。",
+  "help.lower_numbers_are_preferred_when_several_routes_": "多条路由可能匹配同一 DID 时，数字越小越优先。对 VIP 来电请使用 CID 优先路由。",
+  "help.optional_label_in_the_inbound_list_e_g_main_supp": "入局列表中的可选标签（例如：总机、支持）。",
+  "help.optional_only_match_calls_from_this_caller_id_le": "可选。仅匹配来自此主叫号码的呼叫。留空则接受此 DID 上的任意主叫。",
+  "help.override_call_recording_for_this_did_inherit_kee": "覆盖此 DID 的通话录音。继承则保留分机或系统默认设置。",
+  "help.when_enabled_this_route_is_preferred_when_the_ca": "启用后，当主叫号码匹配时优先使用此路由，即使存在仅匹配 DID 的其他路由。",
+  "label.caller_id_match": "主叫号码匹配",
+  "label.cid_priority": "CID 优先",
+  "label.did_match": "DID 匹配",
+  "label.name": "名称",
+  "label.priority": "优先级",
+  "label.recording": "录音",
+  "label.status": "状态",
+  "nav.inbound": "入局",
+  "page.lede": "当 DID 从中继到达时，按 DID（以及可选的主叫号码）匹配并将呼叫发送到目的地。随着安装 IVR 或队列等模块，类别会增多。",
+  "page.title": "入局",
+  "page.title_2": "暂无入局路由",
+  "placeholder.e_g_14155550100": "例如 +14155550100",
+  "toast.inbound_route_deleted": "入局路由已删除"
+}

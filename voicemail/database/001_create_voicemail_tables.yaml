@@ -1,0 +1,65 @@
+module: voicemail
+version: "001"
+name: create_voicemail_tables
+tables:
+  vm_email_templates:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      locale: { type: string, length: 16 }
+      subject: { type: string, length: 255 }
+      body_text: { type: text }
+      body_html: { type: text, nullable: true }
+      include_transcript: { type: string, length: 32 }
+      is_default: { type: boolean }
+    indexes:
+      - [tenant_id, is_default]
+  vm_mailboxes:
+    kind: TENANT
+    columns:
+      extension_id: { type: ulid }
+      enabled: { type: boolean }
+      pin: { type: string, length: 32 }
+      email_mode: { type: string, length: 16 }
+      attach_format: { type: string, length: 8 }
+      retain_policy: { type: string, length: 32 }
+      email_to: { type: text }
+      template_id: { type: ulid, nullable: true }
+      max_messages: { type: integer }
+      max_message_secs: { type: integer }
+      max_storage_bytes: { type: integer }
+      bytes_used: { type: integer }
+      transcribe: { type: boolean }
+      options_json: { type: text }
+      timezone: { type: string, length: 64, nullable: true }
+    unique:
+      - [tenant_id, extension_id]
+    indexes:
+      - [tenant_id, enabled]
+  vm_messages:
+    kind: TENANT
+    columns:
+      mailbox_id: { type: ulid }
+      caller_id: { type: string, length: 64 }
+      caller_name: { type: string, length: 128 }
+      duration_ms: { type: integer }
+      folder: { type: string, length: 16 }
+      read_at: { type: datetime, nullable: true }
+      deleted_at: { type: datetime, nullable: true }
+      audio_relpath: { type: string, length: 512 }
+      bytes: { type: integer }
+      email_status: { type: string, length: 16 }
+      email_attempts: { type: integer }
+      email_last_error: { type: string, length: 512, nullable: true }
+      emailed_at: { type: datetime, nullable: true }
+      asset_id: { type: ulid, nullable: true }
+      transcript_id: { type: ulid, nullable: true }
+      transcript_status: { type: string, length: 16 }
+      received_at: { type: datetime }
+      asterisk_msg: { type: string, length: 64, nullable: true }
+    indexes:
+      - [tenant_id, mailbox_id, folder]
+      - [tenant_id, email_status]
+      - [tenant_id, deleted_at]
+    foreign:
+      - { column: mailbox_id, table: vm_mailboxes, ref: id }

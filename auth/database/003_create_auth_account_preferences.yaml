@@ -1,0 +1,15 @@
+module: auth
+version: "003"
+name: create_auth_account_preferences
+tables:
+  auth_account_preferences:
+    kind: GLOBAL
+    columns:
+      account_id: { type: ulid }
+      preferences: { type: json }
+    unique:
+      - [account_id]
+    indexes:
+      - [account_id]
+    foreign:
+      - { column: account_id, table: auth_accounts, ref: id }

@@ -1,0 +1,44 @@
+{
+  "id": "asterisk",
+  "name": "Asterisk",
+  "version": "1.0.1",
+  "description": "AMI/ARI appliance connection plus per-tenant AMI/ARI users. Sole owner of Asterisk sockets.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "core"
+  ],
+  "permissions": [
+    "asterisk.health.read",
+    "asterisk.connection.read",
+    "asterisk.connection.write",
+    "asterisk.config.apply",
+    "asterisk.users.read",
+    "asterisk.users.write",
+    "asterisk.sip.read",
+    "asterisk.sip.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/asterisk"
+  },
+  "menu": [
+    {
+      "id": "asterisk-global-sip",
+      "label": "Global SIP Settings",
+      "category": "platform",
+      "order": 20,
+      "path": "/asterisk/global-sip",
+      "permission": "asterisk.sip.read",
+      "scope": "platform"
+    },
+    {
+      "id": "asterisk-users",
+      "label": "AMI / ARI users",
+      "category": "platform",
+      "order": 21,
+      "path": "/asterisk/users",
+      "permission": "asterisk.users.read",
+      "scope": "platform"
+    }
+  ]
+}

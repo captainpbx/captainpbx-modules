@@ -1,0 +1,25 @@
+{
+  "id": "core",
+  "name": "Core",
+  "version": "1.0.1",
+  "description": "Setup wizard and header categories. Cannot be disabled.",
+  "implemented": true,
+  "core": true,
+  "depends": [],
+  "permissions": ["core.dashboard.read", "core.setup.write"],
+  "api": { "prefix": "/api/v1/core" },
+  "menuCategories": [
+    { "id": "home", "label": "Home", "order": 10 },
+    { "id": "voice", "label": "Voice", "order": 20 },
+    { "id": "queues", "label": "Queue", "order": 24 },
+    { "id": "audio", "label": "Audio", "order": 22 },
+    { "id": "media", "label": "Media", "order": 23 },
+    { "id": "routes", "label": "Routes", "order": 25 },
+    { "id": "people", "label": "People", "order": 30 },
+    { "id": "captain-ai", "label": "Captain AI", "order": 35 },
+    { "id": "insights", "label": "Insights", "order": 40 },
+    { "id": "platform", "label": "Platform", "order": 80 },
+    { "id": "system", "label": "System", "order": 90 }
+  ],
+  "menu": []
+}

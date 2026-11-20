@@ -1,0 +1,20 @@
+{
+  "name": "captainpbx/module-voicemail",
+  "description": "CaptainPBX module: voicemail",
+  "type": "library",
+  "license": "AGPL-3.0-or-later",
+  "require": {
+    "php": "^8.4",
+    "captainpbx/captaincore": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "CaptainPbx\\Modules\\Voicemail\\": "backend/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "CaptainPbx\\Modules\\Voicemail\\Tests\\": "tests/"
+    }
+  }
+}

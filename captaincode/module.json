@@ -1,0 +1,46 @@
+{
+  "id": "captaincode",
+  "name": "Captain Code",
+  "version": "0.1.0",
+  "description": "Emergency Code Manager: emergency codes by phone, overhead paging and call-outs with keypad responses, live incidents and incident reports.",
+  "implemented": true,
+  "core": false,
+  "depends": ["paging", "ringgroups", "extensions", "sounds"],
+  "min_core_version": "1.0.1",
+  "permissions": [
+    "captaincode.read",
+    "captaincode.write",
+    "captaincode.respond",
+    "captaincode.activate"
+  ],
+  "api": {
+    "prefix": "/api/v1/captaincode"
+  },
+  "menuCategories": [
+    {
+      "id": "apps",
+      "label": "Captain Apps",
+      "order": 32
+    }
+  ],
+  "menu": [
+    {
+      "id": "captain-code",
+      "label": "Captain Code",
+      "category": "apps",
+      "order": 20,
+      "path": "/captain-code",
+      "permission": "captaincode.read",
+      "scope": "tenant"
+    },
+    {
+      "id": "captain-code-reports",
+      "label": "Captain Code Reports",
+      "category": "insights",
+      "order": 14,
+      "path": "/captain-code-reports",
+      "permission": "captaincode.read",
+      "scope": "tenant"
+    }
+  ]
+}

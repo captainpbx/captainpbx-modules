@@ -1,0 +1,103 @@
+{
+  "key": "fee-due",
+  "industry": "education",
+  "name": "Fee due",
+  "category": "financial",
+  "description": "Reminds parents or students that a fee is due.",
+  "variables": [
+    {
+      "key": "term",
+      "label": "Term",
+      "type": "text",
+      "required": true,
+      "example": "spring term"
+    },
+    {
+      "key": "amount",
+      "label": "Amount",
+      "type": "money",
+      "required": true,
+      "example": "$450"
+    }
+  ],
+  "script": {
+    "message": "This is {business_name}. The {term} fee of {amount} is due on {due_date}.",
+    "machine": "Hello, this is {business_name} with a message for {first_name}. Please call us back on {callback_number}. Thank you.",
+    "no_input": "We did not hear a reply, so we will try again later. Goodbye.",
+    "identity": {
+      "mode": "none"
+    }
+  },
+  "keys": [
+    {
+      "key": "1",
+      "label": "Acknowledged",
+      "prompt": "To let us know you got this message, press 1.",
+      "action": "result",
+      "response": "acknowledged",
+      "reply": "Thank you. Goodbye.",
+      "positive": true
+    },
+    {
+      "key": "0",
+      "label": "Office",
+      "prompt": "To speak to the office, press 0.",
+      "action": "transfer",
+      "response": "transferred",
+      "reply": "Please hold while we connect you."
+    },
+    {
+      "key": "9",
+      "label": "Repeat",
+      "prompt": "To hear this message again, press 9.",
+      "action": "repeat"
+    },
+    {
+      "key": "8",
+      "label": "Stop calls",
+      "prompt": "To stop these reminder calls, press 8.",
+      "action": "result",
+      "response": "opted_out",
+      "reply": "You will not get any more reminder calls from us. Goodbye.",
+      "attention": "opted_out"
+    }
+  ],
+  "outcomes": [
+    {
+      "key": "paid",
+      "label": "Paid",
+      "success": true
+    },
+    {
+      "key": "not_paid",
+      "label": "Not paid",
+      "success": false
+    }
+  ],
+  "schedule": [
+    {
+      "offset_minutes": -7200,
+      "at": "15:00"
+    },
+    {
+      "offset_minutes": -1440,
+      "at": "15:00"
+    }
+  ],
+  "rules": {
+    "retries": 2,
+    "retry_minutes": 60,
+    "amd": "leave",
+    "stop_when_confirmed": true,
+    "window_days": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "window_start": "10:00",
+    "window_end": "16:00",
+    "ring_seconds": 40
+  }
+}

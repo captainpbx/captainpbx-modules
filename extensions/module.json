@@ -1,0 +1,32 @@
+{
+  "id": "extensions",
+  "name": "Extensions",
+  "version": "1.0.1",
+  "description": "Telephony identity. Creating an extension provisions a linked user and one SIP endpoint.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk"
+  ],
+  "permissions": [
+    "extensions.read",
+    "extensions.write",
+    "extensions.self.write",
+    "extensions.portal_open"
+  ],
+  "api": {
+    "prefix": "/api/v1/extensions"
+  },
+  "menu": [
+    {
+      "id": "extensions",
+      "label": "Extensions",
+      "category": "voice",
+      "order": 10,
+      "path": "/extensions",
+      "permission": "extensions.read",
+      "scope": "tenant"
+    }
+  ]
+}

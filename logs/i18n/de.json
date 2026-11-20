@@ -1,0 +1,23 @@
+{
+  "body.call_tracer_and_activity_require_a_tenant_contex": "Anruf-Tracer und Aktivität erfordern einen Mandantenkontext. Plattform-Stack-Protokolle sind in der SYSTEM-Ansicht verfügbar.",
+  "body.enter_a_uniqueid_or_linkedid_or_wait_for_cdr_row": "Geben Sie eine uniqueid oder linkedid ein, oder warten Sie auf CDR-Zeilen in diesem Mandanten.",
+  "body.structured_events_appear_here_as_the_stack_recor": "Strukturierte Ereignisse erscheinen hier, sobald der Stack sie für diesen Mandanten aufzeichnet.",
+  "body.try_another_source_or_clear_the_filter": "Andere Quelle versuchen oder den Filter löschen.",
+  "label.category": "Kategorie",
+  "label.filter": "Filter",
+  "label.lines": "Zeilen",
+  "label.search": "Suche",
+  "label.source": "Quelle",
+  "label.uniqueid_linkedid": "Uniqueid / linkedid",
+  "nav.logs": "Protokolle",
+  "page.title": "Protokolle",
+  "page.title_2": "Keine Zeilen",
+  "page.title_3": "Noch keine Aktivität",
+  "page.title_4": "Nichts anzuzeigen",
+  "page.title_5": "Mandanten auswählen",
+  "placeholder.app_voice": "app, voice…",
+  "placeholder.message_text": "Nachrichtentext…",
+  "placeholder.paste_a_call_id_or_leave_blank_for_recent_cdrs": "Anruf-ID einfügen oder leer lassen für aktuelle CDRs",
+  "placeholder.substring": "Teilzeichenfolge…",
+  "toast.download_started": "Download gestartet"
+}

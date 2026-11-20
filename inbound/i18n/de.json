@@ -1,0 +1,23 @@
+{
+  "action.save_route": "Route speichern",
+  "help.called_number_as_delivered_by_the_trunk_leave_em": "Nummer, die vom Trunk oder beim Wählen am Telefon getroffen wird. Leer lassen, um jede verbleibende Nummer dieses Mandanten zu treffen (sparsam verwenden).",
+  "help.disabled_routes_are_ignored_until_you_enable_the": "Deaktivierte Routen werden ignoriert, bis Sie sie wieder aktivieren.",
+  "help.lower_numbers_are_preferred_when_several_routes_": "Niedrigere Zahlen werden bevorzugt, wenn mehrere Routen dieselbe DID treffen könnten. Nutzen Sie CID-Prioritätsrouten für VIP-Anrufer.",
+  "help.optional_label_in_the_inbound_list_e_g_main_supp": "Optionale Bezeichnung in der Eingangsliste (z. B. Zentrale, Support).",
+  "help.optional_only_match_calls_from_this_caller_id_le": "Optional. Nur Anrufe von dieser Rufnummer treffen. Leer lassen, um jeden Anrufer auf dieser DID zu akzeptieren.",
+  "help.override_call_recording_for_this_did_inherit_kee": "Anrufaufzeichnung für diese DID überschreiben. Übernehmen behält die Standardwerte der Nebenstelle oder des Systems.",
+  "help.when_enabled_this_route_is_preferred_when_the_ca": "Wenn aktiviert, wird diese Route bevorzugt, wenn die Rufnummer übereinstimmt — auch wenn eine andere DID-only-Route existiert.",
+  "label.caller_id_match": "Rufnummer-Treffer",
+  "label.cid_priority": "CID-Priorität",
+  "label.did_match": "DID-Treffer",
+  "label.name": "Name",
+  "label.priority": "Priorität",
+  "label.recording": "Aufzeichnung",
+  "label.status": "Status",
+  "nav.inbound": "Eingehend",
+  "page.lede": "Wenn eine DID auf einem Trunk ankommt, treffen Sie sie (und optional die Rufnummer) und leiten den Anruf an ein Ziel. Kategorien wachsen, wenn Module wie IVR oder Warteschlangen installiert sind.",
+  "page.title": "Eingehend",
+  "page.title_2": "Keine eingehenden Routen",
+  "placeholder.e_g_14155550100": "z. B. +14155550100",
+  "toast.inbound_route_deleted": "Eingehende Route gelöscht"
+}

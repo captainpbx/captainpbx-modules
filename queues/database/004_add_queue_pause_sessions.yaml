@@ -1,0 +1,19 @@
+module: queues
+version: "004"
+name: add_queue_pause_sessions
+tables:
+  queue_pause_sessions:
+    kind: TENANT
+    columns:
+      queue_id: { type: ulid }
+      extension_id: { type: ulid }
+      reason: { type: string, length: 32 }
+      source: { type: string, length: 16 }
+      actor_id: { type: ulid, nullable: true }
+      started_at: { type: datetime }
+      ended_at: { type: datetime, nullable: true }
+    indexes:
+      - [tenant_id, started_at]
+      - [tenant_id, queue_id]
+      - [tenant_id, extension_id]
+      - [tenant_id, ended_at]

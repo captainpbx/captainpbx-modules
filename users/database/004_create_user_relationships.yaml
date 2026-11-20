@@ -1,0 +1,40 @@
+module: users
+version: "004"
+name: create_user_identity_extension_and_platform_roles
+tables:
+  users_user_identities:
+    kind: GLOBAL
+    columns:
+      user_id: { type: ulid }
+      identity_id: { type: ulid }
+      is_primary: { type: boolean }
+    unique:
+      - [identity_id]
+      - [user_id, identity_id]
+    indexes:
+      - [user_id]
+  users_user_platform_roles:
+    kind: GLOBAL
+    columns:
+      user_id: { type: ulid }
+      role_id: { type: ulid }
+    unique:
+      - [user_id, role_id]
+    indexes:
+      - [user_id]
+      - [role_id]
+  users_user_extensions:
+    kind: TENANT
+    columns:
+      user_id: { type: ulid }
+      extension_id: { type: ulid }
+      relation: { type: string, length: 32 }
+    unique:
+      - [tenant_id, user_id, extension_id]
+    indexes:
+      - [tenant_id, user_id]
+      - [tenant_id, extension_id]
+alter:
+  - table: users_roles
+    add:
+      scope: { type: string, length: 16, default: tenant }

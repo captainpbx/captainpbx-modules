@@ -1,0 +1,90 @@
+.captainsystem-shell .ax-panel {
+  border-top: 3px solid var(--captain-color-accent);
+}
+
+.captainsystem-nic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.captainsystem-nic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-surface);
+  cursor: pointer;
+  text-align: left;
+}
+
+.captainsystem-nic[data-active='true'] {
+  border-color: var(--captain-color-accent);
+  box-shadow: var(--captain-shadow-sm);
+}
+
+.captainsystem-nic-name {
+  font-weight: 600;
+}
+
+.captainsystem-nic-meta {
+  color: var(--captain-color-muted);
+  font-size: 0.85rem;
+}
+
+.captainsystem-warning {
+  margin: 0 0 1rem;
+}
+
+.captainsystem-update-status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 0 0 1rem;
+}
+
+.captainsystem-update-status dt {
+  color: var(--captain-color-muted);
+  font-size: 0.8rem;
+}
+
+.captainsystem-update-status dd {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+}
+
+.captainsystem-update-heading {
+  margin: 1.25rem 0 0.4rem;
+  font-size: 1rem;
+}
+
+.captainsystem-pkg-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.captainsystem-pkg-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--captain-color-line);
+  font-size: 0.85rem;
+}
+
+.captainsystem-held {
+  word-break: break-word;
+}
+
+.captainsystem-stack-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0.75rem 0 1rem;
+  font-size: 0.9rem;
+}

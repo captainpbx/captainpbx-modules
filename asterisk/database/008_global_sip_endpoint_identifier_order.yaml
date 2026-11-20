@@ -1,0 +1,7 @@
+module: asterisk
+version: "008"
+name: global_sip_endpoint_identifier_order
+alter:
+  - table: asterisk_global_sip
+    add:
+      endpoint_identifier_order: { type: string, length: 128, default: "ip,username,anonymous,header,auth_username" }

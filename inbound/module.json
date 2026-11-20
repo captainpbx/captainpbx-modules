@@ -1,0 +1,32 @@
+{
+  "id": "inbound",
+  "name": "Inbound routes",
+  "version": "1.0.1",
+  "description": "Tenant DID and caller-ID matching routed through the destination registry.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk",
+    "trunks",
+    "extensions"
+  ],
+  "permissions": [
+    "inbound.read",
+    "inbound.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/inbound-routes"
+  },
+  "menu": [
+    {
+      "id": "inbound",
+      "label": "Inbound",
+      "category": "routes",
+      "order": 20,
+      "path": "/inbound",
+      "permission": "inbound.read",
+      "scope": "tenant"
+    }
+  ]
+}

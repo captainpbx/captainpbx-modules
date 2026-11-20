@@ -1,0 +1,64 @@
+module: trunks
+version: "001"
+name: create_trunks_tables
+tables:
+  trunks_trunks:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      role: { type: string, length: 16 }
+      direction: { type: string, length: 16 }
+      enabled: { type: boolean }
+      tech: { type: string, length: 16 }
+      notes: { type: text }
+      host: { type: string, length: 255 }
+      port: { type: integer }
+      transport: { type: string, length: 8 }
+      outbound_proxy: { type: string, length: 512 }
+      outbound_proxy_hide: { type: boolean }
+      auth_mode: { type: string, length: 16 }
+      username: { type: string, length: 128 }
+      auth_username: { type: string, length: 128 }
+      secret_enc: { type: text }
+      realm: { type: string, length: 255 }
+      registration: { type: string, length: 16 }
+      contact_user: { type: string, length: 128 }
+      client_uri_user: { type: string, length: 128 }
+      server_uri: { type: string, length: 512 }
+      expiration: { type: integer }
+      retry_interval: { type: integer }
+      max_retries: { type: integer }
+      auth_rejection_permanent: { type: boolean }
+      line: { type: boolean }
+      support_path: { type: boolean }
+      from_user: { type: string, length: 128 }
+      from_domain: { type: string, length: 255 }
+      outbound_cid: { type: string, length: 64 }
+      send_rpid: { type: boolean }
+      send_pai: { type: boolean }
+      trust_id_inbound: { type: boolean }
+      trust_id_outbound: { type: boolean }
+      send_connected_line: { type: boolean }
+      callerid_as_received: { type: boolean }
+      codecs: { type: string, length: 255 }
+      dtmf_mode: { type: string, length: 16 }
+      direct_media: { type: boolean }
+      force_rport: { type: boolean }
+      rewrite_contact: { type: boolean }
+      rtp_symmetric: { type: boolean }
+      media_encryption: { type: string, length: 16 }
+      media_encryption_optimistic: { type: boolean }
+      max_channels: { type: integer }
+      t38_udptl: { type: boolean }
+      fax_detect: { type: boolean }
+      match_hosts: { type: json }
+      match_header: { type: string, length: 255 }
+      identify_by: { type: string, length: 32 }
+      did_style: { type: string, length: 16 }
+      qualify_frequency: { type: integer }
+      qualify_timeout_ms: { type: integer }
+      apply_state: { type: string, length: 16 }
+    unique:
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, enabled]

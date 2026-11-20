@@ -1,0 +1,12 @@
+{
+  "id": "onboarding",
+  "name": "Onboarding",
+  "version": "1.0.1",
+  "description": "First-login setup wizard for platform administrators.",
+  "implemented": true,
+  "core": false,
+  "depends": ["core", "auth", "tenants", "users", "captainshield", "captainsystem", "settings", "asterisk"],
+  "permissions": ["onboarding.read", "onboarding.write"],
+  "api": { "prefix": "/api/v1/onboarding" },
+  "menu": []
+}

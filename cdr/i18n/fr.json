@@ -1,0 +1,11 @@
+{
+  "aria-label.date_range": "Plage de dates",
+  "aria-label.series": "Série",
+  "aria-label.toggle_call_flow": "Basculer le flux d’appel",
+  "help.mos": "Score d’opinion moyenne d’Asterisk à la fin de l’appel (1.00–5.00). Appels sans réponse ou sans stats : —. Qualité médiocre = MOS inférieur à 3.50 ; correcte 3.50–3.99 ; bonne à partir de 4.00.",
+  "nav.cdr-records": "Analyse des appels",
+  "page.lede": "Filtrez, mesurez et inspectez chaque appel — un cradle linkedid.",
+  "page.title": "Analyse des appels",
+  "page.title_2": "Nécessite recordings.read",
+  "placeholder.number_or_extension": "Numéro ou extension"
+}

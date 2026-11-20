@@ -1,0 +1,31 @@
+{
+  "id": "paging",
+  "name": "Paging",
+  "version": "0.1.1",
+  "description": "Page groups and intercom. Broadcast to auto-answer speakers; reject transferred live callers by default.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk",
+    "extensions"
+  ],
+  "permissions": [
+    "paging.read",
+    "paging.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/paging"
+  },
+  "menu": [
+    {
+      "id": "paging",
+      "label": "Paging",
+      "category": "voice",
+      "order": 32,
+      "path": "/paging",
+      "permission": "paging.read",
+      "scope": "tenant"
+    }
+  ]
+}

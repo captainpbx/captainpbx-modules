@@ -1,0 +1,19 @@
+module: voicemail
+version: "002"
+name: create_vm_greetings
+tables:
+  vm_greetings:
+    kind: TENANT
+    columns:
+      mailbox_id: { type: ulid }
+      slot: { type: string, length: 32 }
+      bytes: { type: integer }
+      duration_ms: { type: integer }
+      source: { type: string, length: 16 }
+      audio_relpath: { type: string, length: 512 }
+    unique:
+      - [tenant_id, mailbox_id, slot]
+    indexes:
+      - [tenant_id, mailbox_id]
+    foreign:
+      - { column: mailbox_id, table: vm_mailboxes, ref: id }

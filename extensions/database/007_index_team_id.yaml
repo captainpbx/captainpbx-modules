@@ -1,0 +1,6 @@
+module: extensions
+version: "007"
+name: index_extension_team_id
+indexes:
+  extensions_extensions:
+    - [tenant_id, team_id]

@@ -1,0 +1,326 @@
+openapi: 3.1.0
+info:
+  title: Certificate Manager API
+  version: 1.1.0
+  description: CaptainPBX Certificate Manager module REST API (fragment). Inventory, self-signed, PEM import/deploy, ACME HTTP-01 (Let’s Encrypt default + staging + custom directory).
+tags:
+  - name: certs
+    description: Certificate Manager
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived access JWT from POST /api/v1/auth/token/refresh or SPA login.
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        fields:
+          type: object
+          additionalProperties: true
+    Ulid:
+      type: string
+      pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    Certificate:
+      type: object
+      additionalProperties: true
+      properties:
+        id:
+          $ref: '#/components/schemas/Ulid'
+        name:
+          type: string
+        primary_name:
+          type: string
+        sans:
+          type: array
+          items:
+            type: string
+        source:
+          type: string
+          enum: [self_signed, uploaded, acme]
+        status:
+          type: string
+        is_default_https:
+          type: boolean
+        days_left:
+          type: integer
+          nullable: true
+        acme_provider:
+          type: string
+          nullable: true
+          enum: [letsencrypt, letsencrypt-staging, custom]
+        auto_renew:
+          type: boolean
+        challenge:
+          type: string
+          nullable: true
+
+paths:
+
+  /api/v1/certs:
+    get:
+      summary: List certificate inventory and active HTTPS summary
+      tags: [certs]
+      x-captain-permission: certs.read
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/certs/self-signed/ensure:
+    post:
+      summary: Ensure a self-signed cert exists and is default HTTPS
+      tags: [certs]
+      x-captain-permission: certs.write
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/certs/self-signed/regenerate:
+    post:
+      summary: Regenerate self-signed certificate (CN + SANs)
+      tags: [certs]
+      x-captain-permission: certs.write
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                common_name:
+                  type: string
+                sans:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/certs/import:
+    post:
+      summary: Import PEM certificate + private key (+ optional chain)
+      tags: [certs]
+      x-captain-permission: certs.write
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [certificate, private_key]
+              properties:
+                name:
+                  type: string
+                certificate:
+                  type: string
+                private_key:
+                  type: string
+                chain:
+                  type: string
+                set_default:
+                  type: boolean
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                certificate:
+                  type: string
+                  format: binary
+                private_key:
+                  type: string
+                  format: binary
+                chain:
+                  type: string
+                  format: binary
+                set_default:
+                  type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/certs/{id}/deploy:
+    post:
+      summary: Deploy certificate as default HTTPS
+      tags: [certs]
+      x-captain-permission: certs.write
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/certs/rollback-self-signed:
+    post:
+      summary: Make the self-signed inventory row default HTTPS again
+      tags: [certs]
+      x-captain-permission: certs.write
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /api/v1/certs/acme/issue:
+    post:
+      summary: Issue a certificate via ACME HTTP-01
+      description: |
+        ACME is the protocol. Let’s Encrypt is the default provider preset.
+        Also supports Let’s Encrypt staging and a custom ACME v2 directory URL.
+        Requires inbound HTTP :80 for `/.well-known/acme-challenge/`. DNS-01 / wildcards are not in this build.
+      tags: [certs]
+      x-captain-permission: certs.write
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [domains, email]
+              properties:
+                name:
+                  type: string
+                domains:
+                  type: array
+                  items:
+                    type: string
+                  minItems: 1
+                email:
+                  type: string
+                  format: email
+                provider:
+                  type: string
+                  enum: [letsencrypt, letsencrypt-staging, custom]
+                  default: letsencrypt
+                directory:
+                  type: string
+                  description: Required when provider is custom — ACME v2 directory https URL
+                set_default:
+                  type: boolean
+                  default: true
+                auto_renew:
+                  type: boolean
+                  default: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '422':
+          description: Validation or ACME failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/certs/acme/renew-due:
+    post:
+      summary: Renew ACME certificates that are due (≤30 days) with auto_renew enabled
+      tags: [certs]
+      x-captain-permission: certs.write
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true

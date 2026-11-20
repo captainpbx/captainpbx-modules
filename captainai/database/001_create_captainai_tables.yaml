@@ -1,0 +1,116 @@
+module: captainai
+version: "001"
+name: create_captainai_tables
+tables:
+  captainai_vendors:
+    kind: SYSTEM
+    columns:
+      driver: { type: string, length: 32 }
+      label: { type: string, length: 128 }
+      enabled: { type: boolean, default: true }
+      config_enc: { type: text, nullable: true }
+      model: { type: string, length: 64, default: "nova-3" }
+      language: { type: string, length: 16, default: "en" }
+      diarize: { type: boolean, default: true }
+      is_default: { type: boolean, default: false }
+    unique:
+      - [driver]
+    indexes:
+      - [enabled]
+
+  captainai_tenant_entitlements:
+    kind: SYSTEM
+    columns:
+      subject_tenant_id: { type: ulid }
+      entitled: { type: boolean, default: false }
+      monthly_minute_cap: { type: integer, default: 0 }
+      hard_cap: { type: boolean, default: true }
+      notes: { type: string, length: 255, default: "" }
+    indexes:
+      - [subject_tenant_id]
+      - [entitled]
+
+  captainai_tenant_settings:
+    kind: TENANT
+    columns:
+      call_recordings: { type: boolean, default: false }
+      voicemail: { type: boolean, default: false }
+      portal_transcripts: { type: boolean, default: true }
+      language: { type: string, length: 16, default: "" }
+      diarize: { type: boolean, default: true }
+      sentiment_enabled: { type: boolean, default: true }
+    indexes: []
+
+  captainai_user_policies:
+    kind: TENANT
+    columns:
+      user_id: { type: ulid }
+      transcribe_calls: { type: string, length: 16, default: "inherit" }
+      transcribe_voicemail: { type: string, length: 16, default: "inherit" }
+    indexes:
+      - [user_id]
+
+  captainai_jobs:
+    kind: TENANT
+    columns:
+      source_type: { type: string, length: 32 }
+      source_id: { type: string, length: 64 }
+      owner_user_id: { type: ulid, nullable: true }
+      audio_locator: { type: text }
+      status: { type: string, length: 32 }
+      attempts: { type: integer, default: 0 }
+      vendor_id: { type: ulid, nullable: true }
+      error: { type: text, nullable: true }
+      usage_seconds: { type: integer, default: 0 }
+      started_at: { type: string, length: 32, nullable: true }
+      finished_at: { type: string, length: 32, nullable: true }
+    indexes:
+      - [status]
+      - [source_type, source_id]
+      - [owner_user_id]
+
+  captainai_conversations:
+    kind: TENANT
+    columns:
+      uuid: { type: string, length: 36 }
+      kind: { type: string, length: 16 }
+      source_type: { type: string, length: 32 }
+      source_id: { type: string, length: 64 }
+      owner_user_id: { type: ulid, nullable: true }
+      linkedid: { type: string, length: 64, nullable: true }
+      sentiment_overall: { type: string, length: 16, nullable: true }
+      sentiment_score: { type: integer, nullable: true }
+      status: { type: string, length: 32 }
+      usage_seconds: { type: integer, default: 0 }
+      provider: { type: string, length: 32, default: "" }
+      transcript_path: { type: text, nullable: true }
+      error: { type: text, nullable: true }
+    indexes:
+      - [uuid]
+      - [kind]
+      - [source_type, source_id]
+      - [owner_user_id]
+      - [sentiment_overall]
+      - [status]
+      - [linkedid]
+
+  captainai_usage_ledger:
+    kind: TENANT
+    columns:
+      period: { type: string, length: 8 }
+      seconds_used: { type: integer, default: 0 }
+      seconds_reserved: { type: integer, default: 0 }
+    indexes:
+      - [period]
+
+  captainai_usage_by_user:
+    kind: TENANT
+    columns:
+      period: { type: string, length: 8 }
+      user_id: { type: ulid }
+      kind: { type: string, length: 16 }
+      seconds_used: { type: integer, default: 0 }
+      job_count: { type: integer, default: 0 }
+    indexes:
+      - [period, user_id]
+      - [kind]

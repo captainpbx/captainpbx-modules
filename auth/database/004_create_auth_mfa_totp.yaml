@@ -1,0 +1,22 @@
+module: auth
+version: "004"
+name: create_auth_mfa_totp
+tables:
+  auth_mfa_totp:
+    kind: GLOBAL
+    columns:
+      auth_account_id: { type: ulid }
+      secret_ciphertext: { type: text }
+      enabled_at: { type: datetime, nullable: true }
+      algorithm: { type: string, length: 16 }
+      digits: { type: integer }
+      period: { type: integer }
+      last_mfa_login_at: { type: datetime, nullable: true }
+      pending_secret_ciphertext: { type: text, nullable: true }
+    unique:
+      - [auth_account_id]
+    indexes:
+      - [auth_account_id]
+      - [enabled_at]
+    foreign:
+      - { column: auth_account_id, table: auth_accounts, ref: id }

@@ -1,0 +1,18 @@
+module: recordings
+version: "003"
+name: recordings_tar_archive
+tables:
+  recordings_tars:
+    kind: TENANT
+    columns:
+      filename: { type: string, length: 128 }
+      relative_path: { type: string, length: 512 }
+      bytes: { type: integer }
+      recording_count: { type: integer }
+    indexes:
+      - [tenant_id]
+alter:
+  - table: recordings_settings
+    add:
+      archive_tar: { type: boolean, default: 0 }
+      tar_keep: { type: integer, default: 12 }

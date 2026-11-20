@@ -1,0 +1,21 @@
+{
+  "action.add_class": "Adicionar classe",
+  "body.create_a_class_and_add_hold_tracks_in_the_same_e": "Crie uma classe e adicione faixas de espera no mesmo editor.",
+  "help.disabled_classes_are_not_written_into_asterisk_m": "Classes desativadas não são gravadas no Asterisk Music on Hold e não podem ser selecionadas para novas atribuições.",
+  "help.friendly_label_shown_when_picking_hold_music_on_": "Rótulo amigável mostrado ao escolher música de espera em um ramal, rota de entrada ou fila.",
+  "help.optional_operator_notes_not_heard_by_callers": "Notas opcionais para operadores. Não ouvidas pelos chamadores.",
+  "help.short_lowercase_id_letters_numbers_hyphens_leave": "ID curto em minúsculas (letras, números, hífens). Deixe em branco para derivar do nome.",
+  "help.when_an_extension_or_route_does_not_pick_a_class": "Quando um ramal ou rota não escolhe uma classe, esta é usada. Apenas um padrão por inquilino.",
+  "label.enabled": "Ativado",
+  "label.key": "Chave",
+  "label.name": "Nome",
+  "label.notes": "Notas",
+  "label.tenant_default": "Padrão do inquilino",
+  "nav.moh": "Música em espera",
+  "page.lede": "Classes de música em espera deste inquilino. Defina opções da classe e adicione faixas (upload ou gravação) em um só lugar.",
+  "page.title": "Música em espera",
+  "page.title_2": "Nenhuma classe MOH",
+  "placeholder.auto_from_name": "auto a partir do nome",
+  "toast.deleted": "Excluído",
+  "toast.track_removed": "Faixa removida"
+}

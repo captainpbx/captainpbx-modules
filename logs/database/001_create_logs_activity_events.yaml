@@ -1,0 +1,20 @@
+module: logs
+version: "001"
+name: create_logs_activity_events
+tables:
+  logs_activity_events:
+    kind: TENANT
+    columns:
+      level: { type: string, length: 16 }
+      category: { type: string, length: 32 }
+      message: { type: string, length: 512 }
+      uniqueid: { type: string, length: 128, nullable: true }
+      linkedid: { type: string, length: 128, nullable: true }
+      extension: { type: string, length: 64, nullable: true }
+      context_json: { type: json, nullable: true }
+      occurred_at: { type: datetime }
+    indexes:
+      - [tenant_id, occurred_at]
+      - [tenant_id, category, occurred_at]
+      - [tenant_id, linkedid]
+      - [tenant_id, uniqueid]

@@ -1,0 +1,7 @@
+module: extensions
+version: "006"
+name: add_extension_team_id
+alter:
+  - table: extensions_extensions
+    add:
+      team_id: { type: string, length: 26, nullable: true }

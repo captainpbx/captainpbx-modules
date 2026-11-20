@@ -1,0 +1,29 @@
+{
+  "id": "captainsystem",
+  "name": "Captain Bridge",
+  "version": "0.1.1",
+  "description": "Appliance OS and root operations: timezone, language, IPv4 DHCP/static, hostname, and SMTP email.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "core"
+  ],
+  "permissions": [
+    "captainsystem.read",
+    "captainsystem.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/captainsystem"
+  },
+  "menu": [
+    {
+      "id": "captainsystem",
+      "label": "Captain Bridge",
+      "category": "system",
+      "order": 45,
+      "path": "/captain-system",
+      "permission": "captainsystem.read",
+      "scope": "platform"
+    }
+  ]
+}

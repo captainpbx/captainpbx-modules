@@ -1,0 +1,23 @@
+{
+  "body.call_tracer_and_activity_require_a_tenant_contex": "通话跟踪器和活动需要租户上下文。平台堆栈日志可在 SYSTEM 视图中查看。",
+  "body.enter_a_uniqueid_or_linkedid_or_wait_for_cdr_row": "输入 uniqueid 或 linkedid，或等待此租户中的 CDR 行。",
+  "body.structured_events_appear_here_as_the_stack_recor": "结构化事件会在堆栈为此租户记录时显示在此处。",
+  "body.try_another_source_or_clear_the_filter": "尝试其他来源或清除筛选器。",
+  "label.category": "类别",
+  "label.filter": "筛选",
+  "label.lines": "行数",
+  "label.search": "搜索",
+  "label.source": "来源",
+  "label.uniqueid_linkedid": "Uniqueid / linkedid",
+  "nav.logs": "日志",
+  "page.title": "日志",
+  "page.title_2": "无行",
+  "page.title_3": "尚无活动",
+  "page.title_4": "无可显示内容",
+  "page.title_5": "选择租户",
+  "placeholder.app_voice": "app, voice…",
+  "placeholder.message_text": "消息文本…",
+  "placeholder.paste_a_call_id_or_leave_blank_for_recent_cdrs": "粘贴呼叫 ID，或留空以查看最近的 CDR",
+  "placeholder.substring": "子字符串…",
+  "toast.download_started": "下载已开始"
+}

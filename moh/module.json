@@ -1,0 +1,30 @@
+{
+  "id": "moh",
+  "name": "Music on Hold",
+  "version": "0.1.1",
+  "description": "Tenant music-on-hold classes compiled into musiconhold.conf.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk"
+  ],
+  "permissions": [
+    "moh.read",
+    "moh.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/moh"
+  },
+  "menu": [
+    {
+      "id": "moh",
+      "label": "Music on Hold",
+      "category": "audio",
+      "order": 20,
+      "path": "/moh",
+      "permission": "moh.read",
+      "scope": "tenant"
+    }
+  ]
+}

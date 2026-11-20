@@ -1,0 +1,94 @@
+module: conferences
+version: "001"
+name: create_conference_tables
+tables:
+  conference_rooms:
+    kind: TENANT
+    columns:
+      number: { type: string, length: 16 }
+      name: { type: string, length: 128 }
+      user_pin: { type: string, length: 16, nullable: true }
+      admin_pin: { type: string, length: 16, nullable: true }
+      leader_wait: { type: boolean }
+      end_when_leader_leaves: { type: boolean }
+      mute_on_join: { type: boolean }
+      quiet: { type: boolean }
+      announce_join_leave: { type: boolean }
+      announce_user_count: { type: boolean }
+      drop_silence: { type: boolean }
+      max_users: { type: integer }
+      moh_class_id: { type: ulid, nullable: true }
+      join_prompt_id: { type: ulid, nullable: true }
+      allow_menu: { type: boolean }
+      record_mix: { type: boolean }
+      window_enabled: { type: boolean }
+      window_timespec: { type: string, length: 128, nullable: true }
+      dest_closed_type: { type: string, length: 64 }
+      dest_closed_id: { type: ulid, nullable: true }
+      dest_closed_arg: { type: string, length: 128, nullable: true }
+      enabled: { type: boolean }
+    unique:
+      - [tenant_id, number]
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, enabled]
+  conference_directories:
+    kind: TENANT
+    columns:
+      number: { type: string, length: 16 }
+      name: { type: string, length: 128 }
+      greeting_prompt_id: { type: ulid, nullable: true }
+      digits: { type: integer }
+      dest_invalid_type: { type: string, length: 64 }
+      dest_invalid_id: { type: ulid, nullable: true }
+      dest_invalid_arg: { type: string, length: 128, nullable: true }
+      enabled: { type: boolean }
+    unique:
+      - [tenant_id, number]
+    indexes:
+      - [tenant_id, enabled]
+  conference_acl:
+    kind: TENANT
+    columns:
+      room_id: { type: ulid }
+      user_id: { type: ulid }
+      can_manage: { type: boolean }
+      can_invite: { type: boolean }
+      can_listen_mix: { type: boolean }
+    unique:
+      - [tenant_id, room_id, user_id]
+    indexes:
+      - [tenant_id, room_id]
+      - [tenant_id, user_id]
+  conference_sessions:
+    kind: TENANT
+    columns:
+      room_id: { type: ulid, nullable: true }
+      room_number: { type: string, length: 16 }
+      room_name: { type: string, length: 128 }
+      started_at: { type: datetime }
+      ended_at: { type: datetime, nullable: true }
+      peak: { type: integer }
+      recording_relative: { type: string, length: 255, nullable: true }
+      asterisk_conference: { type: string, length: 80 }
+    unique:
+      - [tenant_id, asterisk_conference, started_at]
+    indexes:
+      - [tenant_id, started_at]
+      - [tenant_id, room_id]
+  conference_participants:
+    kind: TENANT
+    columns:
+      session_id: { type: ulid }
+      linkedid: { type: string, length: 80, nullable: true }
+      uniqueid: { type: string, length: 80 }
+      caller: { type: string, length: 64, nullable: true }
+      role: { type: string, length: 16 }
+      joined_at: { type: datetime }
+      left_at: { type: datetime, nullable: true }
+      talk_seconds: { type: integer }
+    unique:
+      - [tenant_id, uniqueid, session_id]
+    indexes:
+      - [tenant_id, session_id]
+      - [tenant_id, linkedid]

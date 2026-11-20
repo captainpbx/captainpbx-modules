@@ -1,0 +1,96 @@
+{
+  "key": "prescription-ready",
+  "industry": "pharmacy",
+  "name": "Prescription ready",
+  "category": "healthcare",
+  "description": "Tells a customer their prescription is ready to collect.",
+  "variables": [
+    {
+      "key": "location",
+      "label": "Location",
+      "type": "text",
+      "required": false,
+      "example": "Main Street clinic",
+      "help": "Branch, room or address."
+    }
+  ],
+  "script": {
+    "message": "This is {business_name}. Your prescription is ready to collect at {location}.",
+    "machine": "Hello, this is {business_name} with a message for {first_name}. Please call us back on {callback_number}. Thank you.",
+    "no_input": "We did not hear a reply, so we will try again later. Goodbye.",
+    "identity": {
+      "mode": "none"
+    }
+  },
+  "keys": [
+    {
+      "key": "1",
+      "label": "Acknowledged",
+      "prompt": "To let us know you got this message, press 1.",
+      "action": "result",
+      "response": "acknowledged",
+      "reply": "Thank you. Goodbye.",
+      "positive": true
+    },
+    {
+      "key": "0",
+      "label": "Pharmacist",
+      "prompt": "To speak to a pharmacist, press 0.",
+      "action": "transfer",
+      "response": "transferred",
+      "reply": "Please hold while we connect you."
+    },
+    {
+      "key": "9",
+      "label": "Repeat",
+      "prompt": "To hear this message again, press 9.",
+      "action": "repeat"
+    },
+    {
+      "key": "8",
+      "label": "Stop calls",
+      "prompt": "To stop these reminder calls, press 8.",
+      "action": "result",
+      "response": "opted_out",
+      "reply": "You will not get any more reminder calls from us. Goodbye.",
+      "attention": "opted_out"
+    }
+  ],
+  "outcomes": [
+    {
+      "key": "collected",
+      "label": "Collected",
+      "success": true
+    },
+    {
+      "key": "not_collected",
+      "label": "Not collected",
+      "success": false
+    }
+  ],
+  "schedule": [
+    {
+      "offset_minutes": 0
+    },
+    {
+      "offset_minutes": 4320,
+      "at": "11:00"
+    }
+  ],
+  "rules": {
+    "retries": 2,
+    "retry_minutes": 60,
+    "amd": "leave",
+    "stop_when_confirmed": true,
+    "window_days": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "window_start": "10:00",
+    "window_end": "16:00",
+    "ring_seconds": 40
+  }
+}

@@ -1,0 +1,19 @@
+module: tenants
+version: "002"
+name: tenant_sip_domain_and_license
+alter:
+  - table: tenants_tenants
+    add:
+      sip_domain: { type: string, length: 190, nullable: true }
+      short_code: { type: string, length: 8, nullable: true }
+      max_users: { type: integer, default: 20 }
+      max_extensions: { type: integer, default: 20 }
+      max_devices: { type: integer, default: 20 }
+      max_concurrent_calls: { type: integer, default: 4 }
+      max_outbound_calls: { type: integer, default: 0 }
+      cdr_records_days: { type: integer, nullable: true }
+      recordings_days: { type: integer, nullable: true }
+unique:
+  tenants_tenants:
+    - [sip_domain]
+    - [short_code]

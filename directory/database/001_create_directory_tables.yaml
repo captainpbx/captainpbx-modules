@@ -1,0 +1,71 @@
+module: directory
+version: "001"
+name: create_directory_tables
+tables:
+  directory_contacts:
+    kind: TENANT
+    columns:
+      kind: { type: string, length: 32 }
+      owner_user_id: { type: ulid, nullable: true }
+      name: { type: string, length: 128 }
+      name_sort: { type: string, length: 128 }
+      primary_number: { type: string, length: 64 }
+      secondary_number: { type: string, length: 64, nullable: true }
+      email: { type: string, length: 255, nullable: true }
+      organization: { type: string, length: 128, nullable: true }
+      notes: { type: string, length: 255, nullable: true }
+      status: { type: string, length: 32 }
+    indexes:
+      - [tenant_id, kind, name_sort]
+      - [tenant_id, owner_user_id]
+      - [tenant_id, primary_number]
+      - [tenant_id, name_sort]
+  directory_lists:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      description: { type: string, length: 255 }
+      list_type: { type: string, length: 32 }
+      owner_user_id: { type: ulid, nullable: true }
+      visibility: { type: string, length: 32 }
+      status: { type: string, length: 32 }
+    indexes:
+      - [tenant_id, list_type, status]
+      - [tenant_id, owner_user_id]
+  directory_list_members:
+    kind: TENANT
+    columns:
+      list_id: { type: ulid }
+      ref_kind: { type: string, length: 16 }
+      ref_id: { type: ulid }
+      sort_order: { type: integer, default: 0 }
+    unique:
+      - [tenant_id, list_id, ref_kind, ref_id]
+    indexes:
+      - [tenant_id, list_id, sort_order]
+    foreign:
+      - { column: list_id, table: directory_lists, ref: id }
+  directory_list_acl:
+    kind: TENANT
+    columns:
+      list_id: { type: ulid }
+      subject_kind: { type: string, length: 16 }
+      subject_id: { type: ulid }
+    unique:
+      - [tenant_id, list_id, subject_kind, subject_id]
+    indexes:
+      - [tenant_id, list_id]
+      - [tenant_id, subject_kind, subject_id]
+    foreign:
+      - { column: list_id, table: directory_lists, ref: id }
+  directory_favorites:
+    kind: TENANT
+    columns:
+      user_id: { type: ulid }
+      ref_kind: { type: string, length: 16 }
+      ref_id: { type: ulid }
+      sort_order: { type: integer, default: 0 }
+    unique:
+      - [tenant_id, user_id, ref_kind, ref_id]
+    indexes:
+      - [tenant_id, user_id, sort_order]

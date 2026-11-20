@@ -1,0 +1,45 @@
+module: parking
+version: "001"
+name: create_parking_tables
+tables:
+  parking_lots:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      lot_extension: { type: string, length: 16 }
+      slot_start: { type: integer }
+      slot_count: { type: integer }
+      parking_time: { type: integer }
+      comeback_dial_time: { type: integer }
+      moh_class_id: { type: ulid, nullable: true }
+      find_slot: { type: string, length: 16 }
+      hints: { type: boolean }
+      announce_slot: { type: boolean }
+      comeback_to_parker: { type: boolean }
+      destination_type: { type: string, length: 64 }
+      destination_id: { type: ulid, nullable: true }
+      destination_arg: { type: string, length: 128, nullable: true }
+      cid_prefix: { type: string, length: 64, nullable: true }
+      alert_info: { type: string, length: 128, nullable: true }
+      is_default: { type: boolean }
+      visibility: { type: string, length: 16 }
+      enabled: { type: boolean }
+      asterisk_space_start: { type: integer }
+    unique:
+      - [tenant_id, lot_extension]
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, enabled]
+      - [tenant_id, is_default]
+  parking_lot_spaces:
+    kind: TENANT
+    columns:
+      lot_id: { type: ulid }
+      tenant_slot: { type: string, length: 16 }
+      asterisk_space: { type: integer }
+    unique:
+      - [tenant_id, lot_id, tenant_slot]
+      - [tenant_id, asterisk_space]
+    indexes:
+      - [tenant_id, lot_id]
+      - [tenant_id, lot_id, asterisk_space]

@@ -1,0 +1,15 @@
+module: settings
+version: "002"
+name: create_settings_retention
+tables:
+  settings_retention:
+    kind: SYSTEM
+    columns:
+      enabled: { type: boolean }
+      cdr_events_days: { type: integer }
+      cdr_records_days: { type: integer }
+      cdr_report_daily_days: { type: integer }
+      audit_events_days: { type: integer }
+      auth_login_events_days: { type: integer }
+      cel_source_days: { type: integer }
+      purge_batch_size: { type: integer }

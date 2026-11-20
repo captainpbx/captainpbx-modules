@@ -1,0 +1,179 @@
+module: captaincode
+version: "001"
+name: create_captaincode_tables
+tables:
+  captaincode_settings:
+    kind: TENANT
+    columns:
+      hospital_name: { type: string, length: 128, nullable: true }
+      default_voice: { type: string, length: 64, nullable: true }
+      language: { type: string, length: 16 }
+      alert_email: { type: string, length: 190, nullable: true }
+      open_warning_minutes: { type: integer, default: 60 }
+      test_extension: { type: string, length: 16, nullable: true }
+  captaincode_codes:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      short_name: { type: string, length: 32 }
+      description: { type: text, nullable: true }
+      category: { type: string, length: 64, nullable: true }
+      color: { type: string, length: 16 }
+      priority: { type: string, length: 16 }
+      dial_number: { type: string, length: 16 }
+      ask_location: { type: string, length: 16 }
+      location_attempts: { type: integer, default: 2 }
+      ask_confirm: { type: boolean, default: 0 }
+      confirm_key: { type: string, length: 1 }
+      cancel_key: { type: string, length: 1 }
+      allow_mode: { type: string, length: 16 }
+      duplicate_policy: { type: string, length: 24 }
+      message_text: { type: text, nullable: true }
+      message_prompt_id: { type: ulid, nullable: true }
+      voice: { type: string, length: 64, nullable: true }
+      repeat_count: { type: integer, default: 3 }
+      repeat_interval: { type: integer, default: 5 }
+      tone: { type: boolean, default: 1 }
+      allclear_enabled: { type: boolean, default: 1 }
+      allclear_text: { type: text, nullable: true }
+      allclear_prompt_id: { type: ulid, nullable: true }
+      enabled: { type: boolean, default: 1 }
+      live: { type: boolean, default: 0 }
+      created_by: { type: string, length: 190, nullable: true }
+      updated_by: { type: string, length: 190, nullable: true }
+      deleted_at: { type: datetime, nullable: true }
+    indexes:
+      - [tenant_id, dial_number]
+      - [tenant_id, enabled]
+  captaincode_code_targets:
+    kind: TENANT
+    columns:
+      code_id: { type: ulid }
+      kind: { type: string, length: 16 }
+      target_id: { type: ulid, nullable: true }
+      phone_number: { type: string, length: 32, nullable: true }
+      label: { type: string, length: 128, nullable: true }
+      ring_time: { type: integer, default: 30 }
+      retries: { type: integer, default: 1 }
+      retry_gap: { type: integer, default: 30 }
+      sort: { type: integer, default: 0 }
+    indexes:
+      - [tenant_id, code_id, sort]
+  captaincode_code_callers:
+    kind: TENANT
+    columns:
+      code_id: { type: ulid }
+      kind: { type: string, length: 16 }
+      ref_id: { type: ulid }
+    indexes:
+      - [tenant_id, code_id]
+  captaincode_locations:
+    kind: TENANT
+    columns:
+      number: { type: string, length: 8 }
+      name: { type: string, length: 128 }
+      department: { type: string, length: 128, nullable: true }
+      building: { type: string, length: 64, nullable: true }
+      floor: { type: string, length: 32, nullable: true }
+      prompt_id: { type: ulid, nullable: true }
+      enabled: { type: boolean, default: 1 }
+    unique:
+      - [tenant_id, number]
+  captaincode_audio:
+    kind: TENANT
+    columns:
+      hash: { type: string, length: 40 }
+      voice: { type: string, length: 64, nullable: true }
+      path: { type: string, length: 255 }
+      chars: { type: integer, default: 0 }
+    unique:
+      - [tenant_id, hash]
+  captaincode_incidents:
+    kind: TENANT
+    columns:
+      incident_number: { type: string, length: 16 }
+      activation_uid: { type: string, length: 64 }
+      linkedid: { type: string, length: 80, nullable: true }
+      code_id: { type: ulid, nullable: true }
+      code_snapshot: { type: json }
+      priority: { type: string, length: 16 }
+      location_number: { type: string, length: 8, nullable: true }
+      location_name: { type: string, length: 128, nullable: true }
+      department: { type: string, length: 128, nullable: true }
+      status: { type: string, length: 16 }
+      trigger_method: { type: string, length: 16 }
+      trigger_extension: { type: string, length: 32, nullable: true }
+      trigger_user_id: { type: ulid, nullable: true }
+      trigger_user: { type: string, length: 190, nullable: true }
+      activated_at: { type: datetime }
+      first_response_at: { type: datetime, nullable: true }
+      acknowledged_by: { type: string, length: 190, nullable: true }
+      acknowledged_at: { type: datetime, nullable: true }
+      resolved_by: { type: string, length: 190, nullable: true }
+      resolved_at: { type: datetime, nullable: true }
+      resolution_notes: { type: text, nullable: true }
+      duration_seconds: { type: integer, nullable: true }
+      repeat_activations: { type: integer, default: 0 }
+      is_test: { type: boolean, default: 0 }
+      recorded_late: { type: boolean, default: 0 }
+      open_warned: { type: boolean, default: 0 }
+    unique:
+      - [tenant_id, incident_number]
+      - [tenant_id, activation_uid]
+    indexes:
+      - [tenant_id, status]
+      - [tenant_id, activated_at]
+      - [tenant_id, code_id, activated_at]
+      - [tenant_id, trigger_extension]
+      - [tenant_id, location_number]
+  captaincode_incident_actions:
+    kind: TENANT
+    columns:
+      incident_id: { type: ulid }
+      kind: { type: string, length: 16 }
+      target_ref: { type: string, length: 16 }
+      target_id: { type: ulid, nullable: true }
+      target_snapshot: { type: json }
+      status: { type: string, length: 16 }
+      attempts: { type: integer, default: 0 }
+      started_at: { type: datetime, nullable: true }
+      connected_at: { type: datetime, nullable: true }
+      ended_at: { type: datetime, nullable: true }
+      answered_by: { type: string, length: 64, nullable: true }
+      error: { type: string, length: 128, nullable: true }
+      retry_count: { type: integer, default: 0 }
+    unique:
+      - [tenant_id, incident_id, target_ref]
+    indexes:
+      - [tenant_id, incident_id]
+  captaincode_incident_responses:
+    kind: TENANT
+    columns:
+      incident_id: { type: ulid }
+      action_id: { type: ulid, nullable: true }
+      kind: { type: string, length: 16 }
+      channel: { type: string, length: 16 }
+      user_id: { type: ulid, nullable: true }
+      extension: { type: string, length: 32, nullable: true }
+      phone_number: { type: string, length: 32, nullable: true }
+      label: { type: string, length: 190, nullable: true }
+      at: { type: datetime }
+      source_ref: { type: string, length: 128 }
+      late: { type: boolean, default: 0 }
+    unique:
+      - [tenant_id, source_ref]
+    indexes:
+      - [tenant_id, incident_id, at]
+  captaincode_incident_events:
+    kind: TENANT
+    columns:
+      incident_id: { type: ulid, nullable: true }
+      at: { type: datetime }
+      at_ms: { type: integer, default: 0 }
+      type: { type: string, length: 32 }
+      actor_user: { type: string, length: 190, nullable: true }
+      actor_extension: { type: string, length: 32, nullable: true }
+      data: { type: json }
+    indexes:
+      - [tenant_id, incident_id, at]
+      - [tenant_id, at]

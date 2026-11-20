@@ -1,0 +1,116 @@
+{
+  "key": "service-visit",
+  "industry": "field-service",
+  "name": "Service visit or technician slot",
+  "category": "service",
+  "description": "Confirms someone will be home for a technician visit.",
+  "variables": [
+    {
+      "key": "window_start",
+      "label": "From",
+      "type": "time",
+      "required": true,
+      "example": "9 am"
+    },
+    {
+      "key": "window_end",
+      "label": "To",
+      "type": "time",
+      "required": true,
+      "example": "12 noon"
+    }
+  ],
+  "script": {
+    "message": "This is {business_name}. Our technician will visit on {due_date} between {window_start} and {window_end}.",
+    "machine": "Hello, this is {business_name} with a message for {first_name}. Please call us back on {callback_number}. Thank you.",
+    "no_input": "We did not hear a reply, so we will try again later. Goodbye.",
+    "identity": {
+      "mode": "none"
+    }
+  },
+  "keys": [
+    {
+      "key": "1",
+      "label": "Someone will be home",
+      "prompt": "If someone will be home, press 1.",
+      "action": "result",
+      "response": "confirmed",
+      "reply": "Thank you, see you then. Goodbye.",
+      "positive": true
+    },
+    {
+      "key": "3",
+      "label": "Change",
+      "prompt": "To change your visit, press 3.",
+      "action": "worklist",
+      "response": "change_requested",
+      "reply": "Thank you. We will call you back to arrange a new time. Goodbye.",
+      "attention": "change_requested"
+    },
+    {
+      "key": "0",
+      "label": "Talk to us",
+      "prompt": "To speak to someone now, press 0.",
+      "action": "transfer",
+      "response": "transferred",
+      "reply": "Please hold while we connect you."
+    },
+    {
+      "key": "9",
+      "label": "Repeat",
+      "prompt": "To hear this message again, press 9.",
+      "action": "repeat"
+    },
+    {
+      "key": "8",
+      "label": "Stop calls",
+      "prompt": "To stop these reminder calls, press 8.",
+      "action": "result",
+      "response": "opted_out",
+      "reply": "You will not get any more reminder calls from us. Goodbye.",
+      "attention": "opted_out"
+    }
+  ],
+  "outcomes": [
+    {
+      "key": "completed",
+      "label": "Completed",
+      "success": true
+    },
+    {
+      "key": "missed",
+      "label": "Missed",
+      "success": false
+    },
+    {
+      "key": "rescheduled",
+      "label": "Rescheduled",
+      "success": false
+    }
+  ],
+  "schedule": [
+    {
+      "offset_minutes": -1440,
+      "at": "15:00"
+    },
+    {
+      "offset_minutes": -180
+    }
+  ],
+  "rules": {
+    "retries": 2,
+    "retry_minutes": 60,
+    "amd": "leave",
+    "stop_when_confirmed": true,
+    "window_days": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "window_start": "10:00",
+    "window_end": "16:00",
+    "ring_seconds": 40
+  }
+}

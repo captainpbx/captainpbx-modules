@@ -1,0 +1,6 @@
+{
+  "name": "captainpbx/module-developer-events",
+  "description": "Design stub — CaptainPBX developer event subscriptions",
+  "type": "library",
+  "license": "AGPL-3.0-or-later"
+}

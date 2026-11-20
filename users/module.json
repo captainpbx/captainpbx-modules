@@ -1,0 +1,42 @@
+{
+  "id": "users",
+  "name": "People",
+  "version": "1.0.1",
+  "description": "People who can sign in and their website access. Desk phones are created on Extensions. Identity stays in Auth.",
+  "implemented": true,
+  "core": true,
+  "depends": [
+    "core",
+    "auth",
+    "tenants"
+  ],
+  "permissions": [
+    "users.read",
+    "users.write",
+    "users.role.assign",
+    "users.roles.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/users"
+  },
+  "menu": [
+    {
+      "id": "users",
+      "label": "People",
+      "category": "people",
+      "order": 10,
+      "path": "/users",
+      "permission": "users.read",
+      "scope": "both"
+    },
+    {
+      "id": "users-roles",
+      "label": "Roles & Permissions",
+      "category": "platform",
+      "order": 15,
+      "path": "/users/roles",
+      "permission": "users.read",
+      "scope": "platform"
+    }
+  ]
+}

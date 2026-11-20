@@ -1,0 +1,103 @@
+{
+  "key": "shift-confirmation",
+  "industry": "staffing",
+  "name": "Shift confirmation",
+  "category": "staff",
+  "description": "Asks staff to confirm an upcoming shift.",
+  "variables": [
+    {
+      "key": "location",
+      "label": "Location",
+      "type": "text",
+      "required": false,
+      "example": "Main Street clinic",
+      "help": "Branch, room or address."
+    }
+  ],
+  "script": {
+    "message": "This is {business_name}. Your shift at {location} starts on {due_date} at {due_time}.",
+    "machine": "Hello, this is {business_name} with a message for {first_name}. Please call us back on {callback_number}. Thank you.",
+    "no_input": "We did not hear a reply, so we will try again later. Goodbye.",
+    "identity": {
+      "mode": "none"
+    }
+  },
+  "keys": [
+    {
+      "key": "1",
+      "label": "Confirmed",
+      "prompt": "To confirm, press 1.",
+      "action": "result",
+      "response": "confirmed",
+      "reply": "Thank you, you are confirmed. Goodbye.",
+      "positive": true
+    },
+    {
+      "key": "2",
+      "label": "Cannot make it",
+      "prompt": "If you cannot make it, press 2.",
+      "action": "result",
+      "response": "cannot_attend",
+      "reply": "Thank you for letting us know. A supervisor will be in touch. Goodbye.",
+      "attention": "cancelled",
+      "confirm_twice": true,
+      "confirm_prompt": "If you cannot make this shift, press 2 again."
+    },
+    {
+      "key": "0",
+      "label": "Supervisor",
+      "prompt": "To speak to a supervisor, press 0.",
+      "action": "transfer",
+      "response": "transferred",
+      "reply": "Please hold while we connect you."
+    },
+    {
+      "key": "9",
+      "label": "Repeat",
+      "prompt": "To hear this message again, press 9.",
+      "action": "repeat"
+    }
+  ],
+  "outcomes": [
+    {
+      "key": "worked",
+      "label": "Worked",
+      "success": true
+    },
+    {
+      "key": "absent",
+      "label": "Absent",
+      "success": false
+    },
+    {
+      "key": "swapped",
+      "label": "Swapped",
+      "success": false
+    }
+  ],
+  "schedule": [
+    {
+      "offset_minutes": -1440,
+      "at": "12:00"
+    },
+    {
+      "offset_minutes": -180
+    }
+  ],
+  "rules": {
+    "retries": 2,
+    "retry_minutes": 60,
+    "amd": "leave",
+    "stop_when_confirmed": true,
+    "window_days": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "window_start": "10:00",
+    "window_end": "16:00",
+    "ring_seconds": 40
+  }
+}

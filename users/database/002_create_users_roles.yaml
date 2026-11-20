@@ -1,0 +1,20 @@
+module: users
+version: "002"
+name: create_users_roles
+tables:
+  users_roles:
+    kind: GLOBAL
+    columns:
+      key: { type: string, length: 64 }
+      name: { type: string, length: 128 }
+    unique:
+      - [key]
+  users_role_permissions:
+    kind: GLOBAL
+    columns:
+      role_id: { type: ulid }
+      permission: { type: string, length: 128 }
+    unique:
+      - [role_id, permission]
+    indexes:
+      - [permission]

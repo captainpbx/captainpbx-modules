@@ -1,0 +1,51 @@
+module: captainremind
+version: "001"
+name: create_outreach_tables
+tables:
+  outreach_attempts:
+    kind: TENANT
+    columns:
+      request_tag: { type: string, length: 64 }
+      number: { type: string, length: 64 }
+      dial_kind: { type: string, length: 16 }
+      caller_id: { type: string, length: 64, nullable: true }
+      state: { type: string, length: 16 }
+      not_before: { type: datetime }
+      lease_until: { type: datetime, nullable: true }
+      started_at: { type: datetime, nullable: true }
+      answered_at: { type: datetime, nullable: true }
+      ended_at: { type: datetime, nullable: true }
+      result: { type: string, length: 32, nullable: true }
+      keys_pressed: { type: string, length: 32, nullable: true }
+      amd: { type: string, length: 16, nullable: true }
+      dial_status: { type: string, length: 32, nullable: true }
+      hangup_cause: { type: string, length: 16, nullable: true }
+      linkedid: { type: string, length: 80, nullable: true }
+      seconds: { type: integer, default: 0 }
+      is_test: { type: boolean, default: 0 }
+      payload: { type: json }
+    indexes:
+      - [tenant_id, state, not_before]
+      - [tenant_id, request_tag]
+      - [tenant_id, number, created_at]
+      - [tenant_id, created_at]
+  outreach_suppressions:
+    kind: TENANT
+    columns:
+      address: { type: string, length: 64 }
+      reason: { type: string, length: 32 }
+      source: { type: string, length: 32 }
+    unique:
+      - [tenant_id, address]
+  outreach_speech_cache:
+    kind: TENANT
+    columns:
+      hash: { type: string, length: 64 }
+      voice: { type: string, length: 64 }
+      path: { type: string, length: 255 }
+      chars: { type: integer, default: 0 }
+      last_used_at: { type: datetime }
+    unique:
+      - [tenant_id, hash]
+    indexes:
+      - [tenant_id, last_used_at]

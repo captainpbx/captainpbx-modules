@@ -1,0 +1,22 @@
+module: users
+version: "003"
+name: create_users_memberships
+tables:
+  users_user_tenants:
+    kind: TENANT
+    columns:
+      user_id: { type: ulid }
+    unique:
+      - [tenant_id, user_id]
+    indexes:
+      - [user_id]
+  users_user_roles:
+    kind: TENANT
+    columns:
+      user_id: { type: ulid }
+      role_id: { type: ulid }
+    unique:
+      - [tenant_id, user_id, role_id]
+    indexes:
+      - [tenant_id, user_id]
+      - [role_id]

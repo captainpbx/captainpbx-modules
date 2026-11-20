@@ -1,0 +1,338 @@
+openapi: 3.0.3
+info:
+  title: Captain Code API
+  version: 0.1.0
+  description: Emergency Code Manager. Session or API token; CSRF header on writes. Errors use the standard CaptainPBX error body. Incidents cannot be deleted.
+paths:
+  /api/v1/captaincode/options:
+    get:
+      operationId: options
+      description: "Permission: captaincode.read"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/settings:
+    get:
+      operationId: getSettings
+      description: "Permission: captaincode.read"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+    put:
+      operationId: putSettings
+      description: "Permission: captaincode.write"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/speak:
+    post:
+      operationId: speak
+      description: "Permission: captaincode.write"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/clips/{hash}:
+    get:
+      operationId: clip
+      description: "Permission: captaincode.read"
+      parameters:
+        - {name: hash, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/codes:
+    get:
+      operationId: listCodes
+      description: "Permission: captaincode.read"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+    post:
+      operationId: createCode
+      description: "Permission: captaincode.write"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/codes/{id}:
+    get:
+      operationId: getCode
+      description: "Permission: captaincode.read"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+    patch:
+      operationId: updateCode
+      description: "Permission: captaincode.write"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+    delete:
+      operationId: deleteCode
+      description: "Permission: captaincode.write"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/codes/{id}/enabled:
+    post:
+      operationId: enableCode
+      description: "Permission: captaincode.write"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/codes/{id}/live:
+    post:
+      operationId: liveCode
+      description: "Permission: captaincode.write"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/codes/{id}/readiness:
+    get:
+      operationId: readiness
+      description: "Permission: captaincode.read"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/codes/{id}/test-call:
+    post:
+      operationId: testCall
+      description: "Permission: captaincode.write"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/locations:
+    get:
+      operationId: listLocations
+      description: "Permission: captaincode.read"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+    post:
+      operationId: createLocation
+      description: "Permission: captaincode.write"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/locations/{id}:
+    patch:
+      operationId: updateLocation
+      description: "Permission: captaincode.write"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+    delete:
+      operationId: deleteLocation
+      description: "Permission: captaincode.write"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/locations/import:
+    post:
+      operationId: importLocations
+      description: "Permission: captaincode.write"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/locations/export:
+    get:
+      operationId: exportLocations
+      description: "Permission: captaincode.read"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/incidents:
+    get:
+      operationId: listIncidents
+      description: "Permission: captaincode.read"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+    post:
+      operationId: activate
+      description: "Permission: captaincode.activate"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/incidents/active:
+    get:
+      operationId: activeIncidents
+      description: "Permission: captaincode.read"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/incidents/{id}:
+    get:
+      operationId: incident
+      description: "Permission: captaincode.read"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/incidents/{id}/responses:
+    post:
+      operationId: respond
+      description: "Permission: captaincode.respond"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/incidents/{id}/acknowledge:
+    post:
+      operationId: acknowledge
+      description: "Permission: captaincode.respond"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/incidents/{id}/resolve:
+    post:
+      operationId: resolve
+      description: "Permission: captaincode.respond"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/incidents/{id}/false-alarm:
+    post:
+      operationId: falseAlarm
+      description: "Permission: captaincode.respond"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/incidents/{id}/notes:
+    post:
+      operationId: note
+      description: "Permission: captaincode.respond"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/incidents/{id}/location:
+    post:
+      operationId: location
+      description: "Permission: captaincode.respond"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/incidents/{id}/repeat:
+    post:
+      operationId: repeat
+      description: "Permission: captaincode.respond"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/incidents/{id}/actions/{actionId}/retry:
+    post:
+      operationId: retry
+      description: "Permission: captaincode.respond"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: actionId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/incidents/{id}/export:
+    get:
+      operationId: exportIncident
+      description: "Permission: captaincode.read"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/reports/summary:
+    get:
+      operationId: summary
+      description: "Permission: captaincode.read"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/reports/export:
+    get:
+      operationId: export
+      description: "Permission: captaincode.read"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/portal/active:
+    get:
+      operationId: portalActive
+      description: "Signed-in user; portal endpoints only show incidents that alert this user"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captaincode/portal/incidents/{id}/responses:
+    post:
+      operationId: portalRespond
+      description: "Signed-in user; portal endpoints only show incidents that alert this user"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}

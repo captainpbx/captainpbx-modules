@@ -1,0 +1,17 @@
+module: systemwatch
+version: "001"
+name: create_pulse_notes
+# Table name kept as pulse_notes for existing DBs; SystemWatch notes.
+tables:
+  pulse_notes:
+    kind: SYSTEM
+    columns:
+      scope_key: { type: string, length: 32 }
+      author_id: { type: ulid }
+      author_name: { type: string, length: 64 }
+      body: { type: text }
+      is_critical: { type: boolean }
+    indexes:
+      - [scope_key, is_critical]
+      - [scope_key, author_id]
+      - [updated_at]

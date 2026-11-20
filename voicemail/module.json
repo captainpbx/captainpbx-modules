@@ -1,0 +1,36 @@
+{
+  "id": "voicemail",
+  "name": "Voicemail",
+  "version": "1.0.1",
+  "description": "Tenant-wide voicemail report, mailbox settings, voicemail-to-email, MWI dialplan hooks.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "extensions",
+    "asterisk"
+  ],
+  "permissions": [
+    "voicemail.messages.read",
+    "voicemail.messages.write",
+    "voicemail.mailboxes.read",
+    "voicemail.mailboxes.write",
+    "voicemail.templates.read",
+    "voicemail.templates.write",
+    "voicemail.admin"
+  ],
+  "api": {
+    "prefix": "/api/v1/voicemail"
+  },
+  "menu": [
+    {
+      "id": "voicemail",
+      "label": "Voicemail",
+      "category": "media",
+      "order": 10,
+      "path": "/voicemail",
+      "permission": "voicemail.messages.read",
+      "scope": "tenant"
+    }
+  ]
+}

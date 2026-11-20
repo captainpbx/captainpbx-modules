@@ -1,0 +1,35 @@
+module: users
+version: "005"
+name: create_tenant_custom_roles
+tables:
+  users_tenant_roles:
+    kind: TENANT
+    columns:
+      key: { type: string, length: 64 }
+      name: { type: string, length: 128 }
+      description: { type: string, length: 255, nullable: true }
+      created_by: { type: ulid, nullable: true }
+    unique:
+      - [tenant_id, key]
+    indexes:
+      - [tenant_id, name]
+  users_tenant_role_permissions:
+    kind: TENANT
+    columns:
+      role_id: { type: ulid }
+      permission: { type: string, length: 128 }
+    unique:
+      - [tenant_id, role_id, permission]
+    indexes:
+      - [tenant_id, role_id]
+      - [tenant_id, permission]
+  users_user_tenant_roles:
+    kind: TENANT
+    columns:
+      user_id: { type: ulid }
+      role_id: { type: ulid }
+    unique:
+      - [tenant_id, user_id, role_id]
+    indexes:
+      - [tenant_id, user_id]
+      - [tenant_id, role_id]

@@ -1,0 +1,10 @@
+module: callingpolicy
+version: "002"
+name: add_calling_policy_assignment_columns
+alter:
+  - table: extensions_extensions
+    add:
+      calling_policy_id: { type: string, length: 26, nullable: true }
+  - table: groups_groups
+    add:
+      calling_policy_id: { type: string, length: 26, nullable: true }

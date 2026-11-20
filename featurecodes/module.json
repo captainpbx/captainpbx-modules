@@ -1,0 +1,30 @@
+{
+  "id": "featurecodes",
+  "name": "Feature Codes",
+  "version": "1.0.1",
+  "description": "Per-tenant feature code overrides (digits + enable) with collision checks; Core compiles tenant-*-features.",
+  "implemented": true,
+  "core": false,
+  "depends": [
+    "tenants",
+    "asterisk"
+  ],
+  "permissions": [
+    "featurecodes.read",
+    "featurecodes.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/featurecodes"
+  },
+  "menu": [
+    {
+      "id": "featurecodes",
+      "label": "Feature Codes",
+      "category": "voice",
+      "order": 45,
+      "path": "/feature-codes",
+      "permission": "featurecodes.read",
+      "scope": "tenant"
+    }
+  ]
+}
