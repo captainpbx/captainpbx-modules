@@ -32,7 +32,7 @@ final class AsteriskConnectionWidget implements WidgetProvider
 
     public function defaultLayout(): array
     {
-        return ['order' => 60, 'w' => 6, 'h' => 5];
+        return ['order' => 50, 'w' => 6, 'h' => 3];
     }
 
     public function data(): array

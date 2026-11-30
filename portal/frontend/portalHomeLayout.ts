@@ -18,11 +18,33 @@ export const MAX_Y = 96;
 
 export function defaultHomeLayout(): TileLayout[] {
   return [
-    { id: 'status', x: 0, y: 0, w: 4, h: 8 },
-    { id: 'voicemail', x: 4, y: 0, w: 4, h: 5 },
-    { id: 'calls', x: 8, y: 0, w: 4, h: 5 },
-    { id: 'parked', x: 0, y: 8, w: 12, h: 4 },
+    { id: 'status', x: 8, y: 0, w: 4, h: 9 },
+    { id: 'voicemail', x: 0, y: 5, w: 5, h: 4 },
+    { id: 'calls', x: 0, y: 0, w: 8, h: 5 },
+    { id: 'parked', x: 5, y: 5, w: 3, h: 4 },
   ];
+}
+
+// The first default board. A saved board that still matches it was never arranged by hand,
+// so it moves to the current default instead of keeping the old cramped columns.
+const FIRST_DEFAULT: Record<TileId, [number, number, number, number]> = {
+  status: [0, 0, 4, 8],
+  voicemail: [4, 0, 4, 5],
+  calls: [8, 0, 4, 5],
+  parked: [0, 8, 12, 4],
+};
+
+function isFirstDefault(tiles: Map<TileId, TileLayout>): boolean {
+  if (tiles.size === 0) {
+    return false;
+  }
+  for (const [id, tile] of tiles) {
+    const [x, y, w, h] = FIRST_DEFAULT[id];
+    if (tile.x !== x || tile.y !== y || tile.w !== w || tile.h !== h) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function clamp(n: number, min: number, max: number): number {
@@ -51,6 +73,9 @@ export function mergeHomeLayout(raw: unknown): TileLayout[] {
         h,
       });
     }
+  }
+  if (isFirstDefault(byId)) {
+    return defaultHomeLayout();
   }
   if (!byId.has('parked') && byId.size > 0) {
     const y = Math.max(0, ...[...byId.values()].map((tile) => tile.y + tile.h));

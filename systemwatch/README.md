@@ -8,7 +8,10 @@ Captain Watch is the home page after sign-in: a board of widgets for system heal
 
 - Modules add widgets through Core's `WidgetProvider` port.
 - A collector job samples metrics; `captain:systemwatch:collect` runs one pass by hand.
-- Tenant view shows endpoint status and a tenant notepad.
+- Platform view: system health across the top, then alerts and processes, disk and the Asterisk connection, and the platform notepad.
+- Organization view: endpoints, that organization's own alerts (never platform alerts or another organization's), and an organization notepad.
+- Reset layout returns to the default arrangement. A new default layout version resets saved layouts once.
+- View-only admins can still refresh, rearrange and open alerts; changes stay locked.
 
 ## Where it shows up
 

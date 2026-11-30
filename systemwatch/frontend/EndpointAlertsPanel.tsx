@@ -19,6 +19,17 @@ type Props = {
   onOpenEndpointWatch?: () => void;
 };
 
+function sevClass(severity: string | undefined): 'error' | 'warn' | 'info' {
+  if (severity === 'critical' || severity === 'error') return 'error';
+  if (severity === 'warn' || severity === 'warning') return 'warn';
+  return 'info';
+}
+
+function sevLabel(severity: string | undefined): 'critical' | 'warning' | 'info' {
+  const cls = sevClass(severity);
+  return cls === 'error' ? 'critical' : cls === 'warn' ? 'warning' : 'info';
+}
+
 export function EndpointAlertsPanel({
   total,
   online,
@@ -116,7 +127,7 @@ export function EndpointAlertsPanel({
             </Button>
           ) : null}
           {onOpenEndpointWatch ? (
-            <Button type="button" variant="primary" onClick={onOpenEndpointWatch}>
+            <Button type="button" variant="primary" viewOk onClick={onOpenEndpointWatch}>
               {t('endpoints.open')}
             </Button>
           ) : null}
@@ -125,9 +136,9 @@ export function EndpointAlertsPanel({
       {alerts.length > 0 ? (
         <ul className="pulse-ep-alerts__list">
           {alerts.map((a) => (
-            <li key={a.id || a.alert_key} className={`pulse-ep-alerts__item is-${a.severity || 'info'}`}>
+            <li key={a.id || a.alert_key} className={`pulse-ep-alerts__item is-${sevClass(a.severity)}`}>
               <div>
-                <strong className="pulse-ep-alerts__sev">{a.severity || 'info'}</strong>
+                <strong className="pulse-ep-alerts__sev">{t('severity.' + sevLabel(a.severity))}</strong>
                 <span className="pulse-ep-alerts__name">{a.title}</span>
                 {a.message ? <p>{a.message}</p> : null}
               </div>

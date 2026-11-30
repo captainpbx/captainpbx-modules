@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\SystemWatch\Tests;
 
+use CaptainPbx\CaptainCore\Notification\NotificationCenter;
+use CaptainPbx\CaptainCore\Notification\NotificationSeverity;
 use CaptainPbx\Tests\Support\ApiTestCase;
 
 final class SystemWatchHttpTest extends ApiTestCase
@@ -99,13 +101,21 @@ final class SystemWatchHttpTest extends ApiTestCase
         }
         $ordered = array_map(static fn (array $row): string => (string) $row['id'], $body['widgets']);
         self::assertSame(
-            ['system_health', 'alerts', 'process_status', 'disk_usage', 'notes', 'asterisk_connection'],
+            ['system_health', 'alerts', 'process_status', 'disk_usage', 'asterisk_connection', 'notes'],
             $ordered,
         );
+        $sizes = [];
         foreach ($body['widgets'] as $tile) {
-            self::assertSame(6, $tile['w']);
-            self::assertSame(5, $tile['h']);
+            $sizes[$tile['id']] = [$tile['w'], $tile['h']];
         }
+        self::assertSame([
+            'system_health' => [12, 3],
+            'alerts' => [6, 4],
+            'process_status' => [6, 4],
+            'disk_usage' => [6, 3],
+            'asterisk_connection' => [6, 3],
+            'notes' => [12, 4],
+        ], $sizes);
 
         $health = $this->api('GET', '/api/v1/systemwatch/widgets/system_health');
         self::assertSame('system_health', $health['widget']['id'] ?? null);
@@ -136,14 +146,16 @@ final class SystemWatchHttpTest extends ApiTestCase
         self::assertSame('tenant', $body['systemwatch']['workspace'] ?? null);
         $ids = array_map(static fn (array $row): string => (string) $row['id'], $body['systemwatch']['widgets']);
         sort($ids);
-        self::assertSame(['endpoints', 'notes'], $ids);
+        self::assertSame(['alerts', 'endpoints', 'notes'], $ids);
         $tenantCatalog = $this->api('GET', '/api/v1/systemwatch/widgets');
         $tenantOrdered = array_map(static fn (array $row): string => (string) $row['id'], $tenantCatalog['widgets'] ?? []);
-        self::assertSame(['endpoints', 'notes'], $tenantOrdered);
+        self::assertSame(['endpoints', 'alerts', 'notes'], $tenantOrdered);
+        $sizes = [];
         foreach ($tenantCatalog['widgets'] as $tile) {
-            self::assertSame(6, $tile['w']);
-            self::assertSame(5, $tile['h']);
+            $sizes[$tile['id']] = [$tile['w'], $tile['h']];
         }
+        self::assertSame(['endpoints' => [6, 4], 'alerts' => [6, 4], 'notes' => [12, 4]], $sizes);
+        self::assertSame('tenant', $this->widgetData($body, 'alerts')['scope'] ?? null);
         self::assertTrue($this->widgetData($body, 'endpoints')['scoped'] ?? false);
         self::assertArrayHasKey('total', $this->widgetData($body, 'endpoints'));
         self::assertArrayHasKey('online', $this->widgetData($body, 'endpoints'));
@@ -155,6 +167,37 @@ final class SystemWatchHttpTest extends ApiTestCase
         self::assertSame('not_found', $denied['error'] ?? null);
         $deniedAmi = $this->api('GET', '/api/v1/systemwatch/widgets/asterisk_connection');
         self::assertSame('not_found', $deniedAmi['error'] ?? null);
+    }
+
+    public function testTenantAlertsShowOnlyThatOrganization(): void
+    {
+        $this->createPlatformAdmin();
+        $login = $this->login('admin', 'correct-horse-battery');
+        $csrf = (string) $login['csrf'];
+        $acme = $this->api('POST', '/api/v1/tenants', ['name' => 'Acme', 'slug' => 'acme'], [], $csrf);
+        $csrf = (string) $acme['csrf'];
+        $globex = $this->api('POST', '/api/v1/tenants', ['name' => 'Globex', 'slug' => 'globex'], [], $csrf);
+        $csrf = (string) $globex['csrf'];
+
+        $center = static::getContainer()->get(NotificationCenter::class);
+        $center->publish('Acme trunk down', 'Acme trunk is unreachable.', NotificationSeverity::Critical, 'trunks', null, (string) $acme['tenant']['id']);
+        $center->publish('Globex trunk down', 'Globex trunk is unreachable.', NotificationSeverity::Critical, 'trunks', null, (string) $globex['tenant']['id']);
+        $center->publish('Appliance disk full', 'Free up space.', NotificationSeverity::Warning, 'system');
+
+        $platform = $this->api('GET', '/api/v1/systemwatch/widgets/alerts');
+        $platformTitles = array_column($platform['widget']['data']['items'] ?? [], 'title');
+        self::assertContains('Appliance disk full', $platformTitles);
+        self::assertNotContains('Acme trunk down', $platformTitles);
+
+        $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $acme['tenant']['id']], [], $csrf);
+        $acmeAlerts = $this->api('GET', '/api/v1/systemwatch/widgets/alerts');
+        self::assertSame('tenant', $acmeAlerts['widget']['data']['scope'] ?? null);
+        self::assertSame(['Acme trunk down'], array_column($acmeAlerts['widget']['data']['items'] ?? [], 'title'));
+        self::assertSame(1, $acmeAlerts['widget']['data']['unread'] ?? null);
+
+        $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $globex['tenant']['id']], [], $this->csrfToken());
+        $globexAlerts = $this->api('GET', '/api/v1/systemwatch/widgets/alerts');
+        self::assertSame(['Globex trunk down'], array_column($globexAlerts['widget']['data']['items'] ?? [], 'title'));
     }
 
     /**

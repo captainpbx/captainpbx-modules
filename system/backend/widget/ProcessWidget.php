@@ -31,7 +31,7 @@ final class ProcessWidget implements WidgetProvider
 
     public function defaultLayout(): array
     {
-        return ['order' => 30, 'w' => 6, 'h' => 5];
+        return ['order' => 30, 'w' => 6, 'h' => 4];
     }
 
     public function data(): array

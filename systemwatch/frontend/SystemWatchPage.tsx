@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import { BRAND_CHANGE_EVENT, readBrandName, readBrandProduct } from '@captaincore/theme';
@@ -57,17 +57,39 @@ const MAX_W = 12;
 const MIN_H = 2;
 const MAX_H = 6;
 const MAX_Y = 40;
-const LAYOUT_VERSION = 9;
+const LAYOUT_VERSION = 10;
 
-const WIDGET_BLURB: Record<string, string> = {
-  system_health: 'CPU, memory, load, and network on this appliance',
-  process_status: 'OS processes CaptainPBX depends on',
-  notes: 'Personal and public notes for this workspace',
-  disk_usage: 'Mount and filesystem capacity',
-  asterisk_connection: 'AMI link status for this appliance',
-  alerts: 'System-wide appliance alerts',
-  endpoints: 'Live endpoint counts and alerts for this tenant',
-};
+const KNOWN_WIDGETS = new Set([
+  'system_health',
+  'process_status',
+  'notes',
+  'disk_usage',
+  'asterisk_connection',
+  'alerts',
+  'endpoints',
+]);
+
+type Translate = (key: string, vars?: Record<string, string | number>) => string;
+
+function widgetTitle(t: Translate, widget: Widget | undefined, id: string): string {
+  return KNOWN_WIDGETS.has(id) ? t('title.' + id) : (widget?.title ?? id);
+}
+
+function widgetBlurb(t: Translate, id: string, workspace: 'system' | 'tenant'): string {
+  if (!KNOWN_WIDGETS.has(id)) {
+    return '';
+  }
+  return t(id === 'alerts' && workspace === 'tenant' ? 'blurb.alerts_tenant' : 'blurb.' + id);
+}
+
+function statusLabel(t: Translate, status: string | undefined): string {
+  const known = ['ok', 'up', 'down', 'degraded', 'warning', 'critical', 'error', 'unknown'];
+  return t('status.' + (status && known.includes(status) ? status : 'unknown'));
+}
+
+function hasError(data: Record<string, unknown>): boolean {
+  return typeof data.error === 'string' && data.error !== '';
+}
 
 function layoutPrefKeys(workspace: 'system' | 'tenant'): { layout: string; version: string } {
   return workspace === 'tenant'
@@ -82,11 +104,7 @@ const HISTORY_KEYS: Record<string, string> = {
   network: 'network',
   disk_io: 'disk_io',
 };
-const HEALTH_RANGES = [
-  ['today', 'Today'],
-  ['7d', '7 days'],
-  ['30d', '30 days'],
-] as const;
+const HEALTH_RANGES = ['today', '7d', '30d'] as const;
 
 function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
@@ -491,6 +509,9 @@ export function SystemWatchPage({
     })();
 
     const pollTimer = window.setInterval(() => {
+      if (document.hidden) {
+        return;
+      }
       const ids = (pulseRef.current?.widgets ?? []).map((row: Widget) => row.id);
       loadWidgets(ids, genRef.current);
     }, POLL_MS);
@@ -653,6 +674,7 @@ export function SystemWatchPage({
         <>
           <Button
             variant="pill"
+            viewOk
             disabled={refreshing}
             onClick={() => {
               setRefreshing(true);
@@ -663,24 +685,25 @@ export function SystemWatchPage({
           >
             {refreshing ? t('action.refreshing') : t('action.refresh')}
           </Button>
-          <Button variant="pill" onClick={resetLayout}>{t('action.reset_layout')}</Button>
+          <Button variant="pill" viewOk onClick={resetLayout}>{t('action.reset_layout')}</Button>
           <div className="pulse-catalog-wrap" ref={catalogRef}>
             <Button
               variant="pill"
+              viewOk
               aria-expanded={catalogOpen}
               aria-haspopup="true"
               onClick={() => setCatalogOpen((open: boolean) => !open)}
             >
-              Widgets
+              {t('action.widgets')}
             </Button>
             {catalogOpen ? (
               <div className="pulse-catalog" role="menu" aria-label={t('aria-label.widgets')}>
                 <p className="pulse-catalog-heading">
-                  {workspace === 'tenant' ? 'Widgets' : 'Platform widgets'}
+                  {workspace === 'tenant' ? t('catalog.heading_tenant') : t('catalog.heading_platform')}
                 </p>
                 {layout.map((row: LayoutItem) => {
-                  const title = widgetsById.get(row.id)?.title ?? row.id;
-                  const blurb = WIDGET_BLURB[row.id] ?? '';
+                  const title = widgetTitle(t, widgetsById.get(row.id), row.id);
+                  const blurb = widgetBlurb(t, row.id, workspace);
                   return (
                     <label key={row.id} className="pulse-catalog-item">
                       <input
@@ -711,7 +734,8 @@ export function SystemWatchPage({
             return null;
           }
           const ready = loaded.has(tile.id);
-          const isFailed = failed.has(tile.id);
+          const isFailed = failed.has(tile.id) || (ready && hasError(widget.data));
+          const title = widgetTitle(t, widget, tile.id);
           return (
             <article
               key={`${tile.id}:${tenantId}`}
@@ -725,24 +749,24 @@ export function SystemWatchPage({
                 className="pulse-tile-head"
                 onPointerDown={(e) => onMovePointerDown(e, tile.id)}
               >
-                <strong>{widget.title}</strong>
+                <strong>{title}</strong>
                 <div className="pulse-tile-meta" onPointerDown={(e) => e.stopPropagation()}>
-                  {ready && !isFailed ? widgetHead(widget) : null}
+                  {ready && !isFailed ? <WidgetHead widget={widget} /> : null}
                 </div>
               </header>
               <div className="pulse-tile-body">
                 {!ready ? (
                   <WidgetSkeleton />
                 ) : isFailed ? (
-                  <p className="pulse-empty">Could not load this widget.</p>
+                  <p className="pulse-empty">{t('widget.load_failed')}</p>
                 ) : (
-                  renderWidget(widget, onGo)
+                  <WidgetBody widget={widget} workspace={workspace} onGo={onGo} />
                 )}
               </div>
               <span
                 className="pulse-resize"
                 role="presentation"
-                aria-label={`Resize ${widget.title}`}
+                aria-label={t('aria-label.resize_widget', { title })}
                 onPointerDown={(e) => onResizePointerDown(e, tile.id)}
                 onDragStart={(e) => e.preventDefault()}
               />
@@ -766,6 +790,7 @@ function WidgetSkeleton() {
 }
 
 function AsteriskConnectionPanel({ data }: { data: Record<string, unknown> }) {
+  const t = useT('systemwatch');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const ami = Boolean(data.ami);
@@ -778,53 +803,107 @@ function AsteriskConnectionPanel({ data }: { data: Record<string, unknown> }) {
     const res = await api('POST', '/api/v1/asterisk/test', {});
     setBusy(false);
     if (!res.ok) {
-      setMessage('Test failed');
+      setMessage(t('ami.test_failed'));
       return;
     }
-    setMessage(res.data.ami ? 'AMI reachable' : 'AMI not reachable');
+    setMessage(res.data.ami ? t('ami.reachable') : t('ami.unreachable'));
   }
 
   return (
     <div className="pulse-ami">
-      <div className="pulse-ami-rows">
+      <dl className="pulse-ami-rows">
         <div className="pulse-ami-row">
-          <span>AMI</span>
-          <em className={ami ? 'is-ok' : 'is-bad'}>{ami ? 'Connected' : 'Down'}</em>
+          <dt>{t('ami.link')}</dt>
+          <dd className={ami ? 'is-ok' : 'is-bad'}>{ami ? t('ami.connected') : t('ami.down')}</dd>
         </div>
         <div className="pulse-ami-row">
-          <span>Secret</span>
-          <em className={secretSet ? 'is-ok' : 'is-warn'}>{secretSet ? 'Set' : 'Missing'}</em>
+          <dt>{t('ami.secret')}</dt>
+          <dd className={secretSet ? 'is-ok' : 'is-warn'}>{secretSet ? t('ami.set') : t('ami.missing')}</dd>
         </div>
         <div className="pulse-ami-row">
-          <span>Event listen</span>
-          <em className={eventsOn ? 'is-ok' : 'is-warn'}>{eventsOn ? 'Enabled' : 'Disabled'}</em>
+          <dt>{t('ami.events')}</dt>
+          <dd className={eventsOn ? 'is-ok' : 'is-warn'}>{eventsOn ? t('ami.enabled') : t('ami.disabled')}</dd>
         </div>
         <div className="pulse-ami-row">
-          <span>Event lag</span>
-          <code>{String(data.event_lag ?? 0)}</code>
+          <dt>{t('ami.lag')}</dt>
+          <dd><code>{String(data.event_lag ?? 0)}</code></dd>
         </div>
         <div className="pulse-ami-row">
-          <span>Apply</span>
-          <code>{String(data.apply_state ?? '—')}</code>
+          <dt>{t('ami.apply')}</dt>
+          <dd><code>{String(data.apply_state ?? '—')}</code></dd>
         </div>
         <div className="pulse-ami-row">
-          <span>Endpoint</span>
-          <code>
-            {String(data.ami_host ?? '—')}:{String(data.ami_port ?? '—')} · {String(data.ami_username ?? 'captain')}
-          </code>
+          <dt>{t('ami.endpoint')}</dt>
+          <dd>
+            <code>
+              {String(data.ami_host ?? '—')}:{String(data.ami_port ?? '—')} · {String(data.ami_username ?? 'captain')}
+            </code>
+          </dd>
         </div>
-      </div>
+      </dl>
       <div className="pulse-ami-actions">
-        <Button type="button" variant="secondary" disabled={busy} onClick={() => void testAmi()}>
-          {busy ? 'Testing…' : 'Test AMI'}
+        <Button type="button" variant="secondary" busy={busy} onClick={() => void testAmi()}>
+          {busy ? t('ami.testing') : t('ami.test')}
         </Button>
-        {message ? <small>{message}</small> : null}
+        {message ? <small role="status">{message}</small> : null}
       </div>
     </div>
   );
 }
 
-function renderWidget(widget: Widget, onGo?: (path: string) => void) {
+function AlertsPanel({
+  data,
+  workspace,
+  onGo,
+}: {
+  data: Record<string, unknown>;
+  workspace: 'system' | 'tenant';
+  onGo?: (path: string) => void;
+}) {
+  const t = useT('systemwatch');
+  const items = asList<AlertRow>(data.items);
+  if (items.length === 0) {
+    return (
+      <div className="pulse-alerts-empty">
+        <strong>{t('alerts.none')}</strong>
+        <small>{workspace === 'tenant' ? t('alerts.none_hint_tenant') : t('alerts.none_hint_platform')}</small>
+      </div>
+    );
+  }
+  return (
+    <ul className="pulse-alerts">
+      {items.map((a) => {
+        const href = typeof a.href === 'string' && a.href.startsWith('/') ? a.href : '';
+        const action = typeof a.action === 'string' && a.action.trim() !== '' ? a.action : t('alerts.open');
+        const sev = a.severity === 'critical' || a.severity === 'warning' ? a.severity : 'info';
+        return (
+          <li key={a.id ?? a.title} className={`pulse-alert is-${sev}${a.read_at ? '' : ' is-unread'}`}>
+            <div className="pulse-alert-main">
+              <span className="pulse-alert-sev">{t('severity.' + sev)}</span>
+              <strong>{a.title}</strong>
+              {a.body ? <small>{a.body}</small> : null}
+            </div>
+            {href && onGo ? (
+              <Button variant="secondary" viewOk onClick={() => onGo(href)}>
+                {action}
+              </Button>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function WidgetBody({
+  widget,
+  workspace,
+  onGo,
+}: {
+  widget: Widget;
+  workspace: 'system' | 'tenant';
+  onGo?: (path: string) => void;
+}) {
   const data = widget.data;
   if (widget.id === 'system_health') {
     return <SystemHealthPanel data={data} />;
@@ -833,80 +912,13 @@ function renderWidget(widget: Widget, onGo?: (path: string) => void) {
     const processes = asList<StatusRow>(data.processes).slice().sort(
       (a, b) => processRank(a.status) - processRank(b.status),
     );
-    return (
-      <div className="pulse-stack">
-        {processes.map((p) => (
-          <article key={p.id} className={`pulse-row ${statusClass(p.status)}`}>
-            <div className="pulse-row-main">
-              <strong>{p.label}</strong>
-              <small>{p.detail}</small>
-            </div>
-            <em className="pulse-row-status">{String(p.status ?? 'unknown').toUpperCase()}</em>
-          </article>
-        ))}
-      </div>
-    );
+    return <ProcessPanel processes={processes} />;
   }
   if (widget.id === 'alerts') {
-    const unread = typeof data.unread === 'number' ? data.unread : 0;
-    const items = asList<AlertRow>(data.items);
-    return (
-      <div className="pulse-mini-grid">
-        <article className="pulse-chip">
-          <span>Unread</span>
-          <strong>{unread}</strong>
-          <small>Appliance</small>
-        </article>
-        {items.length === 0 ? (
-          <article className="pulse-chip">
-            <span>Alerts</span>
-            <strong>None</strong>
-            <small>No alerts right now.</small>
-          </article>
-        ) : (
-          items.map((a) => {
-            const href = typeof a.href === 'string' && a.href.startsWith('/') ? a.href : '';
-            const action = typeof a.action === 'string' && a.action.trim() !== '' ? a.action : 'Open';
-            return (
-              <article key={a.id ?? a.title} className={`pulse-chip severity-${a.severity ?? 'info'}`}>
-                <span>{a.severity ?? 'info'}</span>
-                <strong>{a.title}</strong>
-                <small>{a.body}</small>
-                {href && onGo ? (
-                  <Button variant="primary" onClick={() => onGo(href)}>
-                    {action}
-                  </Button>
-                ) : null}
-              </article>
-            );
-          })
-        )}
-      </div>
-    );
+    return <AlertsPanel data={data} workspace={workspace} onGo={onGo} />;
   }
   if (widget.id === 'endpoints' || widget.id === 'endpoint_alerts') {
-    return (
-      <EndpointAlertsPanel
-        total={typeof data.total === 'number' ? data.total : undefined}
-        online={typeof data.online === 'number' ? data.online : undefined}
-        offline={typeof data.offline === 'number' ? data.offline : undefined}
-        initialItems={asList<{
-          id?: string;
-          alert_key?: string;
-          severity?: string;
-          title?: string;
-          message?: string;
-          body?: string;
-        }>(data.items).map((a) => ({
-          id: a.id,
-          alert_key: a.alert_key,
-          severity: a.severity,
-          title: a.title,
-          message: a.message ?? a.body,
-        }))}
-        onOpenEndpointWatch={onGo ? () => onGo('/endpointwatch') : undefined}
-      />
-    );
+    return <EndpointsBody data={data} onGo={onGo} />;
   }
   if (widget.id === 'disk_usage') {
     return <FilesystemPanel data={data} />;
@@ -918,6 +930,52 @@ function renderWidget(widget: Widget, onGo?: (path: string) => void) {
     return <NotesPanel hint={typeof data.hint === 'string' ? data.hint : undefined} />;
   }
   return <WidgetEmpty />;
+}
+
+function ProcessPanel({ processes }: { processes: StatusRow[] }) {
+  const t = useT('systemwatch');
+  if (processes.length === 0) {
+    return <WidgetEmpty />;
+  }
+  return (
+    <div className="pulse-stack pulse-stack-cols">
+      {processes.map((p) => (
+        <article key={p.id} className={`pulse-row ${statusClass(p.status)}`}>
+          <div className="pulse-row-main">
+            <strong>{p.label}</strong>
+            <small>{p.detail}</small>
+          </div>
+          <em className="pulse-row-status">{statusLabel(t, p.status)}</em>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+type EndpointItem = { id?: string; alert_key?: string; severity?: string; title?: string; message?: string; body?: string };
+
+function EndpointsBody({ data, onGo }: { data: Record<string, unknown>; onGo?: (path: string) => void }) {
+  const raw = JSON.stringify(data.items ?? []);
+  const items = useMemo(
+    () =>
+      asList<EndpointItem>(JSON.parse(raw)).map((a) => ({
+        id: a.id,
+        alert_key: a.alert_key,
+        severity: a.severity,
+        title: a.title,
+        message: a.message ?? a.body,
+      })),
+    [raw],
+  );
+  return (
+    <EndpointAlertsPanel
+      total={typeof data.total === 'number' ? data.total : undefined}
+      online={typeof data.online === 'number' ? data.online : undefined}
+      offline={typeof data.offline === 'number' ? data.offline : undefined}
+      initialItems={items}
+      onOpenEndpointWatch={onGo ? () => onGo('/endpointwatch') : undefined}
+    />
+  );
 }
 
 function WidgetEmpty() {
@@ -949,41 +1007,67 @@ function SystemWatchHelp({ textKey }: { textKey: string }) {
   );
 }
 
-function widgetHead(widget: Widget): ReactNode {
+function WidgetHead({ widget }: { widget: Widget }) {
+  const t = useT('systemwatch');
   const data = widget.data;
   if (widget.id === 'system_health') {
     const overall = String(data.overall ?? 'unknown');
     return (
       <>
-        <span className={`pulse-head-status ${statusClass(overall)}`}>{overall.toUpperCase()}</span>
-        <span className="pulse-head-uptime">Uptime {formatDuration(data.uptime_sec)}</span>
+        <span className="pulse-head-uptime">{t('health.uptime', { time: formatDuration(data.uptime_sec) })}</span>
+        <span className={`pulse-head-status ${statusClass(overall)}`}>{statusLabel(t, overall)}</span>
         <SystemWatchHelp textKey="help.health_status" />
       </>
     );
   }
   if (widget.id === 'process_status') {
-    return <SystemWatchHelp textKey="help.process_status" />;
+    const rows = asList<StatusRow>(data.processes);
+    const up = rows.filter((p) => p.status === 'up' || p.status === 'ok').length;
+    const tone = rows.length === 0 ? 'is-muted' : up === rows.length ? 'is-ok' : up === 0 ? 'is-bad' : 'is-warn';
+    return (
+      <>
+        <span className={`pulse-head-status ${tone}`}>{t('process.summary', { up, total: rows.length })}</span>
+        <SystemWatchHelp textKey="help.process_status" />
+      </>
+    );
+  }
+  if (widget.id === 'alerts') {
+    const unread = typeof data.unread === 'number' ? data.unread : 0;
+    return (
+      <span className={`pulse-head-status ${unread > 0 ? 'is-warn' : 'is-muted'}`}>
+        {t('alerts.unread', { count: unread })}
+      </span>
+    );
+  }
+  if (widget.id === 'disk_usage') {
+    const pct = typeof data.used_pct === 'number' ? Math.round(data.used_pct) : null;
+    if (pct == null) {
+      return null;
+    }
+    const tone = pct >= 90 ? 'is-bad' : pct >= 70 ? 'is-warn' : 'is-ok';
+    return <span className={`pulse-head-status ${tone}`}>{t('disk.root_used', { pct })}</span>;
   }
   if (widget.id === 'asterisk_connection') {
     const ami = Boolean(widget.data.ami);
-    return <span className={`pulse-head-status ${ami ? 'is-ok' : 'is-bad'}`}>{ami ? 'UP' : 'DOWN'}</span>;
+    return <span className={`pulse-head-status ${ami ? 'is-ok' : 'is-bad'}`}>{statusLabel(t, ami ? 'up' : 'down')}</span>;
   }
   if (widget.id === 'endpoints' || widget.id === 'endpoint_alerts') {
     const online = typeof data.online === 'number' ? data.online : 0;
     const total = typeof data.total === 'number' ? data.total : 0;
-    const tone = total === 0 ? '' : online === 0 ? 'is-bad' : online < total ? 'is-warn' : 'is-ok';
-    return <span className={`pulse-head-status ${tone}`}>{online}/{total}</span>;
+    const tone = total === 0 ? 'is-muted' : online === 0 ? 'is-bad' : online < total ? 'is-warn' : 'is-ok';
+    return <span className={`pulse-head-status ${tone}`}>{t('endpoints.online_of', { online, total })}</span>;
   }
   return null;
 }
 
 function metricExtra(
+  t: Translate,
   metric: Metric,
   memTotal: number | null,
   memAvail: number | null,
 ): string | null {
   if (metric.id === 'memory' && memTotal != null && memAvail != null) {
-    return `${formatBytes(memTotal - memAvail)} of ${formatBytes(memTotal)}`;
+    return t('size.of', { used: formatBytes(memTotal - memAvail), total: formatBytes(memTotal) });
   }
   if (metric.id === 'network' && typeof metric.detail === 'number') {
     return formatRate(metric.detail);
@@ -991,7 +1075,13 @@ function metricExtra(
   return null;
 }
 
+function metricName(t: Translate, metric: Metric): string {
+  const known = ['cpu', 'memory', 'load', 'disk', 'network', 'disk_io'];
+  return metric.id && known.includes(metric.id) ? t('metric.' + metric.id) : (metric.name ?? '');
+}
+
 function SystemHealthPanel({ data }: { data: Record<string, unknown> }) {
+  const t = useT('systemwatch');
   const [range, setRange] = useState<HealthRange>('today');
   const [openMetric, setOpenMetric] = useState<Metric | null>(null);
   const metrics = asList<Metric>(data.metrics);
@@ -1005,19 +1095,21 @@ function SystemHealthPanel({ data }: { data: Record<string, unknown> }) {
   return (
     <>
       <div className="pulse-health-toolbar">
+        <span className="pulse-health-label">{t('health.history')}</span>
         <RangeTabs range={range} onChange={setRange} />
       </div>
       <div className="pulse-metrics pulse-metrics-charts">
         {metrics.map((m) => {
           const key = HISTORY_KEYS[m.id ?? ''] ?? m.id ?? '';
-          const extra = metricExtra(m, memTotal, memAvail);
+          const extra = metricExtra(t, m, memTotal, memAvail);
+          const name = metricName(t, m);
           return (
             <article
               key={m.id ?? m.name}
               className={statusClass(m.status)}
               role="button"
               tabIndex={0}
-              aria-label={`Open ${m.name ?? 'metric'} chart`}
+              aria-label={t('aria-label.open_chart', { name })}
               onClick={() => setOpenMetric(m)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -1026,7 +1118,7 @@ function SystemHealthPanel({ data }: { data: Record<string, unknown> }) {
                 }
               }}
             >
-              <span>{m.name}</span>
+              <span>{name}</span>
               <strong>
                 {m.value == null ? '—' : m.value}
                 {m.unit ? m.unit : ''}
@@ -1040,7 +1132,8 @@ function SystemHealthPanel({ data }: { data: Record<string, unknown> }) {
       {openMetric ? (
         <MetricChartPopup
           metric={openMetric}
-          extra={metricExtra(openMetric, memTotal, memAvail)}
+          name={metricName(t, openMetric)}
+          extra={metricExtra(t, openMetric, memTotal, memAvail)}
           history={historyBag}
           initialRange={range}
           onClose={() => setOpenMetric(null)}
@@ -1057,7 +1150,7 @@ function RangeTabs({ range, onChange }: { range: HealthRange; onChange: (next: H
       size="sm"
       className="pulse-range"
       aria-label={t('aria-label.health_history')}
-      tabs={HEALTH_RANGES.map(([id, label]) => ({ id, label }))}
+      tabs={HEALTH_RANGES.map((id) => ({ id, label: t('range.' + id) }))}
       current={range}
       onChange={(id) => onChange(id as HealthRange)}
     />
@@ -1066,12 +1159,14 @@ function RangeTabs({ range, onChange }: { range: HealthRange; onChange: (next: H
 
 function MetricChartPopup({
   metric,
+  name,
   extra,
   history,
   initialRange,
   onClose,
 }: {
   metric: Metric;
+  name: string;
   extra: string | null;
   history: Record<string, unknown>;
   initialRange: HealthRange;
@@ -1120,13 +1215,13 @@ function MetricChartPopup({
         className="pulse-chart-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label={`${metric.name ?? 'Metric'} chart`}
+        aria-label={t('aria-label.chart', { name })}
         style={{ width: size.w, height: size.h }}
         onClick={(e) => e.stopPropagation()}
       >
         <header className="pulse-chart-head">
           <div>
-            <strong>{metric.name ?? 'Metric'}</strong>
+            <strong>{name}</strong>
             <span>
               {metric.value == null ? '—' : metric.value}
               {metric.unit ? metric.unit : ''}
@@ -1134,7 +1229,7 @@ function MetricChartPopup({
             </span>
           </div>
           <button type="button" className="pulse-chart-close" onClick={onClose} aria-label={t('aria-label.close_chart')}>
-            Close
+            {t('action.close')}
           </button>
         </header>
         <div className="pulse-chart-toolbar">
@@ -1160,6 +1255,7 @@ function MetricChartPopup({
 }
 
 function FilesystemPanel({ data }: { data: Record<string, unknown> }) {
+  const t = useT('systemwatch');
   const listed = asList<FsRow>(data.filesystems);
   const fallbackUsed =
     typeof data.used_bytes === 'number'
@@ -1195,21 +1291,21 @@ function FilesystemPanel({ data }: { data: Record<string, unknown> }) {
         const pct = typeof row.used_pct === 'number' ? clamp(row.used_pct, 0, 100) : null;
         const usedLabel =
           row.used_bytes != null && row.total_bytes != null
-            ? `${formatBytes(row.used_bytes)} of ${formatBytes(row.total_bytes)}`
+            ? t('size.of', { used: formatBytes(row.used_bytes), total: formatBytes(row.total_bytes) })
             : row.free_bytes != null
-              ? `${formatBytes(row.free_bytes)} free`
+              ? t('size.free', { free: formatBytes(row.free_bytes) })
               : null;
         return (
           <article key={row.id ?? row.mount} className={`pulse-row ${statusClass(row.status)}`}>
             <div className="pulse-row-main">
               <strong>{row.mount ?? '/'}</strong>
               <small>
-                {[row.fstype, usedLabel].filter(Boolean).join(' · ') || 'Usage unavailable'}
+                {[row.fstype, usedLabel].filter(Boolean).join(' · ') || t('disk.unavailable')}
               </small>
               <div
                 className="pulse-fs-track"
                 role="meter"
-                aria-label={`${row.mount ?? '/'} used`}
+                aria-label={t('aria-label.mount_used', { mount: row.mount ?? '/' })}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={pct ?? 0}
@@ -1224,8 +1320,8 @@ function FilesystemPanel({ data }: { data: Record<string, unknown> }) {
       {ioPct != null || typeof data.io_bps === 'number' ? (
         <article className="pulse-row is-muted">
           <div className="pulse-row-main">
-            <strong>Disk I/O</strong>
-            <small>{typeof data.io_bps === 'number' ? formatRate(data.io_bps) : 'Current appliance I/O'}</small>
+            <strong>{t('metric.disk_io')}</strong>
+            <small>{typeof data.io_bps === 'number' ? formatRate(data.io_bps) : t('disk.io_hint')}</small>
           </div>
           <em className="pulse-row-status">{ioPct == null ? '—' : `${ioPct}%`}</em>
         </article>

@@ -34,8 +34,8 @@ final class NotesWidget implements WidgetProvider
         $tenant = $this->current->context()->isTenant();
 
         return $tenant
-            ? ['order' => 20, 'w' => 6, 'h' => 5]
-            : ['order' => 50, 'w' => 6, 'h' => 5];
+            ? ['order' => 30, 'w' => 12, 'h' => 4]
+            : ['order' => 60, 'w' => 12, 'h' => 4];
     }
 
     public function data(): array
@@ -47,7 +47,7 @@ final class NotesWidget implements WidgetProvider
             'scoped' => true,
             'workspace' => $tenant ? 'tenant' : 'system',
             'hint' => $tenant
-                ? 'Personal notes are only visible to you. Public notes are visible to other SystemWatch users here.'
+                ? 'Personal notes are only visible to you. Public notes are visible to everyone who can open Watch here.'
                 : 'Platform notepad for system administrators.',
         ];
     }

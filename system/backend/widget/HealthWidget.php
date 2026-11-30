@@ -31,7 +31,7 @@ final class HealthWidget implements WidgetProvider
 
     public function defaultLayout(): array
     {
-        return ['order' => 10, 'w' => 6, 'h' => 5];
+        return ['order' => 10, 'w' => 12, 'h' => 3];
     }
 
     public function data(): array

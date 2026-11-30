@@ -579,6 +579,7 @@ final class HealthService
         $raw = @file_get_contents('/proc/mounts');
         $rows = [];
         $seen = [];
+        $devices = [];
         if (is_string($raw) && $raw !== '') {
             foreach (explode("\n", $raw) as $line) {
                 if ($line === '') {
@@ -588,10 +589,15 @@ final class HealthService
                 if (!is_array($parts) || count($parts) < 3) {
                     continue;
                 }
+                $device = $parts[0];
                 $mount = str_replace('\\040', ' ', $parts[1]);
                 $fstype = $parts[2];
                 $opts = $parts[3] ?? '';
                 if ($mount === '' || isset($seen[$mount]) || isset($skipTypes[$fstype])) {
+                    continue;
+                }
+                // Bind mounts show up again under the same device; list each disk once.
+                if (str_starts_with($device, '/dev/') && isset($devices[$device])) {
                     continue;
                 }
                 if (str_contains($opts, 'bind')) {
@@ -606,6 +612,7 @@ final class HealthService
                     continue;
                 }
                 $seen[$mount] = true;
+                $devices[$device] = true;
                 $rows[] = $this->filesystemFromSpace($mount, $fstype, (float) $free, (float) $total);
             }
         }

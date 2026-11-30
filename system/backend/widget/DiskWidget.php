@@ -31,7 +31,7 @@ final class DiskWidget implements WidgetProvider
 
     public function defaultLayout(): array
     {
-        return ['order' => 40, 'w' => 6, 'h' => 5];
+        return ['order' => 40, 'w' => 6, 'h' => 3];
     }
 
     public function data(): array

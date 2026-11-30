@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@captaincore/api';
-import { Tabs } from '@captaincore/ui';
+import { useT } from '@captaincore/i18n';
+import { Button, Tabs } from '@captaincore/ui';
 
 type Visibility = 'personal' | 'public';
 
@@ -29,20 +30,23 @@ function formatWhen(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
 }
 
-function errorMessage(res: { status: number; data: Record<string, unknown> }, fallback: string): string {
+type Translate = (key: string, vars?: Record<string, string | number>) => string;
+
+function errorMessage(t: Translate, res: { status: number; data: Record<string, unknown> }, fallback: string): string {
   if (res.data.error === 'validation') {
-    return 'Enter a note before saving.';
+    return t('notes.error_empty');
   }
   if (typeof res.data.message === 'string' && res.data.message !== '') {
     return res.data.message;
   }
   if (res.status === 404 || res.status === 500) {
-    return 'Notes could not be saved. The notes table may still need a database migrate.';
+    return t('notes.error_storage');
   }
   return fallback;
 }
 
 export function NotesPanel({ hint }: { hint?: string }) {
+  const t = useT('systemwatch');
   const [notes, setNotes] = useState<Note[]>([]);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState('');
@@ -57,13 +61,13 @@ export function NotesPanel({ hint }: { hint?: string }) {
   const load = useCallback(async (q = '') => {
     const res = await api('GET', '/api/v1/systemwatch/notes' + (q.trim() !== '' ? '?q=' + encodeURIComponent(q.trim()) : ''));
     if (!res.ok) {
-      setError(errorMessage(res, 'Notes are unavailable.'));
+      setError(errorMessage(t, res, t('notes.error_load')));
       return;
     }
     setNotes(Array.isArray(res.data.notes) ? (res.data.notes as Note[]) : []);
     setTotal(typeof res.data.total === 'number' ? res.data.total : 0);
     setError(null);
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load();
@@ -84,7 +88,7 @@ export function NotesPanel({ hint }: { hint?: string }) {
     const res = await api('POST', '/api/v1/systemwatch/notes', { body: draft, visibility: draftVisibility });
     setBusy(false);
     if (!res.ok) {
-      setError(errorMessage(res, 'Could not save the note.'));
+      setError(errorMessage(t, res, t('notes.error_save')));
       return;
     }
     setDraft('');
@@ -100,7 +104,7 @@ export function NotesPanel({ hint }: { hint?: string }) {
     const res = await api('PATCH', '/api/v1/systemwatch/notes/' + id, { body: editBody });
     setBusy(false);
     if (!res.ok) {
-      setError(errorMessage(res, 'Could not update the note.'));
+      setError(errorMessage(t, res, t('notes.error_update')));
       return;
     }
     setEditingId(null);
@@ -115,7 +119,7 @@ export function NotesPanel({ hint }: { hint?: string }) {
     const res = await api('PATCH', '/api/v1/systemwatch/notes/' + note.id, { visibility });
     setBusy(false);
     if (!res.ok) {
-      setError(errorMessage(res, 'Could not update the note.'));
+      setError(errorMessage(t, res, t('notes.error_update')));
       return;
     }
     await load();
@@ -129,7 +133,7 @@ export function NotesPanel({ hint }: { hint?: string }) {
     const res = await api('DELETE', '/api/v1/systemwatch/notes/' + note.id);
     setBusy(false);
     if (!res.ok) {
-      setError(errorMessage(res, 'Could not delete the note.'));
+      setError(errorMessage(t, res, t('notes.error_delete')));
       return;
     }
     if (editingId === note.id) {
@@ -141,14 +145,14 @@ export function NotesPanel({ hint }: { hint?: string }) {
   return (
     <div className="pulse-notes">
       <p className="pulse-notes-hint">
-        {hint ?? 'Personal notes are only visible to you. Public notes are visible to other SystemWatch users in this scope.'}
+        {hint ?? t('notes.hint')}
       </p>
       <label className="pulse-notes-search">
-        <span className="visually-hidden">Search notes</span>
+        <span className="visually-hidden">{t('placeholder.search_notes')}</span>
         <input
           type="search"
           value={query}
-          placeholder="Search notes"
+          placeholder={t('placeholder.search_notes')}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -156,43 +160,43 @@ export function NotesPanel({ hint }: { hint?: string }) {
             }
           }}
         />
-        <button type="button" className="pulse-notes-btn" onClick={() => void load(query)}>
-          Search
-        </button>
+        <Button className="pulse-notes-btn" viewOk onClick={() => void load(query)}>
+          {t('notes.search')}
+        </Button>
       </label>
       <div className="pulse-notes-compose">
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Write a note"
+          placeholder={t('placeholder.write_a_note')}
           rows={3}
         />
         <div className="pulse-notes-actions">
           <Tabs
             size="sm"
-            aria-label="Note visibility"
+            aria-label={t('aria-label.note_visibility')}
             tabs={[
-              { id: 'personal', label: 'Personal' },
-              { id: 'public', label: 'Public' },
+              { id: 'personal', label: t('notes.personal') },
+              { id: 'public', label: t('notes.public') },
             ]}
             current={draftVisibility}
             onChange={(id) => setDraftVisibility(id as Visibility)}
           />
-          <button type="button" className="pulse-notes-btn is-primary" disabled={busy || draft.trim() === ''} onClick={() => void saveNew()}>
-            Save
-          </button>
+          <Button variant="primary" className="pulse-notes-btn is-primary" disabled={busy || draft.trim() === ''} onClick={() => void saveNew()}>
+            {t('notes.save')}
+          </Button>
         </div>
       </div>
       {error ? <p className="pulse-notes-error">{error}</p> : null}
       <div className="pulse-notes-bar">
-        <p className="pulse-notes-count">{total} note{total === 1 ? '' : 's'}</p>
+        <p className="pulse-notes-count">{total === 1 ? t('notes.count_one') : t('notes.count', { count: total })}</p>
         <Tabs
           size="sm"
-          aria-label="Filter notes"
+          aria-label={t('aria-label.filter_notes')}
           tabs={[
-            { id: 'all', label: 'All' },
-            { id: 'personal', label: 'Personal' },
-            { id: 'public', label: 'Public' },
+            { id: 'all', label: t('notes.all') },
+            { id: 'personal', label: t('notes.personal') },
+            { id: 'public', label: t('notes.public') },
           ]}
           current={filter}
           onChange={(id) => setFilter(id as Filter)}
@@ -200,7 +204,7 @@ export function NotesPanel({ hint }: { hint?: string }) {
       </div>
       <ul className="pulse-notes-list">
         {visible.length === 0 ? (
-          <li className="pulse-notes-empty">No notes yet.</li>
+          <li className="pulse-notes-empty">{t('notes.empty')}</li>
         ) : (
           visible.map((note) => {
             const vis = visibilityOf(note);
@@ -210,43 +214,42 @@ export function NotesPanel({ hint }: { hint?: string }) {
                   <>
                     <textarea value={editBody} onChange={(e) => setEditBody(e.target.value)} rows={3} />
                     <div className="pulse-notes-actions">
-                      <button type="button" className="pulse-notes-btn is-primary" disabled={busy} onClick={() => void saveEdit(note.id)}>
-                        Save
-                      </button>
-                      <button type="button" className="pulse-notes-btn" onClick={() => setEditingId(null)}>
-                        Cancel
-                      </button>
+                      <Button variant="primary" className="pulse-notes-btn is-primary" disabled={busy} onClick={() => void saveEdit(note.id)}>
+                        {t('notes.save')}
+                      </Button>
+                      <Button className="pulse-notes-btn" viewOk onClick={() => setEditingId(null)}>
+                        {t('notes.cancel')}
+                      </Button>
                     </div>
                   </>
                 ) : (
                   <>
                     <p className="pulse-note-body">{note.body}</p>
                     <div className="pulse-note-meta">
-                      <span className={`pulse-note-badge is-${vis}`}>{vis === 'public' ? 'Public' : 'Personal'}</span>
-                      <span>{note.author || 'Unknown'}</span>
+                      <span className={`pulse-note-badge is-${vis}`}>{vis === 'public' ? t('notes.public') : t('notes.personal')}</span>
+                      <span>{note.author || t('notes.unknown_author')}</span>
                       <small>{formatWhen(note.updated_at)}</small>
                     </div>
                     {note.mine ? (
                       <div className="pulse-notes-actions">
-                        <button
-                          type="button"
+                        <Button
                           className="pulse-notes-btn"
                           onClick={() => {
                             setEditingId(note.id);
                             setEditBody(note.body);
                           }}
                         >
-                          Edit
-                        </button>
-                        <button type="button" className="pulse-notes-btn" onClick={() => void setVisibility(note, vis === 'public' ? 'personal' : 'public')}>
-                          {vis === 'public' ? 'Make personal' : 'Make public'}
-                        </button>
-                        <button type="button" className="pulse-notes-btn is-danger" onClick={() => void remove(note)}>
-                          Delete
-                        </button>
+                          {t('notes.edit')}
+                        </Button>
+                        <Button className="pulse-notes-btn" onClick={() => void setVisibility(note, vis === 'public' ? 'personal' : 'public')}>
+                          {vis === 'public' ? t('notes.make_personal') : t('notes.make_public')}
+                        </Button>
+                        <Button variant="danger" className="pulse-notes-btn is-danger" onClick={() => void remove(note)}>
+                          {t('notes.delete')}
+                        </Button>
                       </div>
                     ) : (
-                      <p className="pulse-note-shared">Public note from {note.author || 'another user'}</p>
+                      <p className="pulse-note-shared">{t('notes.shared_from', { author: note.author || t('notes.another_user') })}</p>
                     )}
                   </>
                 )}

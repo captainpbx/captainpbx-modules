@@ -211,7 +211,7 @@ export function PortalHomePage({
           className={`portal-tiles${dragging ? ' is-rearranging' : ''}`}
           aria-label={t('tile.board')}
         >
-          {layout.map((tile) => (
+          {[...layout].sort((a, b) => a.y - b.y || a.x - b.x).map((tile) => (
             <article
               key={tile.id}
               className={`portal-tile${dragging === tile.id ? ' is-dragging' : ''}`}
