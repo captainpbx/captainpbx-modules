@@ -19,7 +19,8 @@ final class PjsipGenerateTest extends ApiTestCase
         $csrf = (string) $t['csrf'];
         $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $t['tenant']['id']], [], $csrf);
         $csrf = json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
-        $this->api('POST', '/api/v1/extensions', ['number' => '1001', 'display_name' => 'Alice'], [], $csrf);
+        // Voicemail is off by default; Alice has a mailbox so her endpoint gets message-waiting.
+        $this->api('POST', '/api/v1/extensions', ['number' => '1001', 'display_name' => 'Alice', 'vm_enabled' => true], [], $csrf);
         $csrf = json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
         $this->api('POST', '/api/v1/extensions', ['number' => '1002', 'display_name' => 'Bob'], [], $csrf);
         $csrf = json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];

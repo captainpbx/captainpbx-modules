@@ -28,7 +28,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '5550100',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-21 10:00:00', $queueStream);
+        ], self::at('10:00:00'), $queueStream);
         $bus->publish('QueueCallerLeave', [
             'Queue' => $queueName,
             'Uniqueid' => 'to-1',
@@ -36,7 +36,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '5550100',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-21 10:00:30', $queueStream);
+        ], self::at('10:00:30'), $queueStream);
         $bus->publish('UserEvent', [
             'UserEvent' => 'CaptainQueueOverflow',
             'Reason' => 'timeout',
@@ -45,7 +45,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'Uniqueid' => 'to-1',
             'Linkedid' => 'to-1',
             'Caller' => '5550100',
-        ], '2026-09-21 10:00:30', $queueStream);
+        ], self::at('10:00:30'), $queueStream);
 
         static::getContainer()->get(EventManager::class)->runOnce();
 
@@ -56,7 +56,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
         self::assertSame('timeout', $facts[0]['disposition']);
         self::assertSame(30, (int) $facts[0]['wait_seconds']);
 
-        $report = $this->api('GET', '/api/v1/queue-reports/performance?from=2026-09-21 00:00:00.000000&to=2026-09-21 23:59:59.000000');
+        $report = $this->api('GET', '/api/v1/queue-reports/performance?' . self::reportRange());
         self::assertResponseIsSuccessful();
         self::assertSame(1, $report['kpis']['abandoned'] ?? null);
         self::assertSame(0, $report['kpis']['overflow'] ?? null);
@@ -81,7 +81,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '5550199',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-21 13:00:00', $queueStream);
+        ], self::at('13:00:00'), $queueStream);
         $bus->publish('QueueCallerLeave', [
             'Queue' => $queueName,
             'Uniqueid' => 'lv-1',
@@ -89,7 +89,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '5550199',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-21 13:00:45', $queueStream);
+        ], self::at('13:00:45'), $queueStream);
 
         static::getContainer()->get(EventManager::class)->runOnce();
 
@@ -99,7 +99,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
         self::assertSame('abandoned', $facts[0]['disposition'] ?? null);
         self::assertSame(45, (int) ($facts[0]['wait_seconds'] ?? 0));
 
-        $report = $this->api('GET', '/api/v1/queue-reports/performance?from=2026-09-21 00:00:00.000000&to=2026-09-21 23:59:59.000000');
+        $report = $this->api('GET', '/api/v1/queue-reports/performance?' . self::reportRange());
         self::assertResponseIsSuccessful();
         self::assertSame(1, $report['kpis']['abandoned'] ?? null);
     }
@@ -117,7 +117,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '5550101',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-21 11:00:00', $queueStream);
+        ], self::at('11:00:00'), $queueStream);
         $bus->publish('QueueCallerAbandon', [
             'Queue' => $queueName,
             'Uniqueid' => 'ab-1',
@@ -126,7 +126,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'HoldTime' => '12',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-21 11:00:12', $queueStream);
+        ], self::at('11:00:12'), $queueStream);
         $bus->publish('QueueCallerLeave', [
             'Queue' => $queueName,
             'Uniqueid' => 'ab-1',
@@ -134,7 +134,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '5550101',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-21 11:00:12', $queueStream);
+        ], self::at('11:00:12'), $queueStream);
 
         static::getContainer()->get(EventManager::class)->runOnce();
 
@@ -157,7 +157,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '5550102',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-21 12:00:00', $queueStream);
+        ], self::at('12:00:00'), $queueStream);
         $bus->publish('QueueCallerLeave', [
             'Queue' => $queueName,
             'Uniqueid' => 'an-1',
@@ -165,7 +165,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '5550102',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-21 12:00:04', $queueStream);
+        ], self::at('12:00:04'), $queueStream);
         $bus->publish('AgentConnect', [
             'Queue' => $queueName,
             'Uniqueid' => 'an-1',
@@ -173,7 +173,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'Interface' => 'Local/1001@an-lab-from-internal',
             'HoldTime' => '4',
             'AccountCode' => $tid,
-        ], '2026-09-21 12:00:04', $queueStream);
+        ], self::at('12:00:04'), $queueStream);
 
         static::getContainer()->get(EventManager::class)->runOnce();
 
@@ -204,7 +204,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '02079460099',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-21 12:00:00', $queueStream);
+        ], self::at('12:00:00'), $queueStream);
         // AgentConnect Uniqueid is often the member Local leg, not the join Uniqueid.
         $bus->publish('AgentConnect', [
             'Queue' => $queueName,
@@ -214,7 +214,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'ConnectedLineNum' => '02079460099',
             'HoldTime' => '3',
             'AccountCode' => $tid,
-        ], '2026-09-21 12:00:03', $queueStream);
+        ], self::at('12:00:03'), $queueStream);
 
         static::getContainer()->get(EventManager::class)->runOnce();
 
@@ -239,7 +239,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '02079460088',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-21 12:00:00', $queueStream);
+        ], self::at('12:00:00'), $queueStream);
         $bus->publish('AgentConnect', [
             'Queue' => $queueName,
             'Uniqueid' => 'agent-leg-2',
@@ -249,7 +249,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'ConnectedLineNum' => '02079460088',
             'HoldTime' => '2',
             'AccountCode' => $tid,
-        ], '2026-09-21 12:00:02', $queueStream);
+        ], self::at('12:00:02'), $queueStream);
 
         static::getContainer()->get(EventManager::class)->runOnce();
 
@@ -275,7 +275,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'Channel' => 'PJSIP/trunk-a',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-22 12:00:00', $queueStream);
+        ], self::at('12:00:00'), $queueStream);
         $bus->publish('QueueCallerJoin', [
             'Queue' => $queueName,
             'Uniqueid' => 'caller-b',
@@ -285,7 +285,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'Channel' => 'PJSIP/trunk-b',
             'Position' => '2',
             'AccountCode' => $tid,
-        ], '2026-09-22 12:00:01', $queueStream);
+        ], self::at('12:00:01'), $queueStream);
         // Answer path: Leave removes A, then Connect arrives with member-leg Uniqueid.
         $bus->publish('QueueCallerLeave', [
             'Queue' => $queueName,
@@ -294,7 +294,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '5551001',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-22 12:00:05', $queueStream);
+        ], self::at('12:00:05'), $queueStream);
         $bus->publish('AgentConnect', [
             'Queue' => $queueName,
             'Uniqueid' => 'agent-leg-a',
@@ -303,7 +303,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'ConnectedLineNum' => '5551001',
             'HoldTime' => '5',
             'AccountCode' => $tid,
-        ], '2026-09-22 12:00:05', $queueStream);
+        ], self::at('12:00:05'), $queueStream);
 
         static::getContainer()->get(EventManager::class)->runOnce();
 
@@ -331,7 +331,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '02079460077',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-21 12:00:00', $queueStream);
+        ], self::at('12:00:00'), $queueStream);
         $bus->publish('AgentCalled', [
             'Queue' => $queueName,
             'Uniqueid' => 'caller-r',
@@ -339,7 +339,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'Interface' => 'Local/1001@an-ring-queue-agent/n',
             'CallerIDNum' => '02079460077',
             'AccountCode' => $tid,
-        ], '2026-09-21 12:00:01', $queueStream);
+        ], self::at('12:00:01'), $queueStream);
 
         static::getContainer()->get(EventManager::class)->runOnce();
         $live = static::getContainer()->get(QueueLiveState::class)->get($tid, $queueId);
@@ -355,7 +355,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '<unknown>',
             'HoldTime' => '3',
             'AccountCode' => $tid,
-        ], '2026-09-21 12:00:03', $queueStream);
+        ], self::at('12:00:03'), $queueStream);
 
         static::getContainer()->get(EventManager::class)->runOnce();
 
@@ -380,7 +380,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '1005',
             'Position' => '1',
             'AccountCode' => $tid,
-        ], '2026-09-22 12:00:00', $queueStream);
+        ], self::at('12:00:00'), $queueStream);
         foreach (['1001', '1002', '1004'] as $ext) {
             $bus->publish('AgentCalled', [
                 'Queue' => $queueName,
@@ -389,7 +389,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
                 'Interface' => 'Local/' . $ext . '@an-ringall-queue-agent/n',
                 'CallerIDNum' => '1005',
                 'AccountCode' => $tid,
-            ], '2026-09-22 12:00:01', $queueStream);
+            ], self::at('12:00:01'), $queueStream);
         }
         static::getContainer()->get(EventManager::class)->runOnce();
         $live = static::getContainer()->get(QueueLiveState::class)->get($tid, $queueId);
@@ -404,7 +404,7 @@ final class QueueTimeoutFactTest extends ApiTestCase
             'CallerIDNum' => '1005',
             'HoldTime' => '3',
             'AccountCode' => $tid,
-        ], '2026-09-22 12:00:04', $queueStream);
+        ], self::at('12:00:04'), $queueStream);
         static::getContainer()->get(EventManager::class)->runOnce();
 
         $live = static::getContainer()->get(QueueLiveState::class)->get($tid, $queueId);
@@ -453,5 +453,26 @@ final class QueueTimeoutFactTest extends ApiTestCase
         $queueName = (string) ($created['queue']['asterisk_name'] ?? $slug . '-600');
 
         return [$tid, $queueName, $queueId];
+    }
+
+    private static ?int $base = null;
+
+    /**
+     * Event time a few minutes ago, keeping the minute:second offsets of the old fixed times.
+     * Live queue state ignores events older than 15 minutes, so fixed dates go stale.
+     */
+    private static function at(string $hms): string
+    {
+        self::$base ??= time() - 600;
+        [, $m, $sec] = array_map('intval', explode(':', $hms));
+
+        return gmdate('Y-m-d H:i:s', self::$base + $m * 60 + $sec);
+    }
+
+    private static function reportRange(): string
+    {
+        self::$base ??= time() - 600;
+
+        return 'from=' . gmdate('Y-m-d', self::$base - 86400) . ' 00:00:00.000000&to=' . gmdate('Y-m-d', self::$base + 86400) . ' 23:59:59.000000';
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\Queues\Tests;
 
-use CaptainPbx\CaptainCore\Asterisk\ConfigurationManager;
+use CaptainPbx\CaptainCore\Config\ConfigurationManager;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Events\EventManager;

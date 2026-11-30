@@ -90,7 +90,7 @@ final class ParkingHttpTest extends ApiTestCase
         self::assertGreaterThanOrEqual(2, substr_count($dialplan, 'Set(__TRANSFER_CONTEXT=tenant-park-lab-transfer)'));
         self::assertStringContainsString('b(tenant-park-lab-parkinglot^callee^1)', $dialplan);
         self::assertStringContainsString('exten => 71,hint,park:', $dialplan);
-        self::assertStringNotContainsString('Playback(ss-noservice)', $this->featuresBlock($dialplan, 'park-lab'));
+        self::assertStringNotContainsString('CaptainPBX no default parking lot', $this->featuresBlock($dialplan, 'park-lab'));
         self::assertStringNotContainsString('include => tenant-park-lab-parking', $this->foreignBlock($dialplan));
 
         $parkingConf = (string) file_get_contents('/tmp/captain-asterisk-test/res_parking_captain.conf');

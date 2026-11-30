@@ -112,7 +112,8 @@ final class IvrHttpTest extends ApiTestCase
 
         $fragments = $dialplan->fragments();
         $body = $fragments[0]->contents ?? '';
-        self::assertStringContainsString("include => tenant-acmeivr-outbound\ninclude => tenant-acmeivr-inbound\ninclude => tenant-acmeivr-unmatched", $body);
+        // Phones reach outside numbers through the Calling Policy gate, which then picks outbound or inbound.
+        self::assertStringContainsString("include => tenant-acmeivr-calling-gate\ninclude => tenant-acmeivr-inbound\ninclude => tenant-acmeivr-unmatched", $body);
         self::assertStringContainsString('exten => 4444,1,NoOp(CaptainPBX inbound Main IVR DID)', $body);
         self::assertStringContainsString('Goto(tenant-acmeivr-ivr-' . strtolower($flowId) . ',s,1)', $body);
     }

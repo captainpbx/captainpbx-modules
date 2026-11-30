@@ -40,7 +40,7 @@ final class GlobalSipHttpTest extends ApiTestCase
         self::assertStringNotContainsString('[general]', $off);
         $transports = (string) file_get_contents('/tmp/captain-asterisk-test/pjsip_transports_captain.conf');
         self::assertStringContainsString("[global]\ntype=global\n", $transports);
-        self::assertStringContainsString('user_agent=CaptainPBX/1.0.0', $transports);
+        self::assertMatchesRegularExpression('/^user_agent=CaptainPBX\/\d+\.\d+\.\d+$/m', $transports);
         self::assertStringContainsString('endpoint_identifier_order=ip,username,anonymous,header,auth_username', $transports);
         self::assertStringContainsString('[transport-ws]', $transports);
         self::assertStringContainsString('bind=127.0.0.1:8088', $transports);

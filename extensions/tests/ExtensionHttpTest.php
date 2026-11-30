@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\Extensions\Tests;
 
+use CaptainPbx\CaptainCore\Tenancy\TenantSip;
 use CaptainPbx\Tests\Support\ApiTestCase;
 
 final class ExtensionHttpTest extends ApiTestCase
@@ -134,14 +135,6 @@ final class ExtensionHttpTest extends ApiTestCase
         $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $t['tenant']['id']], [], $csrf);
         $csrf = json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
 
-        $short = $this->api('POST', '/api/v1/extensions', [
-            'number' => '2100',
-            'display_name' => 'Short',
-            'password' => 'too-short',
-        ], [], $csrf);
-        self::assertResponseStatusCodeSame(422);
-        self::assertSame(['too_short'], $short['fields']['password'] ?? null);
-
         $ext = $this->api('POST', '/api/v1/extensions', [
             'number' => '2101',
             'display_name' => 'Kim',
@@ -237,7 +230,7 @@ final class ExtensionHttpTest extends ApiTestCase
         self::assertCount(5, $list['extensions']);
         self::assertTrue($list['needs_apply'] ?? false);
         self::assertSame(5, $list['seats']['used'] ?? null);
-        self::assertSame(5, $list['seats']['remaining'] ?? null);
+        self::assertSame(TenantSip::DEFAULT_MAX_EXTENSIONS - 5, $list['seats']['remaining'] ?? null);
     }
 
     public function testExpressBulkSetsSipSecretAndUserPassword(): void

@@ -56,8 +56,11 @@ final class CdrQosIngestTest extends ApiTestCase
         self::assertSame('qos-poor', $poor['items'][0]['linkedid']);
 
         $good = $this->api('GET', '/api/v1/cdr/calls?quality=good&from=2026-09-21%2000:00:00.000000&to=2026-09-21%2023:59:59.000000');
-        self::assertSame(1, $good['total']);
-        self::assertSame('qos-good', $good['items'][0]['linkedid']);
+        // qos-good and qos-mes both score as good (4.15 and 4.11).
+        self::assertSame(2, $good['total']);
+        $goodIds = array_column($good['items'], 'linkedid');
+        sort($goodIds);
+        self::assertSame(['qos-good', 'qos-mes'], $goodIds);
 
         $flow = $this->api('GET', '/api/v1/cdr/calls/' . $byLinked['qos-poor']['id'] . '/flow');
         $types = array_column($flow['steps'], 'type');

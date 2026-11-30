@@ -403,14 +403,17 @@ final class PortalHttpTest extends ApiTestCase
             'password' => (string) $e1['extension']['web_password'],
         ], [], $this->csrfToken('portal'), 'portal');
         $csrf = json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
-        $this->api('PATCH', '/api/v1/portal/features', ['dnd' => true], [], $csrf, 'portal');
+        $patched = $this->api('PATCH', '/api/v1/portal/features', ['dnd' => true], [], $csrf, 'portal');
         self::assertResponseIsSuccessful();
+        self::assertTrue((bool) ($patched['extension']['dnd'] ?? false));
 
+        // DND is live presence, not a compiled branch: the extension's dialplan checks its
+        // presence lamp before ringing, so turning DND on needs no new dialplan text.
         $ami = static::getContainer()->get(\CaptainPbx\CaptainCore\Asterisk\FakeAmiClient::class);
         self::assertGreaterThan(0, $ami->dialplanReloadCalls);
         $dir = static::getContainer()->get(ConfigurationManager::class)->outputDirectory();
         $dp = (string) file_get_contents($dir . '/extensions_captain.conf');
-        self::assertStringContainsString('NoOp(CaptainPBX DND 3001)', $dp);
+        self::assertStringContainsString('Set(CAPTAIN_PRES=${DEVICE_STATE(Custom:captain-pres-fwdco-3001)})', $dp);
     }
 
     public function testAdminAndPortalSessionsDoNotCollide(): void

@@ -500,7 +500,8 @@ final class VoicemailHttpTest extends ApiTestCase
         $spool = sys_get_temp_dir() . '/captain-ami-spool-' . getmypid();
         $inbox = $spool . '/voicemail/vm-ami-ingest/100/INBOX';
         mkdir($inbox, 0700, true);
-        file_put_contents($inbox . '/msg0001.txt', "callerid=\"Ann\" <555>\nduration=3\n");
+        // Asterisk always writes origtime and msg_id; ingest uses them to follow a message between folders.
+        file_put_contents($inbox . '/msg0001.txt', "callerid=\"Ann\" <555>\nduration=3\norigtime=" . time() . "\nmsg_id=" . time() . "-00000001\n");
         file_put_contents($inbox . '/msg0001.wav', 'RIFFWAVE');
         putenv('CAPTAIN_ASTERISK_SPOOL=' . $spool);
         $_ENV['CAPTAIN_ASTERISK_SPOOL'] = $spool;

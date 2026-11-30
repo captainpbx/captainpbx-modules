@@ -109,7 +109,9 @@ final class DeviceHttpTest extends ApiTestCase
 
         // CFA
         self::assertStringContainsString('NoOp(CaptainPBX CFA 2002)', $dp);
-        self::assertStringContainsString('Goto(tenant-dialco-extensions,2003,1)', $dp);
+        // The forward target comes from AstDB (*72) or the saved setting, then one Goto uses it.
+        self::assertStringContainsString('Set(CAPTAIN_CF=2003)', $dp);
+        self::assertStringContainsString('Goto(tenant-dialco-extensions,${CAPTAIN_CF},1)', $dp);
 
         // CW off + preserve status + CFB/CFNA/CFU + FMFM
         self::assertStringContainsString('DEVICE_STATE(Custom:captain-call-dialco-2001)', $dp);

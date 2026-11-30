@@ -204,6 +204,15 @@ final class UserHttpTest extends ApiTestCase
         self::assertGreaterThanOrEqual(1, $list['mfa']['missing'] ?? 0);
         self::assertFalse($list['users'][0]['mfa_enabled'] ?? true);
 
+        // Required sends anyone not enrolled to the portal first (admin console included), so the
+        // office admin below reads the roster under Optional.
+        $this->api('PUT', '/api/v1/auth/mfa/tenant', [
+            'mode' => 'optional',
+            'surfaces' => 'portal',
+        ], [], $csrf);
+        self::assertResponseIsSuccessful();
+        $csrf = json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
+
         $this->api('POST', '/api/v1/users', [
             'username' => 'office-admin',
             'password' => 'office-admin-password',
@@ -218,7 +227,7 @@ final class UserHttpTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $asOffice = $this->api('GET', '/api/v1/users');
         self::assertResponseIsSuccessful();
-        self::assertSame('required', $asOffice['mfa']['mode'] ?? null);
+        self::assertSame('optional', $asOffice['mfa']['mode'] ?? null);
         self::assertContains(false, array_column($asOffice['users'], 'mfa_enabled'));
     }
 

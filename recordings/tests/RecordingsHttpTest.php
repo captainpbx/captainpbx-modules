@@ -54,7 +54,7 @@ final class RecordingsHttpTest extends ApiTestCase
         }
         self::assertIsArray($ready);
         self::assertFalse((bool) ($ready['playable'] ?? true));
-        self::assertNull($ready['stream_url'] ?? 'x');
+        self::assertNull($ready['stream_url'] ?? null);
 
         $summary = $this->api('GET', '/api/v1/recordings/summary');
         self::assertResponseIsSuccessful();

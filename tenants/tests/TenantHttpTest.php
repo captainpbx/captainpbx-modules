@@ -124,11 +124,12 @@ final class TenantHttpTest extends ApiTestCase
 
     public function testNonAdminCannotWriteTenants(): void
     {
+        // An account that is neither a platform admin nor in any organization cannot sign in.
         $hasher = static::getContainer()->get(PasswordHasher::class);
         static::getContainer()->get(AccountRepository::class)->insert([
             'id' => Ulid::generate(),
-            'username' => 'alice',
-            'email' => 'alice@example.com',
+            'username' => 'stray',
+            'email' => 'stray@example.com',
             'password_hash' => $hasher->hash('correct-horse-battery'),
             'status' => 'active',
             'is_platform_admin' => 0,
@@ -137,7 +138,22 @@ final class TenantHttpTest extends ApiTestCase
             'last_login_at' => null,
             'password_changed_at' => null,
         ]);
-        $login = $this->login('alice', 'correct-horse-battery');
+        $this->api('POST', '/api/v1/auth/login', ['login' => 'stray', 'password' => 'correct-horse-battery'], [], $this->csrfToken());
+        self::assertResponseStatusCodeSame(401);
+
+        // An organization user signs in but cannot list or create organizations.
+        $admin = $this->login('admin', 'correct-horse-battery');
+        $acme = $this->api('POST', '/api/v1/tenants', ['name' => 'Acme', 'slug' => 'acme'], [], (string) $admin['csrf']);
+        $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $acme['tenant']['id']], [], (string) $acme['csrf']);
+        $this->api('POST', '/api/v1/users', [
+            'username' => 'alice',
+            'password' => 'alice-password',
+            'role' => 'tenant_user',
+        ], [], $this->csrfToken());
+        self::assertResponseStatusCodeSame(201);
+        $this->api('POST', '/api/v1/auth/logout', [], [], $this->csrfToken());
+
+        $login = $this->login('alice@acme', 'alice-password');
         self::assertResponseIsSuccessful();
         $this->api('GET', '/api/v1/tenants');
         self::assertResponseStatusCodeSame(403);
