@@ -14,7 +14,7 @@ namespace CaptainPbx\Modules\Onboarding;
  */
 final class LicenseText
 {
-    public const VERSION = '5';
+    public const VERSION = '6';
 
     public const SPDX = 'AGPL-3.0-or-later';
 

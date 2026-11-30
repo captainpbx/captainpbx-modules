@@ -115,7 +115,7 @@ Run one module's tests from the `captaincore` checkout:
 sudo -u captain ./vendor/bin/phpunit --testsuite Extensions
 ```
 
-On an installed appliance the modules live in `/opt/captainpbx/modules`. Released versions are published as signed packages on the [module channel](https://github.com/captainpbx/captainpbx-release) and installed from Captain Update Center.
+On an installed appliance the modules live in `/opt/captainpbx/modules`. Released versions are published as signed packages on the [module channel](https://github.com/captainpbx/captainpbx-distro/blob/master/CHANNEL.md) and installed from Captain Update Center.
 
 ## Contributing
 
