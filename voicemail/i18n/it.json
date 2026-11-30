@@ -81,7 +81,7 @@
   "help.announce_how_long_the_message_is_on_by_default_i": "Annuncia quanto dura il messaggio. Attivo per impostazione predefinita in Asterisk.",
   "help.boost_or_reduce_recording_level_typically_4_to_4": "Aumenta o riduci il livello di registrazione (in genere da −4 a 4). Il predefinito Asterisk è 0.",
   "help.discard_recordings_shorter_than_this_asterisk_de": "Scarta le registrazioni più corte di questo. Il predefinito Asterisk è 0 (nessun minimo).",
-  "help.format_with_fonts_and_colour_variables_like_call": "Formatta con font e colore. Variabili come {{caller_id}} vengono sostituite all’invio dell’e-mail.",
+  "help.format_with_fonts_and_colour_variables_like_call": "Formatta con font e colore. Variabili come {{caller_id}} vengono sostituite all’invio dell’e-mail. Usa {{transcript}} per un blocco di trascrizione (sentiment, riepilogo e testo completo). I link di riproduzione non sono supportati nelle email.",
   "help.how_far_rewind_fast_forward_jumps_during_playbac": "Quanto saltano riavvolgi/avanti veloce durante la riproduzione. Il predefinito Asterisk è 3000 ms.",
   "help.how_many_messages_each_mailbox_may_keep_asterisk": "Quanti messaggi può conservare ogni casella. Il predefinito Asterisk è 100. Imposta 0 solo per i saluti.",
   "help.keep_the_message_in_the_inbox_or_delete_it_after": "Tieni il messaggio in arrivo oppure eliminalo dopo che voicemail-to-email riesce.",

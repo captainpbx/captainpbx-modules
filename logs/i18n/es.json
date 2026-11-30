@@ -1,23 +1,13 @@
 {
   "body.call_tracer_and_activity_require_a_tenant_contex": "El rastreador de llamadas y la actividad requieren un contexto de inquilino. Los registros de pila de plataforma están disponibles en la vista SISTEMA.",
-  "body.enter_a_uniqueid_or_linkedid_or_wait_for_cdr_row": "Introduzca un uniqueid o linkedid, o espere filas de CDR en este inquilino.",
-  "body.structured_events_appear_here_as_the_stack_recor": "Los eventos estructurados aparecen aquí a medida que la pila los registra para este inquilino.",
   "body.try_another_source_or_clear_the_filter": "Pruebe otra fuente o borre el filtro.",
-  "label.category": "Categoría",
   "label.filter": "Filtro",
   "label.lines": "Líneas",
-  "label.search": "Buscar",
   "label.source": "Fuente",
-  "label.uniqueid_linkedid": "Uniqueid / linkedid",
   "nav.logs": "Registros",
   "page.title": "Registros",
   "page.title_2": "No hay líneas",
-  "page.title_3": "Aún no hay actividad",
-  "page.title_4": "Nada que mostrar",
   "page.title_5": "Seleccione un inquilino",
-  "placeholder.app_voice": "app, voz…",
-  "placeholder.message_text": "texto del mensaje…",
-  "placeholder.paste_a_call_id_or_leave_blank_for_recent_cdrs": "Pegue un id de llamada, o déjelo en blanco para CDR recientes",
   "placeholder.substring": "subcadena…",
   "toast.download_started": "Descarga iniciada"
 }

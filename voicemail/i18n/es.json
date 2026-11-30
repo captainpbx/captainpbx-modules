@@ -81,7 +81,7 @@
   "help.announce_how_long_the_message_is_on_by_default_i": "Anunciar cuánto dura el mensaje. Activado de forma predeterminada en Asterisk.",
   "help.boost_or_reduce_recording_level_typically_4_to_4": "Aumentar o reducir el nivel de grabación (normalmente −4 a 4). El valor predeterminado de Asterisk es 0.",
   "help.discard_recordings_shorter_than_this_asterisk_de": "Descartar grabaciones más cortas que esto. El valor predeterminado de Asterisk es 0 (sin mínimo).",
-  "help.format_with_fonts_and_colour_variables_like_call": "Dé formato con fuentes y color. Variables como {{caller_id}} se sustituyen al enviar el correo.",
+  "help.format_with_fonts_and_colour_variables_like_call": "Dé formato con fuentes y color. Variables como {{caller_id}} se sustituyen al enviar el correo. Use {{transcript}} para un bloque de transcripción (sentimiento, resumen y texto completo). Los enlaces de reproducción no se admiten en el correo.",
   "help.how_far_rewind_fast_forward_jumps_during_playbac": "Cuánto avanza o retrocede el salto durante la reproducción. El valor predeterminado de Asterisk es 3000 ms.",
   "help.how_many_messages_each_mailbox_may_keep_asterisk": "Cuántos mensajes puede conservar cada buzón. El valor predeterminado de Asterisk es 100. Ponga 0 para solo saludos.",
   "help.keep_the_message_in_the_inbox_or_delete_it_after": "Conservar el mensaje en la bandeja de entrada, o eliminarlo después de que el buzón de voz a correo tenga éxito.",

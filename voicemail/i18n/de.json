@@ -81,7 +81,7 @@
   "help.announce_how_long_the_message_is_on_by_default_i": "Ansagen, wie lang die Nachricht ist. In Asterisk standardmäßig aktiv.",
   "help.boost_or_reduce_recording_level_typically_4_to_4": "Aufnahmepegel anheben oder absenken (typisch −4 bis 4). Asterisk-Standard ist 0.",
   "help.discard_recordings_shorter_than_this_asterisk_de": "Aufnahmen kürzer als dies verwerfen. Asterisk-Standard ist 0 (kein Minimum).",
-  "help.format_with_fonts_and_colour_variables_like_call": "Mit Schriftarten und Farbe formatieren. Variablen wie {{caller_id}} werden beim Senden der E-Mail ersetzt.",
+  "help.format_with_fonts_and_colour_variables_like_call": "Mit Schriftarten und Farbe formatieren. Variablen wie {{caller_id}} werden beim Senden der E-Mail ersetzt. Mit {{transcript}} fügen Sie einen Transkriptionsblock ein (Stimmung, Zusammenfassung und vollständiger Text). Abspiel-Links werden in E-Mails nicht unterstützt.",
   "help.how_far_rewind_fast_forward_jumps_during_playbac": "Wie weit Zurück-/Vorspulen während der Wiedergabe springt. Asterisk-Standard ist 3000 ms.",
   "help.how_many_messages_each_mailbox_may_keep_asterisk": "Wie viele Nachrichten jedes Postfach behalten darf. Asterisk-Standard ist 100. 0 für nur Begrüßungen setzen.",
   "help.keep_the_message_in_the_inbox_or_delete_it_after": "Die Nachricht im Posteingang behalten oder nach erfolgreichem Voicemail-an-E-Mail löschen.",

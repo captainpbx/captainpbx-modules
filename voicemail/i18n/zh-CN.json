@@ -81,7 +81,7 @@
   "help.announce_how_long_the_message_is_on_by_default_i": "播报消息时长。Asterisk 默认开启。",
   "help.boost_or_reduce_recording_level_typically_4_to_4": "提高或降低录音电平（通常 −4 到 4）。Asterisk 默认为 0。",
   "help.discard_recordings_shorter_than_this_asterisk_de": "丢弃短于此时长的录音。Asterisk 默认为 0（无最小值）。",
-  "help.format_with_fonts_and_colour_variables_like_call": "使用字体和颜色格式化。像 {{caller_id}} 这样的变量会在发送邮件时替换。",
+  "help.format_with_fonts_and_colour_variables_like_call": "使用字体和颜色格式化。像 {{caller_id}} 这样的变量会在发送邮件时替换。使用 {{transcript}} 插入一个转写块（情绪、摘要和全文）。邮件中不支持播放链接。",
   "help.how_far_rewind_fast_forward_jumps_during_playbac": "播放时快退/快进跳转的幅度。Asterisk 默认为 3000 毫秒。",
   "help.how_many_messages_each_mailbox_may_keep_asterisk": "每个邮箱可保留的消息数。Asterisk 默认为 100。设为 0 表示仅问候语。",
   "help.keep_the_message_in_the_inbox_or_delete_it_after": "将消息保留在收件箱，或在语音转邮件成功后删除。",

@@ -32,5 +32,6 @@
   "toast.maintenance_settings_saved": "Maintenance settings saved",
   "toast.reclaim_failed": "Reclaim failed",
   "toast.save_failed": "Save failed",
-  "toast.scan_failed": "Scan failed"
+  "toast.scan_failed": "Scan failed",
+  "help.shown_in_the_header_and_browser_title_re_brand_w": "Shown in the header and browser title. Re-brand without changing module code."
 }

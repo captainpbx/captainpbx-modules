@@ -81,7 +81,7 @@
   "help.announce_how_long_the_message_is_on_by_default_i": "Annoncer la durée du message. Activé par défaut dans Asterisk.",
   "help.boost_or_reduce_recording_level_typically_4_to_4": "Augmenter ou réduire le niveau d’enregistrement (typiquement −4 à 4). La valeur par défaut Asterisk est 0.",
   "help.discard_recordings_shorter_than_this_asterisk_de": "Écarter les enregistrements plus courts que cela. La valeur par défaut Asterisk est 0 (pas de minimum).",
-  "help.format_with_fonts_and_colour_variables_like_call": "Formater avec polices et couleur. Les variables comme {{caller_id}} sont remplacées à l’envoi de l’e-mail.",
+  "help.format_with_fonts_and_colour_variables_like_call": "Formater avec polices et couleur. Les variables comme {{caller_id}} sont remplacées à l’envoi de l’e-mail. Utilisez {{transcript}} pour un bloc de transcription (sentiment, résumé et texte complet). Les liens de lecture ne sont pas pris en charge dans l'e-mail.",
   "help.how_far_rewind_fast_forward_jumps_during_playbac": "Amplitude des sauts arrière/avant pendant la lecture. La valeur par défaut Asterisk est 3000 ms.",
   "help.how_many_messages_each_mailbox_may_keep_asterisk": "Combien de messages chaque boîte peut conserver. La valeur par défaut Asterisk est 100. Mettre 0 pour salutations uniquement.",
   "help.keep_the_message_in_the_inbox_or_delete_it_after": "Garder le message dans la boîte de réception, ou le supprimer après réussite de la messagerie vers e-mail.",

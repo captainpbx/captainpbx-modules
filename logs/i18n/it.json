@@ -1,23 +1,13 @@
 {
   "body.call_tracer_and_activity_require_a_tenant_contex": "Tracer chiamate e attività richiedono un contesto tenant. I log dello stack di piattaforma sono disponibili nella vista SYSTEM.",
-  "body.enter_a_uniqueid_or_linkedid_or_wait_for_cdr_row": "Inserisci un uniqueid o linkedid, oppure attendi le righe CDR di questo tenant.",
-  "body.structured_events_appear_here_as_the_stack_recor": "Gli eventi strutturati compaiono qui man mano che lo stack li registra per questo tenant.",
   "body.try_another_source_or_clear_the_filter": "Prova un’altra origine o cancella il filtro.",
-  "label.category": "Categoria",
   "label.filter": "Filtro",
   "label.lines": "Righe",
-  "label.search": "Cerca",
   "label.source": "Origine",
-  "label.uniqueid_linkedid": "Uniqueid / linkedid",
   "nav.logs": "Log",
   "page.title": "Log",
   "page.title_2": "Nessuna riga",
-  "page.title_3": "Nessuna attività",
-  "page.title_4": "Niente da mostrare",
   "page.title_5": "Seleziona un tenant",
-  "placeholder.app_voice": "app, voce…",
-  "placeholder.message_text": "testo del messaggio…",
-  "placeholder.paste_a_call_id_or_leave_blank_for_recent_cdrs": "Incolla un id chiamata, oppure lascia vuoto per i CDR recenti",
   "placeholder.substring": "sottostringa…",
   "toast.download_started": "Download avviato"
 }
