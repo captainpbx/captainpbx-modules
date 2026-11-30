@@ -399,7 +399,8 @@ final class QueueReportMath
         // Local/1004@tenant-rrd-queue-agent/n  ·  PJSIP/1004-2-…
         if (preg_match('#(?:PJSIP|SIP|Local)/([^@/;]+)#i', $iface, $match) === 1) {
             $token = $match[1];
-            if (preg_match('/^([0-9]{2,8})(?:-\d+)?$/', $token, $num) === 1) {
+            // Optional device index (-2) and Asterisk's 8-hex channel id (-0000001a).
+            if (preg_match('/^([0-9]{2,8})(?:-\d{1,3})?(?:-[0-9a-f]{8})?$/i', $token, $num) === 1) {
                 return $num[1];
             }
 

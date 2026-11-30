@@ -9,8 +9,10 @@ use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\FeatureCode\FeatureCodeDecl;
 use CaptainPbx\CaptainCore\FeatureCode\FeatureCodeProvider;
+use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
 use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
 use CaptainPbx\Modules\Parking\Module;
+use CaptainPbx\Modules\Parking\Service\ParkingService;
 
 /** Idle *70 → default parking lot. Body only - Core owns [tenant-*-features]. */
 final class ParkingFeatureCodeProvider implements FeatureCodeProvider
@@ -18,6 +20,7 @@ final class ParkingFeatureCodeProvider implements FeatureCodeProvider
     public function __construct(
         private readonly RecordsFactory $factory,
         private readonly TenantLookup $tenants,
+        private readonly ParkingService $parking,
     ) {
     }
 
@@ -42,6 +45,13 @@ final class ParkingFeatureCodeProvider implements FeatureCodeProvider
             return [];
         }
         $slug = $this->tenants->slug($context->tenantId()) ?? 'unknown';
+        // Feature codes can compile before the parking dialplan seeds the Default lot, so seed
+        // it here too; otherwise *70 says "no default lot" until the next Apply.
+        try {
+            $this->parking->ensureDefault($context);
+        } catch (ValidationException) {
+            // Lot 70 / 71 already used - admin must add a lot.
+        }
         $lotExt = null;
         foreach ($this->factory->tenant('parking_lots', $context)->filter([['is_default', '=', 1], ['enabled', '=', 1]]) as $row) {
             $lotExt = (string) $row['lot_extension'];

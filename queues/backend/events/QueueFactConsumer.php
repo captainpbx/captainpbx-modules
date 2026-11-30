@@ -294,6 +294,14 @@ final class QueueFactConsumer implements DomainEventConsumer
         $known = is_array($snap['known_callers'] ?? null) ? $snap['known_callers'] : [];
         $offers = is_array($snap['offers'] ?? null) ? $snap['offers'] : [];
         $ops = is_array($snap['ops'] ?? null) ? $snap['ops'] : [];
+        // Callers that left without a reason yet: Asterisk sends the Leave first and the
+        // timeout / abandon reason after it, so that later reason still counts once.
+        $left = [];
+        foreach (is_array($snap['left'] ?? null) ? $snap['left'] : [] as $uid => $at) {
+            if (is_string($uid) && (int) $at >= time() - self::OFFER_TTL_SEC) {
+                $left[$uid] = (int) $at;
+            }
+        }
         [$active, $ops] = $this->pruneExpiredOps($active, $ops);
         $active = $this->pruneStaleActive($active);
         $offers = $this->pruneStaleOffers($offers);
@@ -432,6 +440,7 @@ final class QueueFactConsumer implements DomainEventConsumer
                 unset($ops[$unique]);
             }
         } elseif ($kind === 'connect') {
+            unset($left[$unique], $left[$linked], $left[$destUnique]);
             $waitingRow = $this->findCaller($callers, $unique);
             if ($waitingRow === null && $linked !== '') {
                 $waitingRow = $this->findCaller($callers, $linked);
@@ -653,6 +662,13 @@ final class QueueFactConsumer implements DomainEventConsumer
                 // That Leave must not count as abandon or wipe known_callers (CID recovery).
                 if (in_array($kind, ['abandon', 'dump', 'timeout'], true)) {
                     $snap['abandoned_today'] = (int) ($snap['abandoned_today'] ?? 0) + 1;
+                } elseif ($kind === 'leave') {
+                    // Wall-clock time: replayed frames can be older than the window themselves.
+                    $at = time();
+                    $left[$unique] = $at;
+                    if ($linked !== '') {
+                        $left[$linked] = $at;
+                    }
                 }
                 if (in_array($kind, ['abandon', 'dump', 'timeout', 'full', 'empty', 'key'], true)) {
                     unset($known[$unique], $ops[$unique]);
@@ -661,6 +677,14 @@ final class QueueFactConsumer implements DomainEventConsumer
                     }
                     $offers = $this->dropOffersForCall($offers, $unique, $linked, '');
                 }
+            } elseif (in_array($kind, ['abandon', 'dump', 'timeout'], true)
+                && (isset($left[$unique]) || ($linked !== '' && isset($left[$linked])))) {
+                $snap['abandoned_today'] = (int) ($snap['abandoned_today'] ?? 0) + 1;
+                unset($left[$unique], $left[$linked], $known[$unique], $ops[$unique]);
+                if ($linked !== '') {
+                    unset($known[$linked], $ops[$linked]);
+                }
+                $offers = $this->dropOffersForCall($offers, $unique, $linked, '');
             }
         }
         $snap['waiting'] = count($callers);
@@ -671,6 +695,7 @@ final class QueueFactConsumer implements DomainEventConsumer
         // Empty PHP arrays encode as JSON [] - portal treats offers as a map.
         $snap['offers'] = $offers === [] ? new \stdClass() : $offers;
         $snap['ops'] = $ops;
+        $snap['left'] = $left === [] ? new \stdClass() : $left;
         $snap['queue_name'] = $queueName;
         $snap['seq'] = (int) ($snap['seq'] ?? 0) + 1;
         $snap['updated_at'] = $this->when($event->ts);

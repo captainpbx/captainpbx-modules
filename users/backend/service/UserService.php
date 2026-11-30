@@ -131,7 +131,7 @@ final class UserService implements UserLookup
             ];
         }
         [$ids, $total, $page] = $this->memberIdsPage($ctx, $page, $perPage, $q, $teamId, $roleKey);
-        $teamsByUser = $compact ? [] : $this->teams->teamsForUsers($ids);
+        $teamsByUser = $compact ? [] : $this->teams->teamsForUsers($ids, $ctx->tenantId());
         $mfaSummary = $compact
             ? $emptyMfa
             : $this->mfa->tenantSummary($ctx->tenantId());

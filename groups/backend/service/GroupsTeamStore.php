@@ -6,6 +6,7 @@ namespace CaptainPbx\Modules\Groups\Service;
 
 use CaptainPbx\CaptainCore\Database\Connection;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
+use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
 use CaptainPbx\Modules\Groups\Module;
 
@@ -146,7 +147,7 @@ final class GroupsTeamStore
      * @param list<string> $userIds
      * @return array<string, list<array{id: string, name: string}>>
      */
-    public function teamsForUsers(array $userIds): array
+    public function teamsForUsers(array $userIds, ?string $tenantId = null): array
     {
         $ids = [];
         foreach ($userIds as $raw) {
@@ -163,7 +164,7 @@ final class GroupsTeamStore
         if ($ids === []) {
             return $out;
         }
-        $ctx = $this->current->requireTenant();
+        $ctx = $tenantId !== null ? TenantContext::forTenant($tenantId) : $this->current->requireTenant();
         $m = $this->connection->quoteIdentifier('groups_memberships');
         $g = $this->connection->quoteIdentifier('groups_groups');
         $uid = $this->connection->quoteIdentifier('user_id');

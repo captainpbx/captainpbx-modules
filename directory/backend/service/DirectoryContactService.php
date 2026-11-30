@@ -7,6 +7,7 @@ namespace CaptainPbx\Modules\Directory\Service;
 use CaptainPbx\Modules\Directory\Module;
 use CaptainPbx\CaptainCore\Database\Connection;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
+use CaptainPbx\CaptainCore\Database\Ulid;
 use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
 use CaptainPbx\CaptainCore\Database\Validation\Validator;
 use CaptainPbx\CaptainCore\Http\NotFoundException;
@@ -726,10 +727,11 @@ final class DirectoryContactService
         if ($teamId === '') {
             return null;
         }
-        if ($teamId === self::TEAM_SCOPE_GLOBAL || $teamId === 'GLOBAL') {
+        // The id is uppercased above, so compare the global marker the same way.
+        if ($teamId === strtoupper(self::TEAM_SCOPE_GLOBAL) || $teamId === 'GLOBAL') {
             return self::TEAM_SCOPE_GLOBAL;
         }
-        if ($this->teams->findTeam($teamId) === null) {
+        if (!Ulid::isValid($teamId) || $this->teams->findTeam($teamId) === null) {
             throw new ValidationException(['team_id' => ['unknown']]);
         }
 
@@ -739,10 +741,10 @@ final class DirectoryContactService
     private function normalizeContactTeamId(mixed $raw): ?string
     {
         $teamId = strtoupper(trim((string) $raw));
-        if ($teamId === '' || $teamId === self::TEAM_SCOPE_GLOBAL || $teamId === 'GLOBAL') {
+        if ($teamId === '' || $teamId === strtoupper(self::TEAM_SCOPE_GLOBAL) || $teamId === 'GLOBAL') {
             return null;
         }
-        if ($this->teams->findTeam($teamId) === null) {
+        if (!Ulid::isValid($teamId) || $this->teams->findTeam($teamId) === null) {
             throw new ValidationException(['team_id' => ['unknown']]);
         }
 

@@ -28,8 +28,8 @@ final class GroupsTeamDirectory implements TeamDirectory
         return $this->store->resolveAndAssign($teamId, $teamName, $ownerUserId);
     }
 
-    public function teamsForUsers(array $userIds): array
+    public function teamsForUsers(array $userIds, ?string $tenantId = null): array
     {
-        return $this->store->teamsForUsers($userIds);
+        return $this->store->teamsForUsers($userIds, $tenantId);
     }
 }

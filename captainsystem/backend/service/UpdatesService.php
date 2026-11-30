@@ -47,6 +47,17 @@ final class UpdatesService
         if (!in_array($action, ['check', 'apply'], true)) {
             throw new ValidationException(['action' => ['invalid']]);
         }
+        if ($action === 'apply') {
+            $scope = strtolower(trim((string) ($payload['scope'] ?? 'safe')));
+            if ($scope === 'stack') {
+                throw new ConflictException(
+                    'The appliance stack is held. This page does not update PHP, Node, MariaDB, or Nginx.',
+                );
+            }
+            if ($scope !== 'safe') {
+                throw new ValidationException(['scope' => ['invalid']]);
+            }
+        }
         if ($this->environment === 'test') {
             $out = $this->fixture();
             $out['checked_at'] = $action === 'check' ? 'test' : $out['checked_at'];
@@ -70,15 +81,6 @@ final class UpdatesService
             ];
 
             return $out;
-        }
-        $scope = strtolower(trim((string) ($payload['scope'] ?? 'safe')));
-        if ($scope === 'stack') {
-            throw new ConflictException(
-                'The appliance stack is held. This page does not update PHP, Node, MariaDB, or Nginx.',
-            );
-        }
-        if ($scope !== 'safe') {
-            throw new ValidationException(['scope' => ['invalid']]);
         }
         $result = $this->agent->call('apt.apply', ['scope' => 'safe']);
         $out = $this->fromAgent($result, $result->ok ? $result->message : 'apply failed');
