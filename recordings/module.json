@@ -1,7 +1,8 @@
 {
   "id": "recordings",
   "name": "Call recordings",
-  "version": "0.2.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "Call-recording report, glance charts, archive settings, and portal own-only playback.",
   "implemented": true,
   "core": false,

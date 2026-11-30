@@ -1,6 +1,6 @@
 # IVR
 
-Module id: `ivr` · version 0.1.1
+Module id: `ivr` · version 1.1.0
 
 Interactive voice menus with a visual call-flow builder. A flow is drawn as nodes (play, menu, collect digits, route) and published to dialplan. Every step the caller takes is recorded so the reports can show paths and key-press heat maps.
 

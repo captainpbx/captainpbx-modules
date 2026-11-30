@@ -1,6 +1,6 @@
 # API Tokens
 
-Module id: `apitokens` · version 0.1.1
+Module id: `apitokens` · version 1.1.0
 
 Developer API credentials for an organization. An administrator creates a token, picks which resources it may read or write, and hands the client a short-lived JWT access token plus a refresh token that rotates on every use.
 

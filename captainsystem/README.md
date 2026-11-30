@@ -1,6 +1,6 @@
 # Captain Bridge
 
-Module id: `captainsystem` · version 0.1.1
+Module id: `captainsystem` · version 1.1.0
 
 Captain Bridge is the admin home for host settings that need root: timezone, language, IPv4 (DHCP or static), hostname and SMTP relay. Every change goes through an allowlisted verb on the system agent; PHP never runs a shell.
 

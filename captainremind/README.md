@@ -1,6 +1,6 @@
 # Captain Remind
 
-Module id: `captainremind` · version 0.1.0
+Module id: `captainremind` · version 1.1.0
 
 Automated reminder calls with keypad replies. A business loads what it wants to remind people about (an appointment, a payment, a delivery slot, a shift, a daily check-in), and Captain Remind calls each person at the right time. They press a key to confirm, cancel, ask for a change or talk to someone. Anything that needs a person lands on the Today worklist, and Reminder Analytics in Insights shows reach, confirmations and the success rate.
 

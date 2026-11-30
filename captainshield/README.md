@@ -1,6 +1,6 @@
 # Captain Shield
 
-Module id: `captainshield` · version 1.0.1
+Module id: `captainshield` · version 1.1.0
 
 Captain Shield is the host firewall. It turns plain-language rules (allowed admin networks, SIP allow and block lists by IP or hostname, country rules, rate limits, intrusion bans and a community block list) into an nftables policy. PHP only writes the desired state; the root system agent applies it.
 

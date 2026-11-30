@@ -1,7 +1,8 @@
 {
   "id": "certs",
   "name": "Captain Trust",
-  "version": "0.1.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "Appliance TLS certificate inventory, self-signed ensure/regenerate, PEM import, and deploy to nginx HTTPS.",
   "implemented": true,
   "core": false,

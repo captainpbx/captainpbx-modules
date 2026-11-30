@@ -1,7 +1,8 @@
 {
   "id": "users",
   "name": "People",
-  "version": "1.0.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "People who can sign in and their website access. Desk phones are created on Extensions. Identity stays in Auth.",
   "implemented": true,
   "core": true,

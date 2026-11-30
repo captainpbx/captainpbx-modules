@@ -1,6 +1,6 @@
 # Captain Vault
 
-Module id: `vault` · version 0.1.1
+Module id: `vault` · version 1.1.0
 
 Captain Vault: backup and restore. Backups are encrypted, can be scheduled, and can be copied to off-box destinations. A restore brings the appliance back from any stored backup.
 

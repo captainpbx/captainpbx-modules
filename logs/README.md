@@ -1,6 +1,6 @@
 # Logs
 
-Module id: `logs` · version 0.1.1
+Module id: `logs` · version 1.1.0
 
 A system log viewer for platform administrators: Asterisk, web server, jobs and database logs, read through the system agent. Call details belong in Call Analytics, not here.
 

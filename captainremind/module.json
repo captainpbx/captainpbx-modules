@@ -1,11 +1,11 @@
 {
   "id": "captainremind",
   "name": "Captain Remind",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "description": "Automated reminder calls with keypad replies, a staff worklist and Reminder Analytics.",
   "implemented": true,
   "core": false,
-  "min_core_version": "1.0.1",
+  "min_core_version": "1.1.0",
   "depends": [
     "tenants",
     "asterisk",

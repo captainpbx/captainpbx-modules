@@ -1,6 +1,6 @@
 # Parking
 
-Module id: `parking` · version 0.1.1
+Module id: `parking` · version 1.1.0
 
 Call parking lots and slots. A call can be transferred to the lot, picked up by dialing or pressing the BLF key for its slot, and returns to the person who parked it (then to a destination) on timeout.
 

@@ -1,6 +1,6 @@
 # Business Hours
 
-Module id: `businesshours` · version 0.1.1
+Module id: `businesshours` · version 1.1.0
 
 Opening hours for an organization. A profile holds weekly schedules and holiday overrides and routes the call to one destination when open and another when closed. Inbound routes, IVRs and other modules pick a profile through the shared destination picker.
 

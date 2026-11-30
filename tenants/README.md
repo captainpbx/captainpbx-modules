@@ -1,6 +1,6 @@
 # Organizations
 
-Module id: `tenants` · version 1.0.1
+Module id: `tenants` · version 1.1.0
 
 Organizations (tenants): create, edit, enable and disable customer organizations, each with its own SIP domain, short code and limits. Every other module stores its rows against a tenant and Core filters by it on the server.
 

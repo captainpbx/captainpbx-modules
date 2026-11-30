@@ -1,6 +1,6 @@
 # Settings
 
-Module id: `settings` · version 1.0.1
+Module id: `settings` · version 1.1.0
 
 Platform branding and database retention, plus the maintenance page. Timezone and language are host settings and live in Captain Bridge.
 

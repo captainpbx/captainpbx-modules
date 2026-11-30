@@ -1,6 +1,6 @@
 # Captain Watch
 
-Module id: `systemwatch` · version 1.0.1
+Module id: `systemwatch` · version 1.1.0
 
 Captain Watch is the home page after sign-in: a board of widgets for system health, processes, disk, the Asterisk connection, alerts and a shared notepad. Each user arranges their own layout.
 

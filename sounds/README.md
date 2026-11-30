@@ -1,6 +1,6 @@
 # Sounds
 
-Module id: `sounds` · version 0.2.1
+Module id: `sounds` · version 1.1.0
 
 Prompts, announcements and system phrase languages for an organization. Prompts are a WAV library, announcements play a prompt then route the call, and the tenant default language picks which built-in phrases Asterisk uses.
 

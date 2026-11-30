@@ -1,6 +1,6 @@
 # Captain Trust
 
-Module id: `certs` · version 0.1.1
+Module id: `certs` · version 1.1.0
 
 Captain Trust manages the appliance TLS certificate. It keeps an inventory, generates or regenerates a self-signed certificate, imports PEM files, issues and renews ACME certificates, and deploys the active one to nginx.
 

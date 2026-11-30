@@ -1,7 +1,8 @@
 {
   "id": "captainsystem",
   "name": "Captain Bridge",
-  "version": "0.1.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "Appliance OS and root operations: timezone, language, IPv4 DHCP/static, hostname, and SMTP email.",
   "implemented": true,
   "core": false,

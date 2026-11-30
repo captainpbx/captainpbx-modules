@@ -1,7 +1,8 @@
 {
   "id": "ivr",
   "name": "IVR",
-  "version": "0.1.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "Interactive voice menus and call-flow builder with path reporting.",
   "implemented": true,
   "core": false,

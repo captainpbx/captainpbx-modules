@@ -1,6 +1,6 @@
 # Queue
 
-Module id: `queues` · version 0.1.1
+Module id: `queues` · version 1.1.0
 
 Call queues on Asterisk `app_queue`: strategies, static and dynamic agents, announcements, and the destinations a call takes when it cannot wait. Queue events are folded into fact tables that drive the live desk and the reports.
 

@@ -1,6 +1,6 @@
 # Outbound routes
 
-Module id: `outbound` · version 1.0.1
+Module id: `outbound` · version 1.1.0
 
 Outbound routes: ordered dial patterns that rewrite the number and try a sequence of trunks with failover, plus the caller ID policy for each route.
 

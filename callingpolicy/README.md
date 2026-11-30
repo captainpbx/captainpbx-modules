@@ -1,6 +1,6 @@
 # Calling Policy
 
-Module id: `callingpolicy` · version 1.0.1
+Module id: `callingpolicy` · version 1.1.0
 
 Calling Policy decides who may call whom and which outside lines they may use. Policies cover internal peers, outbound routes, destinations, feature codes, PIN and account codes, and time windows, and a usage report shows what was allowed or blocked.
 

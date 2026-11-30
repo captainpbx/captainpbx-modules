@@ -1,6 +1,6 @@
 # Music on Hold
 
-Module id: `moh` · version 0.1.1
+Module id: `moh` · version 1.1.0
 
 Music on hold classes for an organization. Each class holds WAV files that are converted to Asterisk formats on upload and compiled into `musiconhold_captain.conf`.
 

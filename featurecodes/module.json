@@ -1,7 +1,8 @@
 {
   "id": "featurecodes",
   "name": "Feature Codes",
-  "version": "1.0.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "Per-tenant feature code overrides (digits + enable) with collision checks; Core compiles tenant-*-features.",
   "implemented": true,
   "core": false,

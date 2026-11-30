@@ -1,7 +1,8 @@
 {
   "id": "onboarding",
   "name": "Onboarding",
-  "version": "1.0.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "First-login setup wizard for platform administrators.",
   "implemented": true,
   "core": false,

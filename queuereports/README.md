@@ -1,6 +1,6 @@
 # Queue Analytics
 
-Module id: `queuereports` · version 0.2.1
+Module id: `queuereports` · version 1.1.0
 
 Queue Analytics: service level, abandon rate, agent performance and trends from the fact tables written by the queues module. The catalog has 27 reports with on-screen charts and CSV, JSON and PDF export.
 

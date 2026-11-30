@@ -1,6 +1,6 @@
 # Asterisk
 
-Module id: `asterisk` · version 1.0.1
+Module id: `asterisk` · version 1.1.0
 
 The only module that talks to Asterisk directly. It owns the AMI and ARI connection settings, the per-tenant manager users, and the appliance-wide SIP settings (transports, RTP range, NAT, STUN/TURN). It also runs Sync & Apply, which turns everything other modules have saved into Asterisk configuration and reloads the right Asterisk modules.
 

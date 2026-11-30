@@ -1,7 +1,8 @@
 {
   "id": "auth",
   "name": "Captain Auth",
-  "version": "1.0.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "Identity layer: local web passwords and Captain Auth MFA (TOTP). LDAP and SSO are future modules. Not SIP secrets.",
   "implemented": true,
   "core": true,

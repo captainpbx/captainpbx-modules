@@ -1,6 +1,6 @@
 # Call Analytics
 
-Module id: `cdr` · version 1.0.1
+Module id: `cdr` · version 1.1.0
 
 Call Analytics: tenant-aware call records and reports. The event ingest service writes CDR and CEL data, and this module provides the call list, filters, MOS quality figures and the report catalog with CSV, JSON and PDF export.
 

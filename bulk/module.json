@@ -1,7 +1,8 @@
 {
   "id": "bulk",
   "name": "Captain Bulk",
-  "version": "0.1.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "Captain Bulk — Bulk Import & Export via DataPacks.",
   "implemented": true,
   "core": false,

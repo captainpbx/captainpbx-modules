@@ -1,6 +1,6 @@
 # Trunks
 
-Module id: `trunks` · version 1.0.1
+Module id: `trunks` · version 1.1.0
 
 SIP carrier trunks for an organization: credentials or IP authentication, registration, outbound proxy and NAT options, compiled to PJSIP endpoint, AOR, auth, identify and registration objects.
 

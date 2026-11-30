@@ -1,7 +1,8 @@
 {
   "id": "asterisk",
   "name": "Asterisk",
-  "version": "1.0.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "AMI/ARI appliance connection plus per-tenant AMI/ARI users. Sole owner of Asterisk sockets.",
   "implemented": true,
   "core": false,

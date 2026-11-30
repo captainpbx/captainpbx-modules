@@ -1,7 +1,8 @@
 {
   "id": "captainshield",
   "name": "Captain Shield",
-  "version": "1.0.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "Host firewall \u2014 allow/block (IP+FQDN), geo, IDS, rates, APIBAN community list via system agent.",
   "implemented": true,
   "core": false,

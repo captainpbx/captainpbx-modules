@@ -1,6 +1,6 @@
 # Paging
 
-Module id: `paging` · version 0.1.1
+Module id: `paging` · version 1.1.0
 
 Page groups and intercom. Staff can speak to many auto-answer phones or speakers at once, or announce a parked call.
 

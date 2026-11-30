@@ -1,6 +1,6 @@
 # Inbound routes
 
-Module id: `inbound` · version 1.0.1
+Module id: `inbound` · version 1.1.0
 
 Inbound routes match a DID and optionally a caller ID and send the call to a destination: an extension, IVR, queue, ring group, business-hours profile and so on.
 

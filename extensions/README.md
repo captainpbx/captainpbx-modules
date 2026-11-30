@@ -1,6 +1,6 @@
 # Extensions
 
-Module id: `extensions` · version 1.0.1
+Module id: `extensions` · version 1.1.0
 
 Extensions are the telephony identity of a person or seat. Creating one also creates the linked user and its first SIP device. This module owns the number, caller ID, voicemail switch, call forwarding, follow-me, recording policy and the extension's feature codes.
 

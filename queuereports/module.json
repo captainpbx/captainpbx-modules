@@ -1,7 +1,8 @@
 {
   "id": "queuereports",
   "name": "Queue Analytics",
-  "version": "0.2.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "Queue performance analytics: service level, abandoned, agents, charts, and export.",
   "implemented": true,
   "core": false,

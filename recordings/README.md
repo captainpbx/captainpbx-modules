@@ -1,6 +1,6 @@
 # Call recordings
 
-Module id: `recordings` · version 0.2.1
+Module id: `recordings` · version 1.1.0
 
 Call recordings: a report with summary charts, filters and playback, archive settings, and own-only playback in the portal. Whether a call is recorded is set on extensions, routes, queues, ring groups and IVRs.
 

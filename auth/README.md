@@ -1,6 +1,6 @@
 # Captain Auth
 
-Module id: `auth` · version 1.0.1
+Module id: `auth` · version 1.1.0
 
 Captain Auth: sign-in for the admin UI and the user portal. It handles local passwords, sessions, CSRF tokens, multi-factor authentication with TOTP, and per-user preferences. SIP secrets are not handled here; those belong to extensions and devices.
 

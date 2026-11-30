@@ -1,6 +1,6 @@
 # Ring groups
 
-Module id: `ringgroups` · version 0.1.1
+Module id: `ringgroups` · version 1.1.0
 
 Ring several extensions at once or in turn (ring all, hunt, memory hunt), with optional recording, music on hold, Alert-Info and an announcement, then route somewhere else on no answer.
 

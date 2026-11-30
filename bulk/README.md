@@ -1,6 +1,6 @@
 # Captain Bulk
 
-Module id: `bulk` · version 0.1.1
+Module id: `bulk` · version 1.1.0
 
 Captain Bulk: import and export configuration as spreadsheets. Each module that wants bulk support contributes a sheet (extensions, ring groups, routes and so on), and Bulk runs the import or export as a background job with progress and a log.
 

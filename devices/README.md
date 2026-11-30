@@ -1,6 +1,6 @@
 # Devices
 
-Module id: `devices` · version 1.0.1
+Module id: `devices` · version 1.1.0
 
 SIP endpoints that register to an extension: desk phones, the browser phone, mobile apps. An extension can have zero or more devices; the Extensions page creates the first one automatically, and the API allows more.
 

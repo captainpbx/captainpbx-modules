@@ -1,6 +1,6 @@
 # Feature Codes
 
-Module id: `featurecodes` · version 1.0.1
+Module id: `featurecodes` · version 1.1.0
 
 Per-tenant feature codes: star codes for voicemail, DND, forwarding, pickup, parking and so on, plus the in-call transfer keys. Admins can change the digits or turn a code off, and collisions are rejected.
 

@@ -1,7 +1,8 @@
 {
   "id": "callingpolicy",
   "name": "Calling Policy",
-  "version": "1.0.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "Who may dial whom and which outside lines — internal peers, outbound routes, destinations, feature codes, PIN, account codes, hours, and usage reports.",
   "implemented": true,
   "core": false,

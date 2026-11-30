@@ -1,7 +1,8 @@
 {
   "id": "devices",
   "name": "Devices",
-  "version": "1.0.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "SIP endpoints for an extension. Provisioned from the Extensions page. Extra devices remain allowed via API.",
   "implemented": true,
   "core": false,

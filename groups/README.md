@@ -1,6 +1,6 @@
 # Teams
 
-Module id: `groups` · version 1.0.1
+Module id: `groups` · version 1.1.0
 
 Teams inside an organization. A person can be in many teams. Teams are used for directory lists, ring and pickup targets and calling policy; they never grant permissions (roles do that).
 

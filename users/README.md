@@ -1,6 +1,6 @@
 # People
 
-Module id: `users` · version 1.0.1
+Module id: `users` · version 1.1.0
 
 People: the accounts that can sign in to the admin UI or portal, their roles and what they may see. Desk phones are created on Extensions and passwords and MFA live in Auth.
 

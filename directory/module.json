@@ -1,7 +1,8 @@
 {
   "id": "directory",
   "name": "Directory",
-  "version": "0.1.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "Contacts you can find and call: staff from Extensions, outside numbers, lists, and Favorites.",
   "implemented": true,
   "core": false,

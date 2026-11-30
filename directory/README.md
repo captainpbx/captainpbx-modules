@@ -1,6 +1,6 @@
 # Directory
 
-Module id: `directory` · version 0.1.1
+Module id: `directory` · version 1.1.0
 
 The contact directory: staff from Extensions, outside contacts, shared lists and personal favorites, with live presence. It is a read model built from other modules, not the owner of user or extension data.
 

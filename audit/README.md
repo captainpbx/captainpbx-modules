@@ -1,6 +1,6 @@
 # Captain Audit
 
-Module id: `audit` · version 1.0.1
+Module id: `audit` · version 1.1.0
 
 A record of who did what in the admin UI: creates, updates, deletes, sign-ins and sign-outs. Secrets are redacted before anything is written. The log is visible to platform administrators in System view.
 

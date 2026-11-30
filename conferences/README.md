@@ -1,6 +1,6 @@
 # Conferences
 
-Module id: `conferences` · version 0.1.1
+Module id: `conferences` · version 1.1.0
 
 Conference rooms on Asterisk ConfBridge. Rooms have PINs, a directory entry, live controls (mute, kick, lock, invite), optional mixed recording and a session report.
 

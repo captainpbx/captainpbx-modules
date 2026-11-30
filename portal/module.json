@@ -1,7 +1,8 @@
 {
   "id": "portal",
   "name": "Portal",
-  "version": "1.0.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "End-user portal: tenant-qualified login, own calls, voicemail, features, browser phone. Does not own CDR or SIP data.",
   "implemented": true,
   "core": true,

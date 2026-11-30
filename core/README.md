@@ -1,6 +1,6 @@
 # Core
 
-Module id: `core` · version 1.0.1
+Module id: `core` · version 1.1.0
 
 The first module that boots. It provides the dashboard, the header category list and the setup wizard's demo data. It cannot be disabled.
 

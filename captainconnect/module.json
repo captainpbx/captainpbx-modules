@@ -1,7 +1,7 @@
 {
   "id": "captainconnect",
   "name": "Captain Connect",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "description": "Connect your apps: call events by webhook or live stream, call control, ask-an-app call flows, live call audio, caller lookup and screen pop.",
   "implemented": true,
   "core": false,
@@ -9,7 +9,7 @@
     "apitokens",
     "cdr"
   ],
-  "min_core_version": "1.0.1",
+  "min_core_version": "1.1.0",
   "permissions": [
     "captainconnect.read",
     "captainconnect.write",

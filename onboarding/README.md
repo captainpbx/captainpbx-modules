@@ -1,6 +1,6 @@
 # Onboarding
 
-Module id: `onboarding` · version 1.0.1
+Module id: `onboarding` · version 1.1.0
 
 The first-login setup wizard for platform administrators. It retires the seed account, applies the firewall (or reminds you later), creates the first organization and optionally the first extension.
 

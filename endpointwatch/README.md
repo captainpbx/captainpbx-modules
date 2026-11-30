@@ -1,6 +1,6 @@
 # EndpointWatch
 
-Module id: `endpointwatch` · version 1.0.1
+Module id: `endpointwatch` · version 1.1.0
 
 Registration monitoring for an organization's phones and trunks: who is registered, round-trip time, flapping, and location by ASN, with configurable alerts.
 

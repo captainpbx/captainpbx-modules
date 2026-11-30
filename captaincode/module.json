@@ -1,12 +1,12 @@
 {
   "id": "captaincode",
   "name": "Captain Code",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "description": "Emergency Code Manager: emergency codes by phone, overhead paging and call-outs with keypad responses, live incidents and incident reports.",
   "implemented": true,
   "core": false,
   "depends": ["paging", "ringgroups", "extensions", "sounds"],
-  "min_core_version": "1.0.1",
+  "min_core_version": "1.1.0",
   "permissions": [
     "captaincode.read",
     "captaincode.write",

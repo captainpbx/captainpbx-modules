@@ -1,6 +1,6 @@
 # WebRTC
 
-Module id: `webrtc` · version 1.0.1
+Module id: `webrtc` · version 1.1.0
 
 Platform settings for the browser phone: the secure WebSocket path from nginx to Asterisk, ICE servers, and the session API the portal softphone uses to register.
 

@@ -1,6 +1,6 @@
 # System
 
-Module id: `system` · version 1.0.1
+Module id: `system` · version 1.1.0
 
 System health and the Update Center. Health shows Asterisk, MariaDB, Redis, Nginx, PHP-FPM, disk, memory and CPU. The Update Center checks the signed module channel, installs or rolls back module packages, and applies Debian package updates.
 

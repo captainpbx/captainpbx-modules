@@ -1,6 +1,6 @@
 # Voicemail
 
-Module id: `voicemail` · version 1.0.1
+Module id: `voicemail` · version 1.1.0
 
 Voicemail: mailboxes, PINs, greetings, voicemail-to-email and message waiting lights, plus a tenant-wide report for administrators. Voicemail is switched on per extension.
 

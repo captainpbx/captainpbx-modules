@@ -1,6 +1,6 @@
 # Captain AI
 
-Module id: `captainai` · version 0.1.1
+Module id: `captainai` · version 1.1.0
 
 Captain AI adds transcription, sentiment and summaries on top of call recordings and voicemail. A platform administrator connects one or more speech-to-text or language model providers and sets usage caps; each organization then decides what to enable.
 

@@ -1,7 +1,8 @@
 {
   "id": "logs",
   "name": "Logs",
-  "version": "0.1.1",
+  "version": "1.1.0",
+  "min_core_version": "1.1.0",
   "description": "Platform system log viewer via System Agent (Asterisk, web, jobs, database). Not shown in tenant view — use CDR for call detail.",
   "implemented": true,
   "core": false,

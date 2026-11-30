@@ -1,6 +1,6 @@
 # Queue Command Center
 
-Module id: `queuecommand` · version 0.1.1
+Module id: `queuecommand` · version 1.1.0
 
 The live queue desk and wallboard. Agents see their own queues; supervisors see the queues they supervise and can listen, whisper or barge.
 
