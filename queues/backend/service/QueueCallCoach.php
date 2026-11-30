@@ -9,7 +9,7 @@ use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
 use CaptainPbx\CaptainCore\Logging\AppLogger;
 use CaptainPbx\CaptainCore\Telephony\DeviceDirectory;
-use CaptainPbx\Modules\Queues\Port\CallCoach;
+use CaptainPbx\CaptainCore\Queue\CallCoach;
 
 final class QueueCallCoach implements CallCoach
 {

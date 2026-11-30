@@ -7,9 +7,9 @@ namespace CaptainPbx\Modules\Portal\Http;
 use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\CaptainCore\Security\CsrfTokenManager;
+use CaptainPbx\CaptainCore\Security\UserSessionGate;
 use CaptainPbx\CaptainCore\Telephony\ExtensionSelfService;
 use CaptainPbx\CaptainCore\Telephony\SoftphoneBootstrap;
-use CaptainPbx\Modules\Auth\Service\AuthService;
 use CaptainPbx\Modules\Portal\Service\PortalHandoffService;
 use CaptainPbx\Modules\Portal\Service\PortalHomeService;
 use CaptainPbx\Modules\Portal\Service\PortalLoginService;
@@ -28,7 +28,7 @@ final class PortalController
         private readonly Authorizer $authorizer,
         private readonly AuthSession $session,
         private readonly CsrfTokenManager $csrf,
-        private readonly AuthService $auth,
+        private readonly UserSessionGate $auth,
     ) {
     }
 

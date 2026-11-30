@@ -26,6 +26,7 @@ use CaptainPbx\CaptainCore\Security\PasswordHasher;
 use CaptainPbx\CaptainCore\Security\PasswordAuthenticator;
 use CaptainPbx\CaptainCore\Security\PermissionResolver;
 use CaptainPbx\CaptainCore\Security\UserIdentityDirectory;
+use CaptainPbx\CaptainCore\Security\UserSessionGate;
 use CaptainPbx\CaptainCore\Security\RateLimitedException;
 use CaptainPbx\CaptainCore\Ops\IntrusionBan;
 use CaptainPbx\CaptainCore\Tenancy\TenantAccessList;
@@ -37,7 +38,7 @@ use CaptainPbx\Modules\Auth\Account\LoginResolver;
 use CaptainPbx\Modules\Auth\Identity\LocalPasswordProvider;
 use Symfony\Component\HttpFoundation\Request;
 
-final class AuthService implements AccountProvisioner, IdentityRefresher, PasswordAuthenticator
+final class AuthService implements AccountProvisioner, IdentityRefresher, PasswordAuthenticator, UserSessionGate
 {
     public function __construct(
         private readonly AccountRepository $accounts,

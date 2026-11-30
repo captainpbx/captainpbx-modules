@@ -10,10 +10,10 @@ use CaptainPbx\CaptainCore\Security\AuthenticationException;
 use CaptainPbx\CaptainCore\Security\IdentityRefresher;
 use CaptainPbx\CaptainCore\Security\PasswordAuthenticator;
 use CaptainPbx\CaptainCore\Security\UserExtensionScope;
+use CaptainPbx\CaptainCore\Security\UserSessionGate;
 use CaptainPbx\CaptainCore\Tenancy\TenantAccessList;
 use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
 use CaptainPbx\CaptainCore\Tenancy\TenantSelection;
-use CaptainPbx\Modules\Auth\Service\AuthService;
 use Symfony\Component\HttpFoundation\Request;
 
 final class PortalLoginService
@@ -26,7 +26,7 @@ final class PortalLoginService
         private readonly TenantSelection $selection,
         private readonly IdentityRefresher $identities,
         private readonly AuthSession $session,
-        private readonly AuthService $auth,
+        private readonly UserSessionGate $auth,
     ) {
     }
 

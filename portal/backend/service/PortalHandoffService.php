@@ -16,8 +16,8 @@ use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\CaptainCore\Security\LinkedUserDirectory;
 use CaptainPbx\CaptainCore\Security\PortalHandoff;
+use CaptainPbx\CaptainCore\Security\UserSessionGate;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
-use CaptainPbx\Modules\Auth\Service\AuthService;
 
 /**
  * One-time admin→portal open. Ticket is random; only SHA-256 is stored in MariaDB.
@@ -33,7 +33,7 @@ final class PortalHandoffService implements PortalHandoff
         private readonly CurrentTenant $current,
         private readonly RecordsFactory $factory,
         private readonly LinkedUserDirectory $linkedUsers,
-        private readonly AuthService $auth,
+        private readonly UserSessionGate $auth,
         private readonly AuditHook $audit,
         private readonly Connection $db,
         private readonly Clock $clock,

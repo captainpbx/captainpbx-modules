@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace CaptainPbx\Modules\Queues\Service;
 
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
-use CaptainPbx\Modules\Queues\Port\CallCoach;
+use CaptainPbx\CaptainCore\Queue\CallCoach;
 
 final class NullCallCoach implements CallCoach
 {

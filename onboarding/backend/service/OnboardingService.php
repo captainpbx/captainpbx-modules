@@ -11,16 +11,18 @@ use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
 use CaptainPbx\CaptainCore\Http\ConflictException;
 use CaptainPbx\CaptainCore\I18n\Catalog;
 use CaptainPbx\CaptainCore\Security\AccessDeniedException;
+use CaptainPbx\CaptainCore\Ops\OperatorFirewall;
 use CaptainPbx\CaptainCore\Security\AccountDirectory;
+use CaptainPbx\CaptainCore\Security\AccountPreferences;
+use CaptainPbx\CaptainCore\Security\AccountProvisioner;
 use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\CaptainCore\Security\CsrfTokenManager;
-use CaptainPbx\Modules\Auth\Service\AuthService;
-use CaptainPbx\Modules\Auth\Service\PreferenceService;
-use CaptainPbx\Modules\CaptainShield\Service\FirewallService;
+use CaptainPbx\CaptainCore\Security\IdentityRefresher;
+use CaptainPbx\CaptainCore\Security\PasswordAuthenticator;
+use CaptainPbx\CaptainCore\Tenancy\TenantSelection;
 use CaptainPbx\Modules\Onboarding\LicenseText;
 use CaptainPbx\Modules\Onboarding\Module;
-use CaptainPbx\Modules\Tenants\Service\TenantService;
 use DateTimeZone;
 use Exception;
 use Symfony\Component\HttpFoundation\Request;
@@ -32,11 +34,13 @@ final class OnboardingService
         private readonly RecordsFactory $factory,
         private readonly AuthSession $session,
         private readonly Authorizer $authorizer,
-        private readonly AuthService $auth,
+        private readonly AccountProvisioner $provisioner,
+        private readonly PasswordAuthenticator $authenticator,
         private readonly AccountDirectory $accounts,
-        private readonly FirewallService $firewall,
-        private readonly TenantService $tenants,
-        private readonly PreferenceService $preferences,
+        private readonly OperatorFirewall $firewall,
+        private readonly TenantSelection $tenantSelection,
+        private readonly IdentityRefresher $identityRefresher,
+        private readonly AccountPreferences $preferences,
         private readonly Catalog $i18n,
         private readonly CsrfTokenManager $csrf,
         private readonly Clock $clock,
@@ -260,14 +264,14 @@ final class OnboardingService
             throw new ValidationException($errors);
         }
 
-        $this->auth->createPlatformAdmin($username, $email, $password);
+        $this->provisioner->createPlatformAdmin($username, $email, $password);
 
         $seed = $this->accounts->findByLogin(Module::SEED_USERNAME);
         if ($seed !== null && (string) ($seed['status'] ?? '') === 'active') {
-            $this->auth->setAccountStatus((string) $seed['id'], 'disabled');
+            $this->provisioner->setAccountStatus((string) $seed['id'], 'disabled');
         }
 
-        $user = $this->auth->login($request, $username, $password);
+        $user = $this->authenticator->login($request, $username, $password);
         $this->patchState(['seed_retired_at' => $this->now()]);
 
         return [
@@ -417,13 +421,14 @@ final class OnboardingService
         // not block sign-in. The operator can run it again after login.
         $this->patchState(['completed_at' => $this->now()]);
         try {
-            $this->tenants->select(null);
+            $this->tenantSelection->select(null);
+            $this->identityRefresher->refreshIdentity(null);
         } catch (Throwable) {
             // Finish still succeeds; the operator signs in again on the login page.
         }
 
         $onboarding = $this->status();
-        $this->auth->logout();
+        $this->authenticator->logout();
 
         return [
             'onboarding' => $onboarding,

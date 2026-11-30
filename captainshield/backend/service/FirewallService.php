@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\CaptainShield\Service;
 
+use CaptainPbx\CaptainCore\Ops\OperatorFirewall;
 use CaptainPbx\CaptainCore\Config\ApplyState;
 use CaptainPbx\CaptainCore\Database\Audit\AuditEvent;
 use CaptainPbx\CaptainCore\Database\Audit\AuditHook;
@@ -28,7 +29,7 @@ use Throwable;
  * under {CAPTAIN_DATADIR}/captainshield/desired/; captain-system-agent applies it as root.
  * Design notes: https://github.com/captainpbx/captainpbx-distro/blob/master/shield.md
  */
-final class FirewallService
+final class FirewallService implements OperatorFirewall
 {
     private const CIDR_RE = '/^(?:(?:\d{1,3}\.){3}\d{1,3})(?:\/(?:3[0-2]|[12]?\d))?$|(?:[0-9a-fA-F:]+)(?:\/(?:12[0-8]|1[01]\d|[1-9]?\d))?$/';
     private const FQDN_RE = '/^(?=.{1,253}$)(?!-)[a-zA-Z0-9-]{1,63}(?<!-)(?:\.(?!-)[a-zA-Z0-9-]{1,63}(?<!-))+$/';

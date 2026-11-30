@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\Auth\Service;
 
+use CaptainPbx\CaptainCore\Security\AccountPreferences;
 use CaptainPbx\Modules\Auth\Account\PreferenceRepository;
 use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
 use CaptainPbx\CaptainCore\I18n\Catalog;
@@ -15,7 +16,7 @@ use CaptainPbx\CaptainCore\Security\UserIdentityDirectory;
  * Portal home tiles use portal_home_layout; Phone tiles use portal_phone_layout.
  * Never reuse SystemWatch / admin dashboard keys for either.
  */
-final class PreferenceService
+final class PreferenceService implements AccountPreferences
 {
     public const THEMES = ['light', 'dark', 'system'];
 

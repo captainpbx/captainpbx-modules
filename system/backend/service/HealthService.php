@@ -6,12 +6,12 @@ namespace CaptainPbx\Modules\System\Service;
 
 use CaptainPbx\CaptainCore\Asterisk\AmiClient;
 use CaptainPbx\CaptainCore\Asterisk\AriClient;
+use CaptainPbx\CaptainCore\Asterisk\AsteriskOperations;
 use CaptainPbx\CaptainCore\Database\Connection;
 use CaptainPbx\CaptainCore\Events\EventManager;
 use CaptainPbx\CaptainCore\Notification\PlatformHealthAlert;
 use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Security\Authorizer;
-use CaptainPbx\Modules\Asterisk\Service\AsteriskService;
 use Traversable;
 
 final class HealthService
@@ -29,7 +29,7 @@ final class HealthService
         private readonly EventManager $events,
         private readonly Authorizer $authorizer,
         private readonly AuthSession $session,
-        private readonly AsteriskService $asterisk,
+        private readonly AsteriskOperations $asterisk,
         iterable $platformHealthAlerts,
     ) {
         $list = [];

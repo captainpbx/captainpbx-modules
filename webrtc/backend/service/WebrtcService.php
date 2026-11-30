@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\Webrtc\Service;
 
+use CaptainPbx\CaptainCore\Asterisk\AsteriskOperations;
 use CaptainPbx\CaptainCore\Asterisk\EndpointName;
 use CaptainPbx\CaptainCore\Config\ApplyState;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
@@ -19,7 +20,6 @@ use CaptainPbx\CaptainCore\Telephony\BrowserIceServers;
 use CaptainPbx\CaptainCore\Telephony\DeviceDirectory;
 use CaptainPbx\CaptainCore\Telephony\ExtensionLookup;
 use CaptainPbx\CaptainCore\Telephony\SoftphoneBootstrap;
-use CaptainPbx\Modules\Asterisk\Service\AsteriskService;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Throwable;
 
@@ -36,7 +36,7 @@ final class WebrtcService implements SoftphoneBootstrap
         private readonly WebrtcSettingsStore $settings,
         private readonly BrowserIceServers $ice,
         private readonly ApplyState $applyState,
-        private readonly AsteriskService $asterisk,
+        private readonly AsteriskOperations $asterisk,
         private readonly RequestStack $requests,
         private readonly TenantMediaPaths $paths,
     ) {

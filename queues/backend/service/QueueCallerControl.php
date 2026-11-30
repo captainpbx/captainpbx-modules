@@ -15,7 +15,7 @@ use CaptainPbx\CaptainCore\Queue\QueueMembership;
 use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
 use CaptainPbx\CaptainCore\Telephony\DeviceDirectory;
 use CaptainPbx\CaptainCore\Telephony\ExtensionLookup;
-use CaptainPbx\Modules\Queues\Port\CallerControl;
+use CaptainPbx\CaptainCore\Queue\CallerControl;
 
 /**
  * Supervisor waiting-list drag-reorder and force-assign via AMI.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\Asterisk\Service;
 
+use CaptainPbx\CaptainCore\Asterisk\AsteriskOperations;
 use CaptainPbx\CaptainCore\Asterisk\AmiClient;
 use CaptainPbx\CaptainCore\Asterisk\AriClient;
 use CaptainPbx\CaptainCore\Asterisk\PjsipObjectInventory;
@@ -22,7 +23,7 @@ use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\CaptainCore\Security\SecretBox;
 use CaptainPbx\Modules\Asterisk\Repository\SettingsRepository;
 
-final class AsteriskService
+final class AsteriskService implements AsteriskOperations
 {
     public const AMI_DOWN_DEDUPE = 'asterisk.ami.not_connected';
 

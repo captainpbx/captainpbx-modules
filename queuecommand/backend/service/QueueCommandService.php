@@ -13,8 +13,8 @@ use CaptainPbx\CaptainCore\Queue\QueueMembership;
 use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
-use CaptainPbx\Modules\Queues\Port\CallCoach;
-use CaptainPbx\Modules\Queues\Port\CallerControl;
+use CaptainPbx\CaptainCore\Queue\CallCoach;
+use CaptainPbx\CaptainCore\Queue\CallerControl;
 
 /**
  * Live desk. Membership actions via QueueMembership; coach / caller control via ports.
