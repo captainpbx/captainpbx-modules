@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CaptainPbx\Modules\Auth\Http;
 
 use CaptainPbx\CaptainCore\Security\CsrfTokenManager;
+use CaptainPbx\CaptainCore\Security\PortalReadonly;
 use CaptainPbx\Modules\Auth\Identity\IdentityProviderCatalog;
 use CaptainPbx\Modules\Auth\Service\AuthService;
 use CaptainPbx\Modules\Auth\Service\PreferenceService;
@@ -19,6 +20,7 @@ final class AuthController
         private readonly PreferenceService $preferences,
         private readonly CsrfTokenManager $csrf,
         private readonly IdentityProviderCatalog $providers,
+        private readonly PortalReadonly $portalReadonly,
     ) {
     }
 
@@ -32,7 +34,7 @@ final class AuthController
     public function me(): JsonResponse
     {
         return new JsonResponse([
-            'user' => $this->auth->me(),
+            'user' => $this->portalReadonly->annotate($this->auth->me()),
             'preferences' => $this->preferences->get(),
             'mfa' => $this->auth->mfaSessionFlags(),
         ]);

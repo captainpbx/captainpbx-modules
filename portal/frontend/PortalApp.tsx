@@ -8,7 +8,7 @@ import { UserProfile } from '@captaincore/UserProfile';
 import { PortalPluginWidgets } from '@captaincore/plugins';
 import { PortalBanner as EmergencyBanner } from '@modules/captaincode/frontend/PortalBanner';
 import { ScreenPopCard } from '@modules/captainconnect/frontend/ScreenPopCard';
-import { Alert, BootSplash, useToast } from '@captaincore/ui';
+import { Alert, BootSplash, useToast, ViewOnlyProvider } from '@captaincore/ui';
 import { PortalDirectoryPage } from '@modules/directory/frontend/PortalDirectoryPage';
 import { ParkedCallsPanel } from '@modules/parking/frontend/ParkedCallsPanel';
 import { IncomingCallCard } from './IncomingCallCard';
@@ -182,12 +182,12 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
   }, [home, current, onGo]);
 
   useEffect(() => {
-    if (startedPhone.current || !home?.extension) {
+    if (user.portal_readonly || startedPhone.current || !home?.extension) {
       return;
     }
     startedPhone.current = true;
     void phone.enable();
-  }, [home?.extension, phone]);
+  }, [home?.extension, phone, user.portal_readonly]);
 
   async function patchFeatures(patch: Partial<PortalExtension>): Promise<void> {
     const res = await api('PATCH', '/api/v1/portal/features', patch as Record<string, unknown>);
@@ -381,6 +381,9 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
           calls={parked.calls}
           pickupBusy={pickupBusy}
           onPickup={(slot) => {
+            if (user.portal_readonly) {
+              return;
+            }
             void (async () => {
               setPickupBusy(true);
               try {
@@ -400,10 +403,19 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
 }
 
 export function PortalApp(props: Props) {
+  const t = useT('portal');
   const [dnd, setDnd] = useState(false);
+  const locked = props.user.portal_readonly === true;
   return (
-    <PortalPhoneProvider dnd={dnd}>
-      <PortalChrome {...props} onDnd={setDnd} />
-    </PortalPhoneProvider>
+    <ViewOnlyProvider value={locked}>
+      {locked ? (
+        <p className="view-only-banner" role="status">
+          {t('banner.viewOnly')}
+        </p>
+      ) : null}
+      <PortalPhoneProvider dnd={dnd}>
+        <PortalChrome {...props} onDnd={setDnd} />
+      </PortalPhoneProvider>
+    </ViewOnlyProvider>
   );
 }

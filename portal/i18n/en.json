@@ -1,5 +1,6 @@
 {
   "title": "Portal",
+  "banner.viewOnly": "View only. You can browse and play recordings. Calling, saving, and deleting are turned off.",
   "page.home": "Home",
   "page.phone": "Phone",
   "page.calls": "Calls",

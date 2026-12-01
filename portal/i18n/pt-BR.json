@@ -1,5 +1,6 @@
 {
   "title": "Portal",
+  "banner.viewOnly": "Somente leitura. Você pode navegar e reproduzir gravações. Ligar, salvar e excluir estão desligados.",
   "page.home": "Início",
   "page.phone": "Telefone",
   "page.calls": "Chamadas",

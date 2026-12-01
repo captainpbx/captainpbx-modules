@@ -107,7 +107,7 @@ export function PortalRecordingsPage() {
               )}
               {recordingPlayable(row) ? (
                 <div className="portal-rec-actions">
-                  <Button type="button" variant="secondary" onClick={() => void download(row)}>
+                  <Button type="button" variant="secondary" viewOk onClick={() => void download(row)}>
                     {t('rec.download')}
                   </Button>
                 </div>

@@ -1,5 +1,6 @@
 {
   "title": "Portal",
+  "banner.viewOnly": "Solo lectura. Puede consultar y reproducir grabaciones. Llamar, guardar y borrar están desactivados.",
   "page.home": "Inicio",
   "page.phone": "Teléfono",
   "page.calls": "Llamadas",

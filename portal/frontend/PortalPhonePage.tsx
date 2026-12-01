@@ -1,7 +1,7 @@
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, AudioPlayer, Badge, Button, EmptyState, Page, useToast } from '@captaincore/ui';
+import { Alert, AudioPlayer, Badge, Button, EmptyState, Page, useToast, useViewOnly } from '@captaincore/ui';
 import { IconHeadset } from '@captaincore/icons';
 import { LimitsHelp, capsFromApi, DEFAULT_DIR_CAPS, fillLimits, type DirCaps } from '@modules/directory/frontend/LimitsHelp';
 import '@modules/directory/frontend/directory.css';
@@ -508,6 +508,7 @@ function PadTile({
   onMove: (e: ReactPointerEvent<HTMLElement>) => void;
 }) {
   const t = useT('portal');
+  const viewOnly = useViewOnly();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dirHits, setDirHits] = useState<PadDirContact[]>([]);
   const idle = !inCall && !connected;
@@ -665,7 +666,7 @@ function PadTile({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [digits, inCall, connected, live, idle, hits, onDial, onDigits, onDtmf]);
 
-  const canCall = live && resolveDialNumber() !== '';
+  const canCall = live && !viewOnly && resolveDialNumber() !== '';
 
   return (
     <>
@@ -774,7 +775,7 @@ function PadTile({
               {t('phone.hangup')}
             </button>
           ) : (
-            <button type="button" className="portal-phone-call" disabled={!canCall} onClick={() => dialNow()}>
+            <button type="button" className="portal-phone-call" disabled={!canCall || viewOnly} onClick={() => dialNow()}>
               {t('phone.call')}
             </button>
           )}

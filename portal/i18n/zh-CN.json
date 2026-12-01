@@ -1,5 +1,6 @@
 {
   "title": "门户",
+  "banner.viewOnly": "只读。您可以浏览并播放录音。呼叫、保存和删除已关闭。",
   "page.home": "首页",
   "page.phone": "电话",
   "page.calls": "通话",

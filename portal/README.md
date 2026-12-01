@@ -9,6 +9,7 @@ The end-user portal: sign in with an organization-qualified login and see your o
 - The portal never shows another user's voicemail or recordings, whatever the role.
 - Call history and voicemail come from the cdr and voicemail modules; this module owns no call data.
 - Admins can hand off to a user's portal session from Extensions.
+- Set `CAPTAIN_PORTAL_READONLY=1` on a public demo appliance to allow view and play only (no call, save, or delete). Admin sign-in is unchanged.
 
 ## Where it shows up
 

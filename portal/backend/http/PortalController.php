@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CaptainPbx\Modules\Portal\Http;
 
 use CaptainPbx\CaptainCore\Security\AuthSession;
+use CaptainPbx\CaptainCore\Security\PortalReadonly;
 use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\CaptainCore\Security\CsrfTokenManager;
 use CaptainPbx\CaptainCore\Security\UserSessionGate;
@@ -29,6 +30,7 @@ final class PortalController
         private readonly AuthSession $session,
         private readonly CsrfTokenManager $csrf,
         private readonly UserSessionGate $auth,
+        private readonly PortalReadonly $portalReadonly,
     ) {
     }
 
@@ -38,7 +40,7 @@ final class PortalController
         $user = $this->login->login($request, $request->toArray());
 
         return new JsonResponse([
-            'user' => $user,
+            'user' => $this->portalReadonly->annotate($user),
             'csrf' => $this->csrf->token(),
             'mfa' => $this->auth->mfaSessionFlags(),
         ]);
@@ -51,7 +53,7 @@ final class PortalController
         $user = $this->handoff->consume($ticket);
 
         return new JsonResponse([
-            'user' => $user,
+            'user' => $this->portalReadonly->annotate($user),
             'csrf' => $this->csrf->token(),
             'mfa' => $this->auth->mfaSessionFlags(),
         ]);

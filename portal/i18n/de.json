@@ -1,5 +1,6 @@
 {
   "title": "Portal",
+  "banner.viewOnly": "Nur Ansicht. Sie können durchsehen und Aufnahmen abspielen. Anrufen, Speichern und Löschen sind ausgeschaltet.",
   "page.home": "Start",
   "page.phone": "Telefon",
   "page.calls": "Anrufe",

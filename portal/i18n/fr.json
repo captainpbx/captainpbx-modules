@@ -1,5 +1,6 @@
 {
   "title": "Portal",
+  "banner.viewOnly": "Lecture seule. Vous pouvez parcourir et écouter les enregistrements. Appel, enregistrement et suppression sont désactivés.",
   "page.home": "Accueil",
   "page.phone": "Téléphone",
   "page.calls": "Appels",
