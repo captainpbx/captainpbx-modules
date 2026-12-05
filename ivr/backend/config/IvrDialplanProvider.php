@@ -157,6 +157,34 @@ final class IvrDialplanProvider implements DialplanProvider
                 continue;
             }
 
+            if ($kind === 'ai') {
+                $edges = $edgesByFrom[$id] ?? [];
+                $else = $this->edgeTarget($edges, 'else');
+                $blocked = $this->edgeTarget($edges, 'blocked') ?? $else;
+                $finished = $this->edgeTarget($edges, 'finished');
+                $agent = strtolower(preg_replace('/[^0-9A-Za-z]/', '', (string) ($config['destination_id'] ?? '')) ?? '');
+                $agentCtx = EndpointName::aiAgent($slug, $agent);
+                $go = fn (?string $to): string => $to !== null && isset($nodes[$to]) ? $this->nodeExt($to) . ',1' : '';
+                $body .= " same => n,Set(CAPTAIN_AI_RESULT=else)\n";
+                $body .= " same => n,Set(CAPTAIN_AI_REASON=agent_gone)\n";
+                // Checked on every call: an agent deleted or switched off after Apply goes to Else.
+                $body .= ' same => n,GosubIf($[${DIALPLAN_EXISTS(' . $agentCtx . ',run,1)}]?' . $agentCtx . ",run,1)\n";
+                $body .= ' same => n,' . $this->userEvent('ai_${CAPTAIN_AI_RESULT}', '${CAPTAIN_AI_REASON}') . "\n";
+                if ($go($finished) !== '') {
+                    $body .= ' same => n,GotoIf($["${CAPTAIN_AI_RESULT}" = "finished"]?' . $go($finished) . ")\n";
+                } else {
+                    $body .= ' same => n,ExecIf($["${CAPTAIN_AI_RESULT}" = "finished"]?Hangup())' . "\n";
+                }
+                if ($go($blocked) !== '') {
+                    $body .= ' same => n,GotoIf($["${CAPTAIN_AI_RESULT}" = "blocked"]?' . $go($blocked) . ")\n";
+                }
+                if ($go($else) !== '') {
+                    $body .= ' same => n,Goto(' . $go($else) . ")\n";
+                }
+                $body .= " same => n,Hangup()\n";
+                continue;
+            }
+
             if ($kind === 'hangup') {
                 $body .= ' same => n,' . $this->userEvent('exit', 'hangup') . "\n";
                 $body .= " same => n,Hangup()\n";

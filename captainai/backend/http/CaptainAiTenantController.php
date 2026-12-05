@@ -10,6 +10,7 @@ use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
 use CaptainPbx\Modules\CaptainAi\Service\CaptainAiInsightsService;
 use CaptainPbx\Modules\CaptainAi\Service\CaptainAiTenantService;
+use CaptainPbx\Modules\CaptainAi\Service\CaptainAiUsageService;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -22,6 +23,7 @@ final class CaptainAiTenantController
         private readonly CaptainAiTenantService $tenant,
         private readonly CaptainAiInsightsService $insights,
         private readonly TranscriptLookup $transcripts,
+        private readonly CaptainAiUsageService $usage,
         private readonly CurrentTenant $current,
         private readonly Authorizer $authorizer,
         private readonly AuthSession $session,
@@ -162,6 +164,32 @@ final class CaptainAiTenantController
             $request->query->getString('sentiment') ?: null,
             $request->query->getString('status') ?: null,
         ));
+    }
+
+    #[Route('/api/v1/captainai/tenant/usage', methods: ['GET'], priority: 20)]
+    public function usage(Request $request): JsonResponse
+    {
+        $this->auth();
+        $tenantId = $this->tenant->entitledTenantId();
+
+        return new JsonResponse($this->usage->report(
+            $tenantId,
+            $request->query->all(),
+            (int) $request->query->get('page', 1),
+            (int) $request->query->get('per_page', 50),
+        ));
+    }
+
+    #[Route('/api/v1/captainai/tenant/usage.csv', methods: ['GET'], priority: 25)]
+    public function usageCsv(Request $request): Response
+    {
+        $this->auth();
+
+        return new Response($this->usage->csv($this->tenant->entitledTenantId(), $request->query->all()), 200, [
+            'Content-Type' => 'text/csv; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="ai-usage.csv"',
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     /** Transcript lookup used by playback surfaces. */

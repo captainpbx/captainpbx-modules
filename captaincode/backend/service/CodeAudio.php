@@ -7,6 +7,7 @@ namespace CaptainPbx\Modules\CaptainCode\Service;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Media\SpeechSynthesizer;
+use CaptainPbx\CaptainCore\Media\SpeechUsageSource;
 use CaptainPbx\CaptainCore\Media\TenantMediaPaths;
 use CaptainPbx\CaptainCore\Telephony\PromptLookup;
 
@@ -219,7 +220,8 @@ final class CodeAudio
             return null;
         }
         try {
-            if (!$this->speech->synthesize((string) $ctx->tenantId(), $text, $voice, $wav)) {
+            $speech = $this->speech instanceof SpeechUsageSource ? $this->speech->forSource('captaincode', 'speech_clip', $hash) : $this->speech;
+            if (!$speech->synthesize((string) $ctx->tenantId(), $text, $voice, $wav)) {
                 return null;
             }
         } catch (\Throwable) {

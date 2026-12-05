@@ -14,7 +14,7 @@ final class CaptainAiInsightsService
     public function __construct(
         private readonly RecordsFactory $factory,
         private readonly CaptainAiPolicy $policy,
-        private readonly CaptainAiRedis $redis,
+        private readonly CaptainAiUsageService $usage,
         private readonly CurrentTenant $current,
         private readonly CaptainAiTenantService $tenant,
         private readonly CaptainAiOwnerResolver $owners,
@@ -82,7 +82,6 @@ final class CaptainAiInsightsService
         $tenantId = $this->requireEntitled();
         $ctx = TenantContext::forTenant($tenantId);
         $period = gmdate('Ym');
-        $usage = $this->redis->usageSnapshot($tenantId, $period);
         $ent = $this->policy->entitlement($tenantId);
         $capSec = max(0, (int) ($ent['monthly_minute_cap'] ?? 0) * 60);
 
@@ -114,7 +113,7 @@ final class CaptainAiInsightsService
         }
 
         $kpis = [
-            'usage_seconds' => max($usage['used'], $usage['reserved']),
+            'usage_seconds' => $this->usage->usedSeconds($tenantId),
             'cap_seconds' => $capSec,
             'completed' => count(array_filter($all, static fn (array $c): bool => ($c['status'] ?? '') === 'complete')),
             'total' => count($all),

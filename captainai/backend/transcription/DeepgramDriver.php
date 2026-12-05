@@ -62,6 +62,7 @@ final class DeepgramDriver implements AiSttDriver
         ]);
         $resp = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $sent = (int) curl_getinfo($ch, CURLINFO_SIZE_UPLOAD) > 0;
         $err = curl_error($ch);
         curl_close($ch);
         if (!is_string($resp) || $code < 200 || $code >= 300) {
@@ -69,6 +70,8 @@ final class DeepgramDriver implements AiSttDriver
                 'success' => false,
                 'utterances' => [],
                 'usage_seconds' => $usageSeconds,
+                // A request that was sent but never answered may still be charged.
+                'maybe_billed' => ($code === 0 && $sent) || ($code >= 200 && $code < 300),
                 'error' => $err !== '' ? $err : ('Deepgram HTTP ' . $code . ' ' . (is_string($resp) ? substr($resp, 0, 200) : '')),
             ];
         }
@@ -76,7 +79,7 @@ final class DeepgramDriver implements AiSttDriver
             /** @var array<string, mixed> $json */
             $json = json_decode($resp, true, 512, JSON_THROW_ON_ERROR);
         } catch (\Throwable $e) {
-            return ['success' => false, 'utterances' => [], 'usage_seconds' => $usageSeconds, 'error' => $e->getMessage()];
+            return ['success' => false, 'utterances' => [], 'usage_seconds' => $usageSeconds, 'maybe_billed' => true, 'error' => $e->getMessage()];
         }
 
         $utterances = $this->mapUtterances($json, $multichannel);
@@ -103,6 +106,7 @@ final class DeepgramDriver implements AiSttDriver
             'success' => true,
             'utterances' => $utterances,
             'usage_seconds' => max(1, $dgDuration),
+            'request_id' => is_string($json['metadata']['request_id'] ?? null) ? $json['metadata']['request_id'] : null,
             'sentiment_overall' => $this->overallFromUtterances($utterances),
             'summary' => $this->extractSummary($json),
             'raw' => $json,

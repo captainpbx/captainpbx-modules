@@ -1,0 +1,44 @@
+module: captainai
+version: "005"
+name: usage_records
+tables:
+  captainai_usage_records:
+    kind: TENANT
+    columns:
+      request_key: { type: string, length: 96 }
+      period: { type: string, length: 8 }
+      occurred_at: { type: datetime }
+      feature: { type: string, length: 24 }
+      unit: { type: string, length: 16 }
+      quantity: { type: integer, default: 0 }
+      cap_seconds: { type: integer, default: 0 }
+      estimated: { type: boolean, default: false }
+      result: { type: string, length: 16 }
+      vendor: { type: string, length: 32, default: "" }
+      model: { type: string, length: 64, default: "" }
+      key_owner: { type: string, length: 16, default: "platform" }
+      vendor_request_id: { type: string, length: 96, nullable: true }
+      cost_micros: { type: integer, nullable: true }
+      currency: { type: string, length: 3, default: "" }
+      source_module: { type: string, length: 32, default: "" }
+      source_type: { type: string, length: 32, default: "" }
+      source_id: { type: string, length: 64, default: "" }
+      linkedid: { type: string, length: 64, nullable: true }
+      user_id: { type: ulid, nullable: true }
+      agent_id: { type: ulid, nullable: true }
+    unique:
+      - [tenant_id, request_key]
+    indexes:
+      - [tenant_id, period]
+      - [tenant_id, occurred_at]
+      - [period]
+alter:
+  - table: captainai_jobs
+    add:
+      reserved_seconds: { type: integer, nullable: true }
+      kind: { type: string, length: 16, nullable: true }
+  - table: captainai_vendors
+    add:
+      price_minute_micros: { type: integer, nullable: true }
+      price_kchar_micros: { type: integer, nullable: true }
+      currency: { type: string, length: 3, nullable: true }

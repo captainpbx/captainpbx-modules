@@ -19,12 +19,15 @@ import {
   usePageLoading,
   useToast,
 } from '@captaincore/ui';
+import { BarChart } from './BarChart';
+import { MinuteKpis, type Minutes } from './MinuteKpis';
 import { PeoplePoliciesPanel } from './PeoplePoliciesPanel';
+import { UsagePanel } from './UsagePanel';
 import './captainai.css';
 
 export const routePath = '/captain-ai-tenant';
 
-type Status = {
+type Status = Minutes & {
   entitled: boolean;
   settings: {
     call_inbound: boolean;
@@ -35,8 +38,6 @@ type Status = {
     portal_transcripts: boolean;
     language: string;
   };
-  cap_minutes: number;
-  usage_seconds: number;
   period: string;
 };
 
@@ -125,60 +126,6 @@ function fmtWhen(raw?: string | null): string {
 
 function fmtMin(seconds: number): string {
   return `${(seconds / 60).toFixed(1)}m`;
-}
-
-function BarChart({
-  title,
-  help,
-  items,
-  activeKey,
-  onSelect,
-  toneFor,
-}: {
-  title: string;
-  help: string;
-  items: Array<{ key: string; label: string; value: number }>;
-  activeKey: string | null;
-  onSelect: (key: string | null) => void;
-  toneFor?: (key: string) => string;
-}) {
-  const max = Math.max(1, ...items.map((i) => i.value));
-  return (
-    <section className="cai-chart">
-      <header className="cai-chart__head">
-        <ColHelp label={title} help={help} />
-        {activeKey ? (
-          <Button variant="ghost" onClick={() => onSelect(null)}>
-            Clear
-          </Button>
-        ) : null}
-      </header>
-      <ul className="cai-chart__bars">
-        {items.map((item) => {
-          const pct = Math.round((item.value / max) * 100);
-          const active = activeKey === item.key;
-          return (
-            <li key={item.key}>
-              <button
-                type="button"
-                className={`cai-chart__row${active ? ' is-active' : ''}`}
-                onClick={() => onSelect(active ? null : item.key)}
-              >
-                <span className="cai-chart__label">{item.label}</span>
-                <span className="cai-chart__track">
-                  <span
-                    className={`cai-chart__fill cai-chart__fill--${toneFor?.(item.key) ?? 'default'}`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </span>
-                <span className="cai-chart__value">{item.value}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
 }
 
 function partyText(party?: Party): string {
@@ -538,6 +485,7 @@ export function CaptainAiTenantPage() {
           onChange={setTab}
           tabs={[
             { id: 'activity', label: t('tab.activity') },
+            { id: 'usage', label: t('tab.usage') },
             { id: 'people', label: t('tab.people') },
             { id: 'settings', label: t('tab.settings') },
           ]}
@@ -565,17 +513,9 @@ export function CaptainAiTenantPage() {
               <div className="cai-kpis">
                 <div className="cai-kpi">
                   <div className="cai-kpi__label">
-                    <ColHelp label={t('kpi.used')} help={t('help.kpi.used')} />
+                    <ColHelp label={t('kpi.used_transcription')} help={t('help.kpi.used_transcription')} />
                   </div>
-                  <div className="cai-kpi__value">{fmtMin(kpis.usage_seconds)}</div>
-                </div>
-                <div className="cai-kpi">
-                  <div className="cai-kpi__label">
-                    <ColHelp label={t('kpi.cap')} help={t('help.kpi.cap')} />
-                  </div>
-                  <div className="cai-kpi__value">
-                    {kpis.cap_seconds > 0 ? fmtMin(kpis.cap_seconds) : '∞'}
-                  </div>
+                  <div className="cai-kpi__value">{fmtMin(status?.used.transcription ?? 0)}</div>
                 </div>
                 <div className="cai-kpi">
                   <div className="cai-kpi__label">
@@ -702,6 +642,15 @@ export function CaptainAiTenantPage() {
           </Panel>
         </TabPanel>
 
+        <TabPanel id="usage" current={tab}>
+          {tab === 'usage' && status ? (
+            <>
+              <MinuteKpis minutes={status} feature="transcription" />
+              <UsagePanel scope="tenant" features={['transcription', 'speech']} />
+            </>
+          ) : null}
+        </TabPanel>
+
         <TabPanel id="people" current={tab}>
           <Panel title={t('panel.people')}>
             <PeoplePoliciesPanel />
@@ -711,24 +660,7 @@ export function CaptainAiTenantPage() {
         <TabPanel id="settings" current={tab}>
           <Panel title={t('panel.transcription')}>
             <p className="cai-hint">{t('hint.transcription')}</p>
-            {status ? (
-              <div className="cai-kpis" style={{ marginBottom: '1rem' }}>
-                <div className="cai-kpi">
-                  <div className="cai-kpi__label">
-                    <ColHelp label={t('kpi.used')} help={t('help.kpi.used')} />
-                  </div>
-                  <div className="cai-kpi__value">{fmtMin(status.usage_seconds)}</div>
-                </div>
-                <div className="cai-kpi">
-                  <div className="cai-kpi__label">
-                    <ColHelp label={t('kpi.cap')} help={t('help.kpi.cap')} />
-                  </div>
-                  <div className="cai-kpi__value">
-                    {status.cap_minutes > 0 ? `${status.cap_minutes}m` : '∞'}
-                  </div>
-                </div>
-              </div>
-            ) : null}
+            {status ? <MinuteKpis minutes={status} feature="transcription" /> : null}
             {s ? (
               <Fields>
                 <Field name="call_inbound" label={t('label.call_inbound')} help={t('help.call_inbound')}>

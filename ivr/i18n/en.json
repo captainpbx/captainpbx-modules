@@ -100,5 +100,13 @@
   "help.report.flow": "Which published IVR they used.",
   "help.report.last_step": "Last node before they left the flow.",
   "help.report.steps": "How many nodes they visited in this session.",
-  "help.report.goal": "Whether they reached a goal node."
+  "help.report.goal": "Whether they reached a goal node.",
+  "label.voice_agent": "Voice agent",
+  "help.the_agent_that_answers_at_this_step_if_it_is_sw": "The agent that answers at this step. If it is switched off or deleted, calls take the Else path.",
+  "option.choose_a_voice_agent": "Choose a voice agent",
+  "label.else_path": "Else path",
+  "help.required_used_when_the_ai_cannot_connect_fails": "Required. Used when the AI cannot connect, fails, is too slow, is out of minutes or hears nobody.",
+  "label.other_paths": "Other paths",
+  "help.optional_finished_hangs_up_and_blocked_uses_els": "Optional. If empty, Finished hangs up and Blocked uses the Else path.",
+  "help.talk_with_ai_set_on_canvas": "This path goes to a Talk with AI step. Change it on the canvas."
 }

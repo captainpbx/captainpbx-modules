@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\CaptainAi\Service;
 
+use CaptainPbx\CaptainCore\Database\Connection;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Database\Ulid;
 use CaptainPbx\CaptainCore\Media\TenantMediaPaths;
+use CaptainPbx\Modules\CaptainAi\Agent\AgentMail;
+use CaptainPbx\Modules\CaptainAi\Agent\AgentSessions;
 use CaptainPbx\Modules\CaptainAi\Transcription\CallSideAudio;
 use CaptainPbx\Modules\CaptainAi\Transcript\TranscriptDocument;
 
@@ -21,12 +24,27 @@ final class CaptainAiProcessor
         private readonly TenantMediaPaths $paths,
         private readonly TranscriptDocument $transcripts,
         private readonly CaptainAiOwnerResolver $owners,
+        private readonly CaptainAiUsageService $usage,
+        private readonly Connection $db,
+        private readonly AgentSessions $agentSessions,
+        private readonly AgentMail $agentMail,
+        private readonly CaptainAiUsageCheck $usageCheck,
     ) {
     }
 
     /** @return array{processed: int, failed: int, empty: bool} */
     public function drain(int $limit = 25): array
     {
+        $this->closeStale();
+        $this->agentSessions->closeStale();
+        $this->agentSessions->forgetOld();
+        $this->agentSessions->addLineQuality();
+        $this->agentMail->send();
+        try {
+            $this->usageCheck->run();
+        } catch (\Throwable) {
+            // Comparing numbers must not hold up transcription.
+        }
         $processed = 0;
         $failed = 0;
         $payloads = $this->redis->popJobs($limit);
@@ -38,8 +56,9 @@ final class CaptainAiProcessor
             try {
                 /** @var array<string, mixed> $job */
                 $job = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-                $this->processOne($job);
-                $processed++;
+                if ($this->processOne($job)) {
+                    $processed++;
+                }
             } catch (\Throwable $e) {
                 $failed++;
                 try {
@@ -55,7 +74,7 @@ final class CaptainAiProcessor
     }
 
     /** @param array<string, mixed> $job */
-    private function processOne(array $job): void
+    private function processOne(array $job): bool
     {
         $tenantId = (string) ($job['tenant_id'] ?? '');
         $jobId = (string) ($job['job_id'] ?? '');
@@ -64,15 +83,16 @@ final class CaptainAiProcessor
         $locator = (string) ($job['audio_locator'] ?? '');
         $kind = (string) ($job['kind'] ?? 'call');
         $ownerUserId = isset($job['owner_user_id']) ? (string) $job['owner_user_id'] : null;
-        $reserved = (int) ($job['reserved'] ?? 60);
         $ctx = TenantContext::forTenant($tenantId);
-        if ($jobId !== '') {
-            $this->factory->tenant('captainai_jobs', $ctx)->update($jobId, [
-                'status' => 'processing',
-                'started_at' => gmdate('c'),
-                'attempts' => ((int) (($this->factory->tenant('captainai_jobs', $ctx)->find($jobId)['attempts'] ?? 0)) + 1),
-            ]);
+        // The same job can arrive from Redis and from the table. Only one worker may take it.
+        $claimed = $this->db->execute(
+            "UPDATE captainai_jobs SET status = 'processing', started_at = ?, attempts = attempts + 1 WHERE id = ? AND tenant_id = ? AND status = 'queued'",
+            [gmdate('c'), $jobId, $tenantId],
+        )->rowCount();
+        if ($claimed !== 1) {
+            return false;
         }
+        $attempt = (int) ($this->factory->tenant('captainai_jobs', $ctx)->find($jobId)['attempts'] ?? 1);
         $audioPath = $this->resolveAudioPath($tenantId, $locator);
         $vendorRow = null;
         if (!empty($job['vendor_id'])) {
@@ -105,15 +125,28 @@ final class CaptainAiProcessor
                 @unlink($stereo);
             }
         }
-        $usage = (int) ($result['usage_seconds'] ?? $reserved);
-        $period = gmdate('Ym');
-        $this->redis->incrUsage($tenantId, $period, 'reserved', -$reserved);
-        $this->redis->incrUsage($tenantId, $period, 'used', $usage);
-        if ($ownerUserId) {
-            $this->redis->incrUserUsage($tenantId, $period, $ownerUserId, $kind, $usage);
-        }
-
-        if (empty($result['success'])) {
+        $ok = !empty($result['success']);
+        $usage = $ok || !empty($result['maybe_billed']) ? max(0, (int) ($result['usage_seconds'] ?? 0)) : 0;
+        // Saved before anything else can fail: the vendor has already done the work.
+        $this->usage->record($tenantId, [
+            'request_key' => 'stt:' . $jobId . ':' . $attempt,
+            'feature' => 'transcription',
+            'unit' => 'seconds',
+            'quantity' => $usage,
+            'cap_seconds' => $usage,
+            'estimated' => !$ok && $usage > 0,
+            'result' => $ok ? 'success' : ($usage > 0 ? 'unknown' : 'failed'),
+            'vendor' => (string) ($vendorRow['driver'] ?? ''),
+            'model' => (string) ($vendorRow['model'] ?? ''),
+            'vendor_request_id' => $result['request_id'] ?? null,
+            'vendor_row' => $vendorRow,
+            'source_module' => $kind === 'voicemail' ? 'voicemail' : 'recordings',
+            'source_type' => $sourceType,
+            'source_id' => $sourceId,
+            'linkedid' => $sourceType === 'call_recording' ? $sourceId : null,
+            'user_id' => $ownerUserId,
+        ]);
+        if (!$ok) {
             throw new \RuntimeException((string) ($result['error'] ?? 'transcription failed'));
         }
 
@@ -171,7 +204,8 @@ final class CaptainAiProcessor
             ]);
         }
         $this->markSource($ctx, $sourceType, $sourceId, 'ready', $convId);
-        $this->flushUsageHints($tenantId, $period, $ownerUserId, $kind, $usage);
+
+        return true;
     }
 
     /** @param array<string, mixed> $job */
@@ -179,13 +213,8 @@ final class CaptainAiProcessor
     {
         $tenantId = (string) ($job['tenant_id'] ?? '');
         $jobId = (string) ($job['job_id'] ?? '');
-        $reserved = (int) ($job['reserved'] ?? 0);
         if ($tenantId === '') {
             return;
-        }
-        $period = gmdate('Ym');
-        if ($reserved > 0) {
-            $this->redis->incrUsage($tenantId, $period, 'reserved', -$reserved);
         }
         $ctx = TenantContext::forTenant($tenantId);
         if ($jobId !== '') {
@@ -262,54 +291,38 @@ final class CaptainAiProcessor
         }
     }
 
-    private function flushUsageHints(string $tenantId, string $period, ?string $userId, string $kind, int $usage): void
+    /** A worker that died mid-request leaves its job running. Count the held minutes and close it. */
+    private function closeStale(): void
     {
-        $ctx = TenantContext::forTenant($tenantId);
-        $found = null;
-        foreach ($this->factory->tenant('captainai_usage_ledger', $ctx)->all() as $row) {
-            if ((string) ($row['period'] ?? '') === $period) {
-                $found = $row;
-                break;
-            }
-        }
-        if ($found === null) {
-            $this->factory->tenant('captainai_usage_ledger', $ctx)->insert([
-                'id' => Ulid::generate(),
-                'period' => $period,
-                'seconds_used' => $usage,
-                'seconds_reserved' => 0,
+        $rows = $this->db->select(
+            "SELECT * FROM captainai_jobs WHERE status = 'processing' AND started_at < ? LIMIT 100",
+            [gmdate('c', time() - 7200)],
+        );
+        foreach ($rows as $job) {
+            $seconds = (int) ($job['reserved_seconds'] ?? 60);
+            $vendor = !empty($job['vendor_id']) ? $this->factory->system('captainai_vendors')->find((string) $job['vendor_id']) : null;
+            $this->usage->record((string) $job['tenant_id'], [
+                'request_key' => 'stt:' . $job['id'] . ':' . (int) $job['attempts'],
+                'feature' => 'transcription',
+                'unit' => 'seconds',
+                'quantity' => $seconds,
+                'cap_seconds' => $seconds,
+                'estimated' => true,
+                'result' => 'unknown',
+                'vendor' => (string) ($vendor['driver'] ?? ''),
+                'model' => (string) ($vendor['model'] ?? ''),
+                'vendor_row' => $vendor,
+                'source_module' => ($job['kind'] ?? '') === 'voicemail' ? 'voicemail' : 'recordings',
+                'source_type' => (string) $job['source_type'],
+                'source_id' => (string) $job['source_id'],
+                'user_id' => $job['owner_user_id'] ?? null,
             ]);
-        } else {
-            $this->factory->tenant('captainai_usage_ledger', $ctx)->update((string) $found['id'], [
-                'seconds_used' => (int) ($found['seconds_used'] ?? 0) + $usage,
-            ]);
-        }
-        if ($userId === null || $userId === '') {
-            return;
-        }
-        $uFound = null;
-        foreach ($this->factory->tenant('captainai_usage_by_user', $ctx)->all() as $row) {
-            if ((string) ($row['period'] ?? '') === $period
-                && (string) ($row['user_id'] ?? '') === $userId
-                && (string) ($row['kind'] ?? '') === $kind) {
-                $uFound = $row;
-                break;
-            }
-        }
-        if ($uFound === null) {
-            $this->factory->tenant('captainai_usage_by_user', $ctx)->insert([
-                'id' => Ulid::generate(),
-                'period' => $period,
-                'user_id' => $userId,
-                'kind' => $kind,
-                'seconds_used' => $usage,
-                'job_count' => 1,
-            ]);
-        } else {
-            $this->factory->tenant('captainai_usage_by_user', $ctx)->update((string) $uFound['id'], [
-                'seconds_used' => (int) ($uFound['seconds_used'] ?? 0) + $usage,
-                'job_count' => (int) ($uFound['job_count'] ?? 0) + 1,
-            ]);
+            $this->failJob([
+                'tenant_id' => (string) $job['tenant_id'],
+                'job_id' => (string) $job['id'],
+                'source_type' => (string) $job['source_type'],
+                'source_id' => (string) $job['source_id'],
+            ], 'The worker stopped before it finished');
         }
     }
 
@@ -323,10 +336,7 @@ final class CaptainAiProcessor
             }
             $tid = (string) $t['id'];
             $ctx = TenantContext::forTenant($tid);
-            foreach ($this->factory->tenant('captainai_jobs', $ctx)->all() as $job) {
-                if ((string) ($job['status'] ?? '') !== 'queued') {
-                    continue;
-                }
+            foreach ($this->factory->tenant('captainai_jobs', $ctx)->filter([['status', '=', 'queued']], 'id', 'ASC', $limit) as $job) {
                 $out[] = json_encode([
                     'job_id' => (string) $job['id'],
                     'tenant_id' => $tid,
@@ -336,7 +346,6 @@ final class CaptainAiProcessor
                     'audio_locator' => (string) ($job['audio_locator'] ?? ''),
                     'kind' => str_starts_with((string) ($job['source_type'] ?? ''), 'voice') ? 'voicemail' : 'call',
                     'vendor_id' => $job['vendor_id'] ?? null,
-                    'reserved' => 60,
                 ], JSON_THROW_ON_ERROR);
                 if (count($out) >= $limit) {
                     return $out;

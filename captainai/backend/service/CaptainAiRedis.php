@@ -7,7 +7,7 @@ namespace CaptainPbx\Modules\CaptainAi\Service;
 use Redis;
 use RedisException;
 
-/** Small Redis helper for enqueue, usage counters, and policy cache. */
+/** Small Redis helper for enqueue and policy cache. */
 final class CaptainAiRedis
 {
     private ?Redis $redis = null;
@@ -78,44 +78,6 @@ final class CaptainAiRedis
         }
 
         return (int) $r->lLen('captainai:jobs');
-    }
-
-    public function incrUsage(string $tenantId, string $period, string $field, int $seconds): void
-    {
-        $r = $this->client();
-        if ($r === null || $seconds === 0) {
-            return;
-        }
-        $r->hIncrBy('captainai:usage:' . $tenantId . ':' . $period, $field, $seconds);
-    }
-
-    public function incrUserUsage(string $tenantId, string $period, string $userId, string $kind, int $seconds): void
-    {
-        $r = $this->client();
-        if ($r === null || $userId === '' || $seconds === 0) {
-            return;
-        }
-        $key = 'captainai:usage_user:' . $tenantId . ':' . $period;
-        $r->hIncrBy($key, $userId . ':' . $kind . ':seconds', $seconds);
-        $r->hIncrBy($key, $userId . ':' . $kind . ':jobs', 1);
-    }
-
-    /** @return array{reserved: int, used: int} */
-    public function usageSnapshot(string $tenantId, string $period): array
-    {
-        $r = $this->client();
-        if ($r === null) {
-            return ['reserved' => 0, 'used' => 0];
-        }
-        $all = $r->hGetAll('captainai:usage:' . $tenantId . ':' . $period);
-        if (!is_array($all)) {
-            return ['reserved' => 0, 'used' => 0];
-        }
-
-        return [
-            'reserved' => (int) ($all['reserved'] ?? 0),
-            'used' => (int) ($all['used'] ?? 0),
-        ];
     }
 
     public function cacheSet(string $key, string $value, int $ttlSeconds): void

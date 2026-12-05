@@ -1194,6 +1194,9 @@ export function CdrPage() {
                                   <time>{String(step.occurred_at).replace('T', ' ').slice(11, 19)}</time>
                                   <div className="cdr-flow__body">
                                     <strong>{step.label}</strong>
+                                    {step.kind === 'note' && step.payload?.text ? (
+                                      <span className="cdr-flow__note">{String(step.payload.text)}</span>
+                                    ) : null}
                                     {step.role === 'peer' || step.party || step.channel ? (
                                       <span className="cdr-flow__meta">
                                         {step.role === 'peer' ? 'other leg' : 'originating'}

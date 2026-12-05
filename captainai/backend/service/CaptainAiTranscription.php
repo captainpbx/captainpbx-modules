@@ -23,6 +23,7 @@ final class CaptainAiTranscription implements TranscriptionRequest, TranscriptLo
         private readonly CaptainAiVendorService $vendors,
         private readonly CaptainAiOwnerResolver $owners,
         private readonly TranscriptDocument $transcripts,
+        private readonly CaptainAiUsageService $usage,
     ) {
     }
 
@@ -38,35 +39,55 @@ final class CaptainAiTranscription implements TranscriptionRequest, TranscriptLo
         if (!$this->policy->allows($tenantId, $kind, $ownerUserId, $sourceId)) {
             return;
         }
-        $estimate = 60; // reserve 1 minute until worker settles actual
-        if (!$this->policy->underCap($tenantId, $estimate)) {
+        $estimate = self::estimateSeconds($audioLocator);
+        $ctx = TenantContext::forTenant($tenantId);
+        $jobs = $this->factory->tenant('captainai_jobs', $ctx);
+        if ($jobs->count([['source_type', '=', $sourceType], ['source_id', '=', $sourceId], ['status', 'IN', ['queued', 'processing']]]) > 0) {
+            return;
+        }
+        $vendor = $this->vendors->defaultRow();
+        $jobId = Ulid::generate();
+        try {
+            $reserved = $this->usage->reserve($tenantId, $estimate, static function () use ($jobs, $jobId, $sourceType, $sourceId, $ownerUserId, $audioLocator, $vendor, $estimate, $kind): void {
+                $jobs->insert([
+                    'id' => $jobId,
+                    'source_type' => $sourceType,
+                    'source_id' => $sourceId,
+                    'owner_user_id' => $ownerUserId,
+                    'audio_locator' => $audioLocator,
+                    'status' => 'queued',
+                    'attempts' => 0,
+                    'vendor_id' => $vendor['id'] ?? null,
+                    'usage_seconds' => 0,
+                    'reserved_seconds' => $estimate,
+                    'kind' => substr($kind, 0, 16),
+                ]);
+            });
+        } catch (\Throwable) {
+            // Usage unknown: do not spend, and never break the recording that asked.
+            $reserved = false;
+        }
+        if (!$reserved) {
             $this->markSource($tenantId, $sourceType, $sourceId, 'capped');
+            try {
+                $this->usage->record($tenantId, [
+                    'request_key' => 'capped:' . gmdate('Ym') . ':' . $sourceType . ':' . $sourceId,
+                    'feature' => 'transcription',
+                    'unit' => 'seconds',
+                    'quantity' => 0,
+                    'result' => 'capped',
+                    'vendor' => (string) ($vendor['driver'] ?? ''),
+                    'model' => (string) ($vendor['model'] ?? ''),
+                    'source_module' => $kind === 'voicemail' ? 'voicemail' : 'recordings',
+                    'source_type' => $sourceType,
+                    'source_id' => $sourceId,
+                    'user_id' => $ownerUserId,
+                ]);
+            } catch (\Throwable) {
+            }
 
             return;
         }
-        $ctx = TenantContext::forTenant($tenantId);
-        foreach ($this->factory->tenant('captainai_jobs', $ctx)->all() as $job) {
-            if ((string) ($job['source_type'] ?? '') === $sourceType
-                && (string) ($job['source_id'] ?? '') === $sourceId
-                && in_array((string) ($job['status'] ?? ''), ['queued', 'processing'], true)) {
-                return;
-            }
-        }
-        $period = gmdate('Ym');
-        $this->redis->incrUsage($tenantId, $period, 'reserved', $estimate);
-        $vendor = $this->vendors->defaultRow();
-        $jobId = Ulid::generate();
-        $this->factory->tenant('captainai_jobs', $ctx)->insert([
-            'id' => $jobId,
-            'source_type' => $sourceType,
-            'source_id' => $sourceId,
-            'owner_user_id' => $ownerUserId,
-            'audio_locator' => $audioLocator,
-            'status' => 'queued',
-            'attempts' => 0,
-            'vendor_id' => $vendor['id'] ?? null,
-            'usage_seconds' => 0,
-        ]);
         $this->redis->pushJob(json_encode([
             'job_id' => $jobId,
             'tenant_id' => $tenantId,
@@ -76,9 +97,18 @@ final class CaptainAiTranscription implements TranscriptionRequest, TranscriptLo
             'audio_locator' => $audioLocator,
             'kind' => $kind,
             'vendor_id' => $vendor['id'] ?? null,
-            'reserved' => $estimate,
         ], JSON_THROW_ON_ERROR));
         $this->markSource($tenantId, $sourceType, $sourceId, 'pending');
+    }
+
+    /** Seconds in an 8 kHz 16-bit WAV; one minute when the size is not known. */
+    private static function estimateSeconds(string $path): int
+    {
+        if (str_starts_with($path, '/') && str_ends_with(strtolower($path), '.wav') && is_file($path)) {
+            return max(1, (int) ceil((int) filesize($path) / 16000));
+        }
+
+        return 60;
     }
 
     public function get(string $tenantId, string $sourceType, string $sourceId): ?array

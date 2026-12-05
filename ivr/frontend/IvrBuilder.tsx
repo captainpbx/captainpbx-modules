@@ -21,6 +21,7 @@ import {
 } from '@xyflow/react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { api } from '@captaincore/api';
+import { useT } from '@captaincore/i18n';
 import {
   Button,
   DestinationPicker,
@@ -33,7 +34,7 @@ import {
 } from '@captaincore/ui';
 import './ivr.css';
 
-export type IvrNodeKind = 'play' | 'announcement' | 'moh' | 'menu' | 'destination' | 'hangup';
+export type IvrNodeKind = 'play' | 'announcement' | 'moh' | 'menu' | 'destination' | 'ai' | 'hangup';
 
 export type IvrGraphNode = {
   id: string;
@@ -70,6 +71,7 @@ const KIND_LABEL: Record<IvrNodeKind, string> = {
   moh: 'Hold music',
   menu: 'Key menu',
   destination: 'Transfer',
+  ai: 'Talk with AI',
   hangup: 'Hang up',
 };
 
@@ -79,6 +81,7 @@ const KIND_HINT: Record<IvrNodeKind, string> = {
   moh: 'Set music, then continue',
   menu: 'Extra menu (not the start)',
   destination: 'Extension, hangup, or another target',
+  ai: 'A voice agent answers. Calls always have another way out',
   hangup: 'End the call',
 };
 
@@ -113,6 +116,7 @@ const ADD_NEXT_KINDS: AddNextItem[] = [
   { kind: 'destination', destType: 'ringgroup', name: 'Ring group', hint: 'Ring several extensions' },
   { kind: 'destination', destType: 'queue', name: 'Queue', hint: 'A call queue' },
   { kind: 'destination', name: 'Send the call', hint: 'Extension, hangup, or other' },
+  { kind: 'ai', name: 'Talk with AI', hint: 'A voice agent answers' },
   { kind: 'play', name: 'Play a message', hint: 'Then continue' },
   { kind: 'menu', name: 'Ask for a key', hint: 'Another menu' },
   { kind: 'hangup', name: 'Hang up', hint: 'End the call' },
@@ -139,10 +143,12 @@ const BuilderChromeContext = createContext<BuilderChrome>({
 });
 
 function StepKindMenu({ onPick }: { onPick: (kind: IvrNodeKind, destType?: string) => void }) {
+  const { catalog } = useContext(BuilderChromeContext);
+  const hasAgents = (catalog.find((row) => row.type === 'ai_agent')?.targets.length ?? 0) > 0;
   return (
     <div className="ivr-add-menu nodrag nopan nowheel" role="menu" onClick={(event) => event.stopPropagation()}>
       <p className="ivr-add-menu__title">What happens next?</p>
-      {ADD_NEXT_KINDS.map((item) => (
+      {ADD_NEXT_KINDS.filter((item) => item.kind !== 'ai' || hasAgents).map((item) => (
         <button
           key={`${item.kind}:${item.destType ?? ''}`}
           type="button"
@@ -160,6 +166,7 @@ function StepKindMenu({ onPick }: { onPick: (kind: IvrNodeKind, destType?: strin
 
 const DIGIT_CHOICES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '*', '#'] as const;
 const SPECIAL_PORTS = ['timeout', 'invalid'] as const;
+const AI_PORTS = ['else', 'finished', 'blocked'] as const;
 
 function defaultMenuConfig(): Record<string, unknown> {
   return {
@@ -189,6 +196,9 @@ function defaultConfigFor(kind: IvrNodeKind, destType?: string): Record<string, 
   }
   if (kind === 'menu') {
     return defaultMenuConfig();
+  }
+  if (kind === 'ai') {
+    return destConfig('ai_agent');
   }
   if (kind === 'play') {
     return { prompt_id: null };
@@ -231,6 +241,9 @@ function pathTitle(match: string): string {
   if (match === 'next') return 'Then go to';
   if (match === 'timeout') return 'If no key pressed';
   if (match === 'invalid') return 'If wrong key';
+  if (match === 'else') return 'Else: AI cannot talk or fails';
+  if (match === 'finished') return 'When the AI is finished';
+  if (match === 'blocked') return 'If the caller is blocked';
   return `If caller presses ${match}`;
 }
 
@@ -278,7 +291,7 @@ function IvrFlowNode({ id, data, selected }: NodeProps<Node<FlowNodeData>>) {
   const wiredKeys = outs.map((edge) => edge.sourceHandle || 'next');
   const digits = data.kind === 'menu' ? activeMenuDigits(data.config, wiredKeys) : [];
   const menuPorts =
-    data.kind === 'menu' ? [...digits, ...SPECIAL_PORTS] : data.kind === 'play' || data.kind === 'moh' ? ['next'] : [];
+    data.kind === 'menu' ? [...digits, ...SPECIAL_PORTS] : data.kind === 'ai' ? [...AI_PORTS] : data.kind === 'play' || data.kind === 'moh' ? ['next'] : [];
 
   function targetLabel(match: string): string | null {
     const edge = outs.find((e) => (e.sourceHandle || 'next') === match);
@@ -344,11 +357,19 @@ function IvrFlowNode({ id, data, selected }: NodeProps<Node<FlowNodeData>>) {
             {targetLabel('next') ? `Then → ${targetLabel('next')}` : 'Then → choose next'}
           </span>
         ) : null}
+        {data.kind === 'ai' ? (
+          <>
+            <span className={destName ? 'is-set' : 'is-empty'}>{destName ?? 'Choose a voice agent'}</span>
+            <div className={`ivr-node__status${targetLabel('else') ? ' is-ready' : ''}`}>
+              {targetLabel('else') ? `Else → ${targetLabel('else')}` : 'Else path needed'}
+            </div>
+          </>
+        ) : null}
         {data.kind === 'hangup' ? <span className="is-set">Ends the call</span> : null}
       </div>
       </div>
       {!terminal ? (
-        <div className={`ivr-node__ports${data.kind === 'menu' ? ' ivr-node__ports--menu' : ''}`}>
+        <div className={`ivr-node__ports${data.kind === 'menu' || data.kind === 'ai' ? ' ivr-node__ports--menu' : ''}`}>
           {menuPorts.map((key) => {
             const wired = wiredKeys.includes(key);
             const linkingHere = chrome.linking?.nodeId === id && chrome.linking.match === key;
@@ -543,6 +564,9 @@ function firstOpenPort(node: Node<FlowNodeData> | undefined, wired: string[]): s
   if (node.data.kind === 'play' || node.data.kind === 'moh') {
     return wired.includes('next') ? null : 'next';
   }
+  if (node.data.kind === 'ai') {
+    return AI_PORTS.find((key) => !wired.includes(key)) ?? null;
+  }
   if (node.data.kind === 'menu') {
     const digits = activeMenuDigits(node.data.config, wired);
     for (const key of [...digits, ...SPECIAL_PORTS]) {
@@ -554,6 +578,7 @@ function firstOpenPort(node: Node<FlowNodeData> | undefined, wired: string[]): s
 
 function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Props) {
   const viewOnly = useViewOnly();
+  const t = useT('ivr');
   const [selectedId, setSelectedId] = useState<string | null>(graph.entry_node_id);
   const [promptOptions, setPromptOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [announcementOptions, setAnnouncementOptions] = useState<Array<{ id: string; name: string }>>([]);
@@ -693,7 +718,13 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
             ? 'Wrong key'
             : match === 'next'
               ? KIND_LABEL[nextKind]
-              : `Press ${match}`;
+              : match === 'else'
+                ? 'If AI cannot talk'
+                : match === 'finished'
+                  ? 'After AI'
+                  : match === 'blocked'
+                    ? 'Blocked caller'
+                    : `Press ${match}`;
     const x = Math.round((from?.position.x ?? 80) + 300);
     const y = Math.round((from?.position.y ?? 80) + siblings * 110);
     const node: Node<FlowNodeData> = {
@@ -868,7 +899,7 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
     const rawKind = event.dataTransfer.getData('application/ivr-kind') || event.dataTransfer.getData('text/plain');
     const kind = (rawKind.split(':')[0] || rawKind) as IvrNodeKind;
     const destType = event.dataTransfer.getData('application/ivr-dest') || undefined;
-    const valid: IvrNodeKind[] = ['play', 'announcement', 'moh', 'menu', 'destination', 'hangup'];
+    const valid: IvrNodeKind[] = ['play', 'announcement', 'moh', 'menu', 'destination', 'ai', 'hangup'];
     if (!valid.includes(kind)) return;
     const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
     const asStart = event.dataTransfer.getData('application/ivr-start') === '1';
@@ -921,7 +952,7 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
     const portRank = (from: string, to: string): number => {
       const edge = edges.find((e) => e.source === from && e.target === to);
       const key = edge?.sourceHandle || 'next';
-      const order = ['next', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '*', '#', 'timeout', 'invalid'];
+      const order = ['next', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '*', '#', 'timeout', 'invalid', 'else', 'finished', 'blocked'];
       const idx = order.indexOf(key);
       return idx >= 0 ? idx : 50;
     };
@@ -995,6 +1026,8 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
       );
     }
   }
+
+  const agents = destCatalog.find((row) => row.type === 'ai_agent')?.targets ?? [];
 
   const destinationValue: DestinationValue = {
     type: String(selected?.data.config.destination_type ?? ''),
@@ -1123,7 +1156,7 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
           <span className="ivr-palette-item__hint">{KIND_HINT.hangup}</span>
         </button>
         <h3>More steps</h3>
-        {MORE_STEP_KINDS.map((kind) => (
+        {[...(agents.length > 0 ? (['ai'] as IvrNodeKind[]) : []), ...MORE_STEP_KINDS].map((kind) => (
           <button
             key={kind}
             type="button"
@@ -1575,6 +1608,41 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
                   </Fields>
                 </details>
               </section>
+            ) : null}
+
+            {selected.data.kind === 'ai' ? (
+              <>
+                <section className="ivr-props-block">
+                  <header className="ivr-props-block__head">
+                    <span className="ivr-props-block__num">1</span>
+                    <div>
+                      <div className="ivr-props-block__title">Voice agent</div>
+                      <p className="ivr-props-block__hint">The agent talks with the caller and can transfer the call.</p>
+                    </div>
+                  </header>
+                  <Fields>
+                    <Field
+                      name="ai_agent"
+                      label={t('label.voice_agent')}
+                      help={t('help.the_agent_that_answers_at_this_step_if_it_is_sw')}
+                    >
+                      <select
+                        value={String(selected.data.config.destination_id ?? '')}
+                        onChange={(event) => patchSelected({ config: { destination_id: event.target.value || null } })}
+                      >
+                        <option value="">{t('option.choose_a_voice_agent')}</option>
+                        {agents.map((row) => (
+                          <option key={row.id} value={row.id}>
+                            {row.label}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  </Fields>
+                </section>
+                {pathEditor(['else'], t('label.else_path'), t('help.required_used_when_the_ai_cannot_connect_fails'))}
+                {pathEditor(['finished', 'blocked'], t('label.other_paths'), t('help.optional_finished_hangs_up_and_blocked_uses_els'))}
+              </>
             ) : null}
 
             {selected.data.kind === 'hangup' ? (

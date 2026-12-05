@@ -28,10 +28,19 @@
     },
     {
       "id": "captain-ai-tenant",
-      "label": "Activity",
+      "label": "Transcription",
       "category": "captain-ai",
       "order": 10,
       "path": "/captain-ai-tenant",
+      "permission": "captainai.read",
+      "scope": "tenant"
+    },
+    {
+      "id": "captain-ai-agents",
+      "label": "Voice agents",
+      "category": "captain-ai",
+      "order": 20,
+      "path": "/captain-ai-agents",
       "permission": "captainai.read",
       "scope": "tenant"
     }

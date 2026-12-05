@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\CaptainAi\Service;
 
+use CaptainPbx\CaptainCore\Database\Ulid;
 use CaptainPbx\CaptainCore\Logging\AppLogger;
 use CaptainPbx\CaptainCore\Media\SpeechSynthesizer;
+use CaptainPbx\CaptainCore\Media\SpeechUsageSource;
 
 /**
  * Text-to-speech through the default Captain AI vendor. Deepgram keys work for both speech-to-text
@@ -13,10 +15,8 @@ use CaptainPbx\CaptainCore\Media\SpeechSynthesizer;
  *
  * Output is requested as 8 kHz, 16-bit mono WAV, which Asterisk plays without transcoding.
  */
-final class CaptainAiSpeech implements SpeechSynthesizer
+final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
 {
-    private const ENDPOINT = 'https://api.deepgram.com/v1/speak';
-
     /** Text longer than this is refused rather than billed by surprise. */
     private const MAX_CHARS = 1800;
 
@@ -37,7 +37,20 @@ final class CaptainAiSpeech implements SpeechSynthesizer
         private readonly CaptainAiVendorService $vendors,
         private readonly CaptainAiPolicy $policy,
         private readonly AppLogger $log,
+        private readonly CaptainAiUsageService $usage,
+        private readonly SpeechVendorClient $client,
     ) {
+    }
+
+    /** @var array{module: string, type: string, id: string} */
+    private array $source = ['module' => '', 'type' => '', 'id' => ''];
+
+    public function forSource(string $module, string $type, string $id): SpeechSynthesizer
+    {
+        $copy = clone $this;
+        $copy->source = ['module' => $module, 'type' => $type, 'id' => $id];
+
+        return $copy;
     }
 
     public function available(string $tenantId): bool
@@ -68,37 +81,38 @@ final class CaptainAiSpeech implements SpeechSynthesizer
         if (!in_array($voice, array_column(self::VOICES, 'id'), true)) {
             $voice = self::VOICES[0]['id'];
         }
-        $query = http_build_query([
-            'model' => $voice,
-            'encoding' => 'linear16',
-            'sample_rate' => 8000,
-            'container' => 'wav',
-        ]);
-        $ch = curl_init(self::ENDPOINT . '?' . $query);
-        if ($ch === false) {
-            return false;
+        $r = $this->client->speak($creds['api_key'], $voice, $text);
+        try {
+            $this->usage->record($tenantId, [
+                'request_key' => 'tts:' . Ulid::generate(),
+                'feature' => 'speech',
+                'unit' => 'characters',
+                'quantity' => $r['ok'] || $r['maybe_billed'] ? mb_strlen($text) : 0,
+                'estimated' => !$r['ok'] && $r['maybe_billed'],
+                'result' => $r['ok'] ? 'success' : ($r['maybe_billed'] ? 'unknown' : 'failed'),
+                'vendor' => $creds['driver'],
+                'model' => $voice,
+                'vendor_request_id' => $r['request_id'],
+                'vendor_row' => $creds['row'],
+                'source_module' => $this->source['module'],
+                'source_type' => $this->source['type'],
+                'source_id' => $this->source['id'],
+            ]);
+        } catch (\Throwable $e) {
+            $this->log->error('captainai', 'usage', 'Speech usage was not saved', [
+                'tenant_id' => $tenantId,
+                'vendor_request_id' => $r['request_id'],
+                'characters' => mb_strlen($text),
+                'error' => $e->getMessage(),
+            ]);
         }
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_HTTPHEADER => [
-                'Authorization: Token ' . $creds['api_key'],
-                'Content-Type: application/json',
-            ],
-            CURLOPT_POSTFIELDS => json_encode(['text' => $text], JSON_THROW_ON_ERROR),
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_TIMEOUT => 60,
-        ]);
-        $audio = curl_exec($ch);
-        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $err = curl_error($ch);
-        curl_close($ch);
-        if (!is_string($audio) || $code < 200 || $code >= 300 || strlen($audio) < 64 || !str_starts_with($audio, 'RIFF')) {
+        $audio = $r['audio'];
+        if (!$r['ok']) {
             $this->log->warning('captainai', 'speech', 'Text-to-speech failed', [
                 'tenant_id' => $tenantId,
                 'voice' => $voice,
-                'http' => $code,
-                'error' => $err !== '' ? $err : (is_string($audio) ? substr($audio, 0, 300) : ''),
+                'http' => $r['http'],
+                'error' => $r['error'],
             ]);
 
             return false;

@@ -1,0 +1,16 @@
+module: captainai
+version: "008"
+name: usage_checks
+tables:
+  captainai_usage_checks:
+    kind: SYSTEM
+    columns:
+      driver: { type: string, length: 32 }
+      day: { type: string, length: 10 }
+      feature: { type: string, length: 24 }
+      ours: { type: integer, default: 0 }
+      theirs: { type: integer, default: 0 }
+      status: { type: string, length: 16 }
+      checked_at: { type: datetime }
+    unique:
+      - [driver, day, feature]

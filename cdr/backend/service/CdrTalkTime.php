@@ -30,10 +30,12 @@ final class CdrTalkTime
         );
         $hold = self::gaps($events, ['call.hold'], ['call.unhold'], $origUniqueid, true, $endTs);
         $bridges = self::gaps($events, ['call.bridged'], ['call.unbridged'], $origUniqueid, true, $endTs);
+        // Talking with a voice agent happens outside any bridge but is still talk time.
+        $ai = self::gaps($events, ['call.ai_start'], ['call.ai_end'], $origUniqueid, true, $endTs);
         $exclude = array_merge($park, $hold);
         if ($bridges !== []) {
             $talk = 0;
-            foreach ($bridges as [$from, $to]) {
+            foreach (array_merge($bridges, self::outside($ai, $bridges)) as [$from, $to]) {
                 $talk += self::minusGaps($from, $to, $exclude);
             }
 
@@ -84,6 +86,35 @@ final class CdrTalkTime
         }
 
         return $out;
+    }
+
+    /**
+     * Parts of $spans that no bridge already covers.
+     *
+     * @param list<array{0: int, 1: int}> $spans
+     * @param list<array{0: int, 1: int}> $bridges
+     * @return list<array{0: int, 1: int}>
+     */
+    private static function outside(array $spans, array $bridges): array
+    {
+        foreach ($bridges as [$b0, $b1]) {
+            $next = [];
+            foreach ($spans as [$s0, $s1]) {
+                if ($b1 <= $s0 || $b0 >= $s1) {
+                    $next[] = [$s0, $s1];
+                    continue;
+                }
+                if ($b0 > $s0) {
+                    $next[] = [$s0, $b0];
+                }
+                if ($b1 < $s1) {
+                    $next[] = [$b1, $s1];
+                }
+            }
+            $spans = $next;
+        }
+
+        return $spans;
     }
 
     /**

@@ -15,6 +15,7 @@ final class CaptainAiPlatformService
         private readonly CaptainAiVendorService $vendors,
         private readonly CaptainAiPolicy $policy,
         private readonly CaptainAiRedis $redis,
+        private readonly CaptainAiUsageService $usage,
     ) {
     }
 
@@ -40,6 +41,7 @@ final class CaptainAiPlatformService
     /** @return list<array<string, mixed>> */
     public function listEntitlements(): array
     {
+        $used = $this->usage->usedByTenant();
         $byTenant = [];
         foreach ($this->factory->system('captainai_tenant_entitlements')->all() as $row) {
             $byTenant[(string) $row['subject_tenant_id']] = $row;
@@ -51,8 +53,6 @@ final class CaptainAiPlatformService
             }
             $tid = (string) $t['id'];
             $row = $byTenant[$tid] ?? null;
-            $period = gmdate('Ym');
-            $usage = $this->redis->usageSnapshot($tid, $period);
             $out[] = [
                 'tenant_id' => $tid,
                 'tenant_name' => (string) ($t['name'] ?? $tid),
@@ -60,7 +60,7 @@ final class CaptainAiPlatformService
                 'monthly_minute_cap' => (int) ($row['monthly_minute_cap'] ?? 0),
                 'hard_cap' => $row === null ? true : !empty($row['hard_cap']),
                 'notes' => (string) ($row['notes'] ?? ''),
-                'usage_seconds' => max($usage['used'], $usage['reserved']),
+                'usage_seconds' => $used[$tid] ?? 0,
             ];
         }
         usort($out, static fn (array $a, array $b): int => strcmp($a['tenant_name'], $b['tenant_name']));

@@ -20,7 +20,7 @@ final class CaptainAiTenantService
         private readonly RecordsFactory $factory,
         private readonly CaptainAiPolicy $policy,
         private readonly CurrentTenant $current,
-        private readonly CaptainAiRedis $redis,
+        private readonly CaptainAiUsageService $usage,
         private readonly CaptainAiOwnerResolver $owners,
         private readonly TranscriptDocument $transcripts,
         private readonly TenantMediaPaths $paths,
@@ -35,14 +35,15 @@ final class CaptainAiTenantService
         $settings = $this->policy->tenantSettings($tenantId);
         $ent = $this->policy->entitlement($tenantId);
         $period = gmdate('Ym');
-        $usage = $this->redis->usageSnapshot($tenantId, $period);
 
         return [
             'entitled' => true,
             'settings' => $settings,
             'cap_minutes' => (int) ($ent['monthly_minute_cap'] ?? 0),
             'hard_cap' => (bool) ($ent['hard_cap'] ?? true),
-            'usage_seconds' => max($usage['used'], $usage['reserved']),
+            'usage_seconds' => $this->usage->usedSeconds($tenantId),
+            'used' => $this->usage->usedByFeature($tenantId),
+            'reserved_seconds' => $this->usage->reservedSeconds($tenantId),
             'period' => $period,
         ];
     }
@@ -565,6 +566,11 @@ final class CaptainAiTenantService
         }
 
         return null;
+    }
+
+    public function entitledTenantId(): string
+    {
+        return $this->requireEntitledTenant();
     }
 
     private function requireEntitledTenant(): string

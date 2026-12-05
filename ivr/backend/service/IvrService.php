@@ -19,7 +19,7 @@ use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
 
 final class IvrService
 {
-    private const KINDS = ['play', 'announcement', 'moh', 'menu', 'destination', 'hangup'];
+    private const KINDS = ['play', 'announcement', 'moh', 'menu', 'destination', 'ai', 'hangup'];
 
     public function __construct(
         private readonly RecordsFactory $factory,
@@ -375,6 +375,20 @@ final class IvrService
                     $errors[] = 'destination_unknown:' . $node['id'];
                 }
             }
+            if ($kind === 'ai') {
+                $agent = trim((string) ($node['config']['destination_id'] ?? ''));
+                if ($agent === '') {
+                    $errors[] = 'ai_missing_agent:' . $node['id'];
+                } elseif (!$this->destinations->exists($ctx, new DestinationRef('ai_agent', $agent))) {
+                    $errors[] = 'ai_unknown_agent:' . $node['id'];
+                }
+                $else = array_filter($graph['edges'], static fn (array $e): bool => (string) $e['from_node_id'] === (string) $node['id'] && (string) $e['match_key'] === 'else');
+                if ($else === []) {
+                    $errors[] = 'ai_without_else:' . $node['id'];
+                } elseif ($this->elseLoops($graph, (string) $node['id'])) {
+                    $errors[] = 'ai_else_loop:' . $node['id'];
+                }
+            }
             if ($kind === 'menu') {
                 $hasDigit = false;
                 $hasTimeout = false;
@@ -417,6 +431,42 @@ final class IvrService
         return $errors;
     }
 
+    /**
+     * True when Else comes back to the same AI step without the caller choosing anything.
+     *
+     * @param array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>} $graph
+     */
+    private function elseLoops(array $graph, string $start): bool
+    {
+        $kinds = [];
+        foreach ($graph['nodes'] as $n) {
+            $kinds[(string) $n['id']] = (string) $n['kind'];
+        }
+        $seen = [];
+        $at = $start;
+        do {
+            $seen[$at] = true;
+            $port = match ($kinds[$at] ?? '') {
+                'ai' => ['else'],
+                'play', 'moh' => ['next', 'default'],
+                default => [],
+            };
+            $next = null;
+            foreach ($graph['edges'] as $e) {
+                if ((string) $e['from_node_id'] === $at && in_array((string) $e['match_key'], $port, true)) {
+                    $next = (string) $e['to_node_id'];
+                    break;
+                }
+            }
+            if ($next === $start) {
+                return true;
+            }
+            $at = $next;
+        } while ($at !== null && !isset($seen[$at]));
+
+        return false;
+    }
+
     /** @param list<mixed> $nodes @return list<array{id: string, kind: string, label: string, config: array<string, mixed>, canvas_x: int, canvas_y: int}> */
     private function normalizeNodes(array $nodes, TenantContext $ctx): array
     {
@@ -450,6 +500,13 @@ final class IvrService
                 $config['return_to_ivr'] = !empty($config['return_to_ivr']);
                 $moh = trim((string) ($config['moh_class_id'] ?? ''));
                 $config['moh_class_id'] = $moh !== '' ? $moh : null;
+            }
+            if ($kind === 'ai') {
+                $config = [
+                    'destination_type' => 'ai_agent',
+                    'destination_id' => trim((string) ($config['destination_id'] ?? '')) ?: null,
+                    'destination_arg' => null,
+                ];
             }
             if ($kind === 'announcement') {
                 $aid = trim((string) ($config['announcement_id'] ?? ''));

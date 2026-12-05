@@ -14,10 +14,12 @@ use CaptainPbx\CaptainCore\Media\TenantMediaPaths;
 use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
+use CaptainPbx\CaptainCore\Telephony\CallNoteProvider;
 use CaptainPbx\CaptainCore\Telephony\IvrCallPath;
 use CaptainPbx\CaptainCore\Telephony\RecentCallList;
 use CaptainPbx\CaptainCore\Telephony\CallRecordScope;
 use CaptainPbx\CaptainCore\Events\CelNormalizer;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 final class CdrService implements RecentCallList
 {
@@ -35,6 +37,9 @@ final class CdrService implements RecentCallList
         private readonly CallRecordScope $callScope,
         private readonly TenantMediaPaths $media,
         private readonly RecordingLocator $recordings,
+        /** @var iterable<CallNoteProvider> */
+        #[AutowireIterator('captain.call_note_provider')]
+        private readonly iterable $notes = [],
     ) {
     }
 
@@ -154,10 +159,14 @@ final class CdrService implements RecentCallList
             500,
         );
         $steps = [];
+        $linkedids = [$linked => true];
         foreach ($events as $event) {
             $payload = json_decode((string) ($event['payload'] ?? '{}'), true);
             if (!is_array($payload)) {
                 $payload = [];
+            }
+            if (($own = trim((string) ($payload['linkedid'] ?? ''))) !== '') {
+                $linkedids[$own] = true;
             }
             $unique = trim((string) ($payload['uniqueid'] ?? ''));
             $origUid = trim((string) ($row['uniqueid'] ?? ''));
@@ -199,6 +208,22 @@ final class CdrService implements RecentCallList
                     'session_id' => $ivr['session_id'],
                 ],
             ];
+        }
+        foreach ($this->notes as $provider) {
+            try {
+                foreach ($provider->notes($ctx, array_map(strval(...), array_keys($linkedids))) as $note) {
+                    $steps[] = [
+                        'id' => 'note-' . $note['id'],
+                        'kind' => 'note',
+                        'type' => $note['type'],
+                        'occurred_at' => $note['occurred_at'],
+                        'label' => $note['label'],
+                        'payload' => ['text' => $note['text']],
+                    ];
+                }
+            } catch (\Throwable) {
+                // Notes are extra; the call details still show.
+            }
         }
         usort($steps, static function (array $a, array $b): int {
             return strcmp((string) $a['occurred_at'], (string) $b['occurred_at']);
@@ -928,6 +953,16 @@ final class CdrService implements RecentCallList
         return 'Quality · MOS ' . number_format($mos, 2);
     }
 
+    /** Text given to CELGenUserEvent; the manager event wraps it in JSON. */
+    private function celDetail(string $extra): string
+    {
+        $json = json_decode($extra, true);
+        $text = is_array($json) ? (string) ($json['extra'] ?? '') : $extra;
+        $text = trim(str_replace('_', ' ', $text));
+
+        return $text !== '' ? ' · ' . $text : '';
+    }
+
     /**
      * @param array<string, mixed> $payload
      */
@@ -977,6 +1012,10 @@ final class CdrService implements RecentCallList
             'call.dtmf' => 'DTMF' . ($digit !== '' ? ' · ' . $digit : ($extra !== '' ? ' · ' . $extra : '')),
             'call.digit_collect' => 'Collecting digits',
             'call.local_optimize' => 'Local optimize',
+            'call.ai_start' => 'Talking with AI' . $this->celDetail($extra),
+            'call.ai_end' => 'AI finished' . $this->celDetail($extra),
+            'call.ai_transfer' => 'AI transfer' . $this->celDetail($extra),
+            'call.ai_skipped' => 'AI not used' . $this->celDetail($extra),
             'call.user' => 'User event' . ($extra !== '' ? ' · ' . $extra : ''),
             'call.queue' => 'Queue' . ($queue !== '' ? ' · ' . $queue : ($named !== '' ? ' · ' . $named : '')),
             'call.queue_leave' => 'Left queue' . ($queue !== '' ? ' · ' . $queue : ''),
