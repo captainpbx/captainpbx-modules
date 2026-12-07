@@ -195,7 +195,11 @@ final class InternalDialProvider implements DialplanProvider
         $out .= ' same => n,Set(__TRANSFER_CONTEXT=' . EndpointName::transfer($slug) . ")\n";
         $out .= ' same => n,Gosub(' . EndpointName::parking($slug) . "lot,s,1)\n";
         $out .= ' same => n,Gosub(' . $capacity . ",s,1)\n";
-        $out .= ' same => n,GotoIf($["${CAPTAIN_EXTEN}" = ""]?nocalblf)' . "\n";
+        $out .= ' same => n,GotoIf($["${CAPTAIN_EXTEN}" = ""]?nogreet)' . "\n";
+        $out .= " same => n,Set(__CAPTAIN_GREET_OUT=)\n";
+        $out .= " same => n,Set(__CAPTAIN_GREET_IN=)\n";
+        $out .= ' same => n,GosubIf($[${DIALPLAN_EXISTS(' . EndpointName::answerGreetPick($slug) . ',${CAPTAIN_EXTEN},1)}]?'. EndpointName::answerGreetPick($slug) . ',${CAPTAIN_EXTEN},1)' . "\n";
+        $out .= ' same => n(nogreet),GotoIf($["${CAPTAIN_EXTEN}" = ""]?nocalblf)' . "\n";
         $out .= ' same => n,Set(CHANNEL(hangup_handler_push)=' . EndpointName::callClearContext($slug) . ",s,1)\n";
         $out .= ' same => n,Set(DEVICE_STATE(' . EndpointName::callStateDevice($slug, '${CAPTAIN_EXTEN}') . ")=INUSE)\n";
         $out .= " same => n(nocalblf),Return()\n\n";
@@ -772,8 +776,11 @@ final class InternalDialProvider implements DialplanProvider
         $dev = EndpointName::callStateDevice($slug, '${ARG1}');
         $out = '[' . $ctx . "]\n";
         // Answered → solid in-call on Custom:captain-call (desk SIP + portal).
-        $out .= "exten => s,1,GotoIf(\$[\"\${ARG1}\" = \"\"]?done)\n";
+        // Dial honors one U(); chain the answer greeting after BLF so the called desk hears it.
+        $out .= "exten => s,1,GotoIf(\$[\"\${ARG1}\" = \"\"]?greet)\n";
         $out .= ' same => n,Set(DEVICE_STATE(' . $dev . ")=INUSE)\n";
+        $out .= " same => n(greet),GotoIf(\$[\"\${CAPTAIN_GREET_IN}\" = \"\"]?done)\n";
+        $out .= ' same => n,GosubIf($[${DIALPLAN_EXISTS(' . EndpointName::answerGreet($slug) . ',s,1)}]?'. EndpointName::answerGreet($slug) . ",s,1(in))\n";
         $out .= " same => n(done),Return()\n\n";
 
         return $out;

@@ -116,7 +116,7 @@ final class AnnouncementsService
             throw new ValidationException(['announcement' => ['name_and_prompt_required']]);
         }
         if (!$this->prompts->exists($ctx, $promptId)) {
-            throw new ValidationException(['prompt_id' => ['unknown_or_not_ready']]);
+            throw new ValidationException(['prompt_id' => ['That message is missing or not ready']]);
         }
         $type = trim((string) ($payload['destination_type'] ?? $old['destination_type'] ?? ''));
         $destId = $payload['destination_id'] ?? $old['destination_id'] ?? null;

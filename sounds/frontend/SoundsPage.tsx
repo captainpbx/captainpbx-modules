@@ -1,22 +1,24 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, EmptyState, Field, Fields, Page, useToast, usePageLoading } from '@captaincore/ui';
+import { Alert, Badge, Button, EmptyState, Field, Fields, Page, Tabs, useToast, usePageLoading } from '@captaincore/ui';
 import { AnnouncementsPanel } from './AnnouncementsPanel';
+import { AnswerGreetingsPanel } from './AnswerGreetingsPanel';
 import { PromptsPanel } from './PromptsPanel';
 import './sounds.css';
 import './prompts.css';
 import './announcements.css';
+import './answergreetings.css';
 
 export const routePath = '/sounds';
 
-type Tab = 'prompts' | 'announcements' | 'languages';
+type Tab = 'prompts' | 'announcements' | 'greetings' | 'languages';
 type Lang = { code: string; installed: boolean };
 
 function tabFromSearch(): Tab {
   try {
     const q = new URLSearchParams(window.location.search).get('tab');
-    if (q === 'announcements' || q === 'languages' || q === 'prompts') return q;
+    if (q === 'announcements' || q === 'languages' || q === 'prompts' || q === 'greetings') return q;
   } catch {
     /* ignore */
   }
@@ -130,6 +132,7 @@ export function SoundsPage() {
       [
         { id: 'prompts' as const, label: t('tab.prompts') },
         { id: 'announcements' as const, label: t('tab.announcements') },
+        { id: 'greetings' as const, label: t('tab.greetings') },
         { id: 'languages' as const, label: t('tab.languages') },
       ] as const,
     [t],
@@ -142,20 +145,16 @@ export function SoundsPage() {
 
   return (
     <Page title={t('page.title')} lede={t('page.lede')}>
-      <div className="sounds-tabs" role="tablist" aria-label="Sounds sections">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            className={tab === item.id ? 'sounds-tab is-active' : 'sounds-tab'}
-            onClick={() => selectTab(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        tabs={tabs}
+        current={tab}
+        onChange={(id) => {
+          if (id === 'prompts' || id === 'announcements' || id === 'greetings' || id === 'languages') {
+            selectTab(id);
+          }
+        }}
+        aria-label={t('page.title')}
+      />
       {tab === 'prompts' ? (
         <PromptsPanel
           openCreateToken={promptCreateToken}
@@ -171,6 +170,7 @@ export function SoundsPage() {
           }}
         />
       ) : null}
+      {tab === 'greetings' ? <AnswerGreetingsPanel reloadToken={annReloadToken} /> : null}
       {tab === 'languages' ? <LanguagesPanel /> : null}
     </Page>
   );

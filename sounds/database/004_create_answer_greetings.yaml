@@ -1,0 +1,21 @@
+module: sounds
+version: "004"
+name: create_answer_greetings
+tables:
+  answer_greetings:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 128 }
+      enabled: { type: boolean }
+      sort_order: { type: integer }
+      prompt_id: { type: ulid }
+      on_outside: { type: boolean }
+      on_internal: { type: boolean }
+      audience: { type: string, length: 16 }
+      team_ids_json: { type: text, nullable: true }
+      pause_ms: { type: integer }
+    unique:
+      - [tenant_id, name]
+    indexes:
+      - [tenant_id, enabled, sort_order]
+      - [tenant_id, prompt_id]

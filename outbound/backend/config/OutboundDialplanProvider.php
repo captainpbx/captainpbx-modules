@@ -88,12 +88,18 @@ final class OutboundDialplanProvider implements DialplanProvider
                     if ((string) $route['cid_mode'] === 'force' && (string) $route['outbound_cid'] !== '') {
                         $body .= ' same => n,Set(CALLERID(num)=' . $this->safe((string) $route['outbound_cid']) . ")\n";
                     }
+                    $emergency = !empty($route['emergency']);
+                    if (!$emergency) {
+                        $greet = EndpointName::answerGreet($slug);
+                        $body .= ' same => n,Set(CAPTAIN_GREET_OPT=${IF($[${DIALPLAN_EXISTS(' . $greet . ',s,1)} & "${CAPTAIN_GREET_OUT}" != ""]?U(' . $greet . "^out):)})\n";
+                    }
                     foreach ($route['trunk_ids'] as $trunkId) {
                         $endpoint = $usableEndpoints[(string) $trunkId] ?? '';
                         if ($endpoint === '') {
                             continue;
                         }
-                        $body .= ' same => n,Dial(PJSIP/' . $number . '@' . $endpoint . ",60,tTXxWw)\n";
+                        $flags = $emergency ? 'tTXxWw' : 'tTXxWw${CAPTAIN_GREET_OPT}';
+                        $body .= ' same => n,Dial(PJSIP/' . $number . '@' . $endpoint . ',60,' . $flags . ")\n";
                         $body .= ' same => n,GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)' . "\n";
                         $first = false;
                     }

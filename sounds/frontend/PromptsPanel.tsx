@@ -47,6 +47,10 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
+  const [ttsOn, setTtsOn] = useState(false);
+  const [voices, setVoices] = useState<{ id: string; label: string; language: string }[]>([]);
+  const [ttsText, setTtsText] = useState('');
+  const [voice, setVoice] = useState('');
 
   async function reload(): Promise<void> {
     const res = await api('GET', '/api/v1/prompts');
@@ -58,6 +62,17 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
 
   useEffect(() => {
     reload().catch((e: Error) => setError(e.message));
+    api('GET', '/api/v1/prompts/tts')
+      .then((res) => {
+        if (!res.ok) return;
+        setTtsOn(!!res.data.available);
+        const next = Array.isArray(res.data.voices)
+          ? (res.data.voices as { id: string; label: string; language: string }[])
+          : [];
+        setVoices(next);
+        if (next[0]) setVoice(next[0].id);
+      })
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -73,6 +88,7 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
     setDescription('');
     setProgress(null);
     setError('');
+    setTtsText('');
   }
 
   function openEdit(row: Prompt): void {
@@ -119,6 +135,29 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
     } finally {
       setBusy(false);
       setProgress(null);
+    }
+  }
+
+  async function saveTts(): Promise<void> {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      throw new Error(t('label.name'));
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const url = edit ? `/api/v1/prompts/${edit.id}/tts` : '/api/v1/prompts/tts';
+      const method = edit ? 'PATCH' : 'POST';
+      const res = await api(method, url, { name: trimmed, text: ttsText, voice, description });
+      if (!res.ok) {
+        throw new Error(formatApiError(res.data, t('body.tts_failed')));
+      }
+      toast.success(edit ? t('toast.prompt_updated') : t('toast.prompt_created'));
+      setEdit(undefined);
+      await reload();
+      onChanged?.();
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -203,6 +242,41 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
             saveLabel={edit ? 'Save prompt' : 'Create prompt'}
             onCancel={() => setEdit(undefined)}
             onSave={saveMedia}
+            speech={{
+              label: t('prompts.tts'),
+              disabled: busy || ttsText.trim() === '' || name.trim() === '',
+              onSave: saveTts,
+              content: (
+                <Fields>
+                  {!ttsOn ? (
+                    <p className="ax-media-studio__muted">
+                      {t('body.tts_unavailable')}{' '}
+                      <a href="/captain-ai-tenant">{t('link.captain_ai')}</a>
+                    </p>
+                  ) : null}
+                  <Field name="tts_text" label={t('label.tts_text')} help={t('help.tts_text')}>
+                    <textarea
+                      rows={4}
+                      maxLength={500}
+                      value={ttsText}
+                      onChange={(e) => setTtsText(e.target.value)}
+                      disabled={busy}
+                    />
+                  </Field>
+                  {voices.length > 0 ? (
+                    <Field name="tts_voice" label={t('label.tts_voice')}>
+                      <select value={voice} onChange={(e) => setVoice(e.target.value)} disabled={busy}>
+                        {voices.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.label}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  ) : null}
+                </Fields>
+              ),
+            }}
             header={
               <Fields>
                 <Field

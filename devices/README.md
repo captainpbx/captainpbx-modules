@@ -8,7 +8,7 @@ SIP endpoints that register to an extension: desk phones, the browser phone, mob
 
 - Generates the phone side of `pjsip_captain.conf` (endpoint, AOR, auth) and the internal dial, BLF hint and presence dialplan.
 - NAT options (`rewrite_contact`, `force_rport`, `rtp_symmetric`, `direct_media`) are always written explicitly as yes or no.
-- WebRTC devices always use `rewrite_contact=yes` and `direct_media=no`.
+- WebRTC devices always use `rewrite_contact=yes`, `direct_media=no`, and `rtp_keepalive=1` (so ICE stays up while an answer greeting plays on the other side).
 - Pickup groups come from the owning extension.
 
 ## Where it shows up

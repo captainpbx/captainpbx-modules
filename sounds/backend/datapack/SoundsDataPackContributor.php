@@ -28,7 +28,7 @@ final class SoundsDataPackContributor implements DataPackContributor
             'sounds',
             'Sounds and prompts',
             49,
-            ['sounds_tenant_settings', 'prompts', 'announcements'],
+            ['sounds_tenant_settings', 'prompts', 'announcements', 'answer_greetings'],
         );
     }
 

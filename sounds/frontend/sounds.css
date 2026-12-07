@@ -32,38 +32,6 @@
   background: var(--captain-color-surface);
 }
 
-.sounds-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0 0 1rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--captain-color-line);
-}
-
-.sounds-tab {
-  appearance: none;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--captain-color-muted);
-  font: inherit;
-  font-weight: 600;
-  padding: 0.45rem 0.85rem;
-  border-radius: var(--captain-radius-md);
-  cursor: pointer;
-}
-
-.sounds-tab:hover {
-  color: var(--captain-color-text);
-  background: var(--captain-color-surface);
-}
-
-.sounds-tab.is-active {
-  color: var(--captain-color-text);
-  border-color: var(--captain-color-line);
-  background: var(--captain-color-surface);
-}
-
 .sounds-panel {
   display: flex;
   flex-direction: column;

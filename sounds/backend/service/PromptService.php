@@ -10,6 +10,9 @@ use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
 use CaptainPbx\CaptainCore\Http\NotFoundException;
 use CaptainPbx\CaptainCore\Media\MediaConvert;
+use CaptainPbx\CaptainCore\Notification\NotificationCenter;
+use CaptainPbx\Modules\Sounds\Events\AnswerGreetingEventConsumer;
+use CaptainPbx\CaptainCore\Media\SpeechSynthesizer;
 use CaptainPbx\CaptainCore\Media\TenantMediaPaths;
 use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Security\Authorizer;
@@ -27,6 +30,8 @@ final class PromptService implements PromptLookup
         private readonly TenantMediaPaths $paths,
         private readonly MediaConvert $convert,
         private readonly ApplyState $apply,
+        private readonly SpeechSynthesizer $speech,
+        private readonly NotificationCenter $notifications,
     ) {
     }
 
@@ -61,7 +66,7 @@ final class PromptService implements PromptLookup
         $ctx = $this->current->requireTenant();
         $name = trim((string) ($payload['name'] ?? ''));
         if ($name === '') {
-            throw new ValidationException(['name' => ['required']]);
+            throw new ValidationException(['name' => ['Name is required']]);
         }
         $this->assertNameAvailable($ctx, $name);
         $fields = [
@@ -101,7 +106,7 @@ final class PromptService implements PromptLookup
         $old = $this->require($ctx, $id);
         $name = trim((string) ($payload['name'] ?? $old['name'] ?? ''));
         if ($name === '') {
-            throw new ValidationException(['name' => ['required']]);
+            throw new ValidationException(['name' => ['Name is required']]);
         }
         $this->assertNameAvailable($ctx, $name, $id);
         $this->factory->tenant('prompts', $ctx)->update($id, [
@@ -125,6 +130,12 @@ final class PromptService implements PromptLookup
         $this->require($ctx, $id);
         foreach ($this->factory->tenant('announcements', $ctx)->where(['prompt_id' => $id]) as $_) {
             throw new ValidationException(['prompt' => ['in_use_by_announcement']]);
+        }
+        foreach ($this->factory->tenant('answer_greetings', $ctx)->where(['prompt_id' => $id]) as $used) {
+            $label = trim((string) ($used['name'] ?? ''));
+            throw new ValidationException([
+                'prompt' => ['Used by answer greeting ' . ($label !== '' ? $label : (string) $used['id'])],
+            ]);
         }
         $dir = $this->paths->promptsDir($ctx->tenantId(), $id);
         $this->factory->tenant('prompts', $ctx)->delete($id);
@@ -196,7 +207,7 @@ final class PromptService implements PromptLookup
             if ($exceptId !== null && (string) ($row['id'] ?? '') === $exceptId) {
                 continue;
             }
-            throw new ValidationException(['name' => ['unique']]);
+            throw new ValidationException(['name' => ['That name is already used']]);
         }
     }
 
@@ -226,12 +237,31 @@ final class PromptService implements PromptLookup
         $src = $dir . '/' . $uploadName;
         $filename = 'prompt.wav';
         $target = $dir . '/' . $filename;
-        $meta = $this->convert->toWav($src, $target);
-        if ($src !== $target && is_file($src)) {
+        $tmp = $dir . '/prompt.tmp.wav';
+        if (is_file($tmp)) {
+            @unlink($tmp);
+        }
+        $meta = $this->convert->toWav($src, $tmp);
+        if ($src !== $tmp && is_file($src)) {
             @unlink($src);
         }
-        if (!is_file($target)) {
-            throw new ValidationException(['file' => ['store_failed']]);
+        if (!is_file($tmp)) {
+            throw new ValidationException(['file' => ['Could not store the audio file']]);
+        }
+        $ms = $this->convert->wavDurationMs($tmp);
+        if ($ms === null) {
+            @unlink($tmp);
+            throw new ValidationException(['file' => ['Could not store the audio file']]);
+        }
+        try {
+            $this->assertGreetingDuration($ctx, $id, $ms);
+        } catch (ValidationException $e) {
+            @unlink($tmp);
+            throw $e;
+        }
+        if (!@rename($tmp, $target)) {
+            @unlink($tmp);
+            throw new ValidationException(['file' => ['Could not store the audio file']]);
         }
         $this->paths->allowAsteriskPlayback($target);
         $bytes = (int) ($meta['bytes'] ?? (filesize($target) ?: 0));
@@ -242,7 +272,152 @@ final class PromptService implements PromptLookup
             'checksum' => hash_file('sha256', $target) ?: null,
             'formats_json' => json_encode(['wav' => $filename], JSON_THROW_ON_ERROR),
             'source' => $source,
+            'duration_ms' => $ms,
         ]);
+        $this->clearGreetingFailedAlertIfUsed($ctx, $id);
+    }
+
+    /** @return array{available: bool, voices: list<array{id: string, label: string, language: string, gender?: string}>} */
+    public function ttsStatus(): array
+    {
+        $this->auth('sounds.read');
+        $tenantId = $this->current->requireTenant()->tenantId();
+
+        return [
+            'available' => $this->speech->available($tenantId),
+            'voices' => $this->speech->voices(),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public function createFromTts(array $payload): array
+    {
+        $this->auth('sounds.write');
+        $ctx = $this->current->requireTenant();
+        $name = trim((string) ($payload['name'] ?? ''));
+        $text = trim((string) ($payload['text'] ?? ''));
+        $voice = trim((string) ($payload['voice'] ?? ''));
+        if ($name === '') {
+            throw new ValidationException(['name' => ['Name is required']]);
+        }
+        $this->assertTtsText($text);
+        $this->assertNameAvailable($ctx, $name);
+        $id = $this->factory->tenant('prompts', $ctx)->insert([
+            'name' => $name,
+            'description' => trim((string) ($payload['description'] ?? '')),
+            'status' => 'ready',
+            'duration_ms' => null,
+            'formats_json' => json_encode(['wav' => 'prompt.wav'], JSON_THROW_ON_ERROR),
+            'source' => 'tts',
+            'checksum' => null,
+            'filename' => null,
+            'bytes' => null,
+            'tts_text' => $text,
+        ]);
+        try {
+            $this->writeTtsWav($ctx, $id, $text, $voice);
+        } catch (\Throwable $e) {
+            $this->factory->tenant('prompts', $ctx)->delete($id);
+            $this->removeDir($this->paths->promptsDir($ctx->tenantId(), $id));
+            if ($e instanceof ValidationException) {
+                throw $e;
+            }
+            throw new ValidationException(['tts' => ['Speech could not be made. Try again or record it.']]);
+        }
+        $this->apply->markPending();
+
+        return $this->hydrate($this->require($ctx, $id));
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public function regenerateTts(string $id, array $payload): array
+    {
+        $this->auth('sounds.write');
+        $ctx = $this->current->requireTenant();
+        $this->require($ctx, $id);
+        $text = trim((string) ($payload['text'] ?? ''));
+        $voice = trim((string) ($payload['voice'] ?? ''));
+        $this->assertTtsText($text);
+        try {
+            $this->writeTtsWav($ctx, $id, $text, $voice);
+        } catch (\Throwable $e) {
+            if ($e instanceof ValidationException) {
+                throw $e;
+            }
+            throw new ValidationException(['tts' => ['Speech could not be made. Try again or record it.']]);
+        }
+        $this->factory->tenant('prompts', $ctx)->update($id, [
+            'tts_text' => $text,
+            'source' => 'tts',
+        ]);
+        $this->apply->markPending();
+
+        return $this->hydrate($this->require($ctx, $id));
+    }
+
+    public function durationMs(TenantContext $context, string $promptId): ?int
+    {
+        $row = $this->factory->tenant('prompts', $context)->find($promptId);
+        if ($row === null) {
+            return null;
+        }
+        if ($row['duration_ms'] === null || $row['duration_ms'] === '') {
+            return null;
+        }
+
+        return (int) $row['duration_ms'];
+    }
+
+    private function writeTtsWav(TenantContext $ctx, string $id, string $text, string $voice): void
+    {
+        if (!$this->speech->available($ctx->tenantId())) {
+            throw new ValidationException(['tts' => ['Speech could not be made. Try again or record it.']]);
+        }
+        $dir = $this->paths->ensureDir($this->paths->promptsDir($ctx->tenantId(), $id));
+        $target = $dir . '/prompt.wav';
+        $tmp = $dir . '/prompt.tmp.wav';
+        if (is_file($tmp)) {
+            @unlink($tmp);
+        }
+        $ok = $this->speech->synthesize($ctx->tenantId(), $text, $voice, $tmp);
+        if (!$ok || !is_file($tmp)) {
+            @unlink($tmp);
+            throw new ValidationException(['tts' => ['Speech could not be made. Try again or record it.']]);
+        }
+        $ms = $this->convert->wavDurationMs($tmp);
+        if ($ms === null) {
+            @unlink($tmp);
+            throw new ValidationException(['tts' => ['Speech could not be made. Try again or record it.']]);
+        }
+        try {
+            $this->assertGreetingDuration($ctx, $id, $ms);
+        } catch (ValidationException $e) {
+            @unlink($tmp);
+            throw $e;
+        }
+        if (!@rename($tmp, $target)) {
+            @unlink($tmp);
+            throw new ValidationException(['tts' => ['Speech could not be made. Try again or record it.']]);
+        }
+        $this->paths->allowAsteriskPlayback($target);
+        $bytes = filesize($target) ?: 0;
+        $this->factory->tenant('prompts', $ctx)->update($id, [
+            'status' => 'ready',
+            'filename' => 'prompt.wav',
+            'bytes' => $bytes,
+            'checksum' => hash_file('sha256', $target) ?: null,
+            'formats_json' => json_encode(['wav' => 'prompt.wav'], JSON_THROW_ON_ERROR),
+            'source' => 'tts',
+            'duration_ms' => $ms,
+            'tts_text' => $text,
+        ]);
+        $this->clearGreetingFailedAlertIfUsed($ctx, $id);
     }
 
     /** @return array<string, mixed> */
@@ -283,6 +458,51 @@ final class PromptService implements PromptLookup
             }
         }
         @rmdir($dir);
+    }
+
+    private function clearGreetingFailedAlertIfUsed(TenantContext $ctx, string $promptId): void
+    {
+        if ($this->greetingUsingPrompt($ctx, $promptId) === null) {
+            return;
+        }
+        $this->notifications->dismissByDedupeKey(AnswerGreetingEventConsumer::failDedupeKey($ctx->tenantId()));
+    }
+
+    private function greetingUsingPrompt(TenantContext $ctx, string $promptId): ?string
+    {
+        foreach ($this->factory->tenant('answer_greetings', $ctx)->where(['prompt_id' => $promptId]) as $used) {
+            $label = trim((string) ($used['name'] ?? ''));
+
+            return $label !== '' ? $label : (string) $used['id'];
+        }
+
+        return null;
+    }
+
+    private function assertGreetingDuration(TenantContext $ctx, string $promptId, int $ms): void
+    {
+        if ($ms <= AnswerGreetingMatcher::MAX_DURATION_MS) {
+            return;
+        }
+        $name = $this->greetingUsingPrompt($ctx, $promptId);
+        if ($name === null) {
+            return;
+        }
+
+        throw new ValidationException([
+            'prompt' => ['Used by answer greeting ' . $name . '; keep it under 15 seconds'],
+        ]);
+    }
+
+    private function assertTtsText(string $text): void
+    {
+        $n = function_exists('mb_strlen') ? mb_strlen($text, 'UTF-8') : strlen($text);
+        if ($n < 1) {
+            throw new ValidationException(['text' => ['Enter some text']]);
+        }
+        if ($n > 500) {
+            throw new ValidationException(['text' => ['Keep it under 500 characters']]);
+        }
     }
 
     private function auth(string $permission): void

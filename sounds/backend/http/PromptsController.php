@@ -20,6 +20,30 @@ final class PromptsController
     ) {
     }
 
+    #[Route('/api/v1/prompts/tts', methods: ['GET'], priority: 20)]
+    public function ttsStatus(): JsonResponse
+    {
+        return new JsonResponse($this->service->ttsStatus());
+    }
+
+    #[Route('/api/v1/prompts/tts', methods: ['POST'], priority: 20)]
+    public function ttsCreate(Request $request): JsonResponse
+    {
+        return new JsonResponse([
+            'prompt' => $this->service->createFromTts($request->toArray()),
+            'csrf' => $this->csrf->token(),
+        ], 201);
+    }
+
+    #[Route('/api/v1/prompts/{id}/tts', methods: ['PATCH'], priority: 20)]
+    public function ttsUpdate(string $id, Request $request): JsonResponse
+    {
+        return new JsonResponse([
+            'prompt' => $this->service->regenerateTts($id, $request->toArray()),
+            'csrf' => $this->csrf->token(),
+        ]);
+    }
+
     #[Route('/api/v1/prompts', methods: ['GET'], priority: 10)]
     public function list(): JsonResponse
     {

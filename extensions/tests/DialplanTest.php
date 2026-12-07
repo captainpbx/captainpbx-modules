@@ -55,6 +55,10 @@ final class DialplanTest extends ApiTestCase
         self::assertStringContainsString('Set(__CAPTAIN_BLF=${EXTEN})', $dp);
         self::assertStringContainsString('[tenant-office-callstate]', $dp);
         self::assertStringContainsString('Set(DEVICE_STATE(Custom:captain-call-office-${ARG1})=INUSE)', $dp);
+        self::assertStringContainsString('GosubIf($[${DIALPLAN_EXISTS(tenant-office-greet-pick,${CAPTAIN_EXTEN},1)}]?tenant-office-greet-pick,${CAPTAIN_EXTEN},1)', $dp);
+        self::assertStringContainsString('GosubIf($[${DIALPLAN_EXISTS(tenant-office-greet,s,1)}]?tenant-office-greet,s,1(in))', $dp);
+        self::assertStringContainsString('[tenant-office-greet-pick]', $dp);
+        self::assertStringContainsString('[tenant-office-greet]', $dp);
         self::assertStringContainsString('Set(DIALSTATUS=CHANUNAVAIL)', $dp);
         self::assertStringContainsString('Set(CHANNEL(accountcode)=' . $tid . ')', $dp);
         self::assertStringContainsString('Set(CHANNEL(userfield)=sip=', $dp);

@@ -1,0 +1,7 @@
+module: sounds
+version: "005"
+name: prompts_tts_text
+alter:
+  - table: prompts
+    add:
+      tts_text: { type: string, length: 500, nullable: true }

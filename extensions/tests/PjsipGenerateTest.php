@@ -100,6 +100,7 @@ final class PjsipGenerateTest extends ApiTestCase
         $dir = static::getContainer()->get(ConfigurationManager::class)->outputDirectory();
         $pjsip = (string) file_get_contents($dir . '/pjsip_captain.conf');
         self::assertStringContainsString('webrtc=yes', $pjsip);
+        self::assertStringContainsString('rtp_keepalive=1', $pjsip);
         self::assertStringContainsString('direct_media=no', $pjsip);
         self::assertStringNotContainsString('direct_media=yes', $pjsip);
         self::assertFalse($ext['extension']['device']['direct_media']);

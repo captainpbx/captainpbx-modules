@@ -3,7 +3,7 @@
   "name": "Sounds",
   "version": "1.1.0",
   "min_core_version": "1.1.0",
-  "description": "Tenant prompts, announcements (play then route), and built-in system phrase languages.",
+  "description": "Tenant prompts, announcements (play then route), answer greetings, and built-in system phrase languages.",
   "implemented": true,
   "core": false,
   "depends": [

@@ -152,6 +152,11 @@ final class PjsipProvider implements ConfigProvider
                 $body .= "rtcp_mux=yes\n";
                 $body .= "use_avpf=yes\n";
                 $body .= "ice_support=yes\n";
+                // Dial U() plays the answer greeting with no RTP toward the calling
+                // browser until the message ends. Lab (1002-2 → 1001): after a ~6 s
+                // prompt the browser had Rx=0 at bridge. Keepalive ticks RTP during
+                // that wait. Browser ICE consent is ~30 s, not a 5 s drop.
+                $body .= "rtp_keepalive=1\n";
                 // Media must hairpin through Asterisk (DTLS-SRTP); defaults break WebRTC.
                 $body .= "direct_media=no\n";
                 $body .= "rtp_symmetric=yes\n";

@@ -622,6 +622,56 @@ final class ExtensionService implements ExtensionLookup, ExtensionDialHints
         return (string) $rows[0]['id'];
     }
 
+    public function numbersByTeam(string $tenantId): array
+    {
+        $out = [];
+        foreach ($this->enabledExtensions($tenantId) as $ext) {
+            $teamId = trim((string) ($ext['team_id'] ?? ''));
+            if ($teamId === '') {
+                continue;
+            }
+            $out[$teamId][] = (string) $ext['number'];
+        }
+
+        return $out;
+    }
+
+    public function numbers(string $tenantId): array
+    {
+        $out = [];
+        foreach ($this->enabledExtensions($tenantId) as $ext) {
+            $out[] = (string) $ext['number'];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function enabledExtensions(string $tenantId): array
+    {
+        $tenantId = trim($tenantId);
+        if ($tenantId === '') {
+            return [];
+        }
+        $ctx = TenantContext::forTenant($tenantId);
+        $rows = [];
+        foreach ($this->factory->tenant('extensions_extensions', $ctx)->all() as $ext) {
+            $status = strtolower(trim((string) ($ext['status'] ?? 'active')));
+            if ($status !== '' && $status !== 'active') {
+                continue;
+            }
+            $number = trim((string) ($ext['number'] ?? ''));
+            if ($number === '') {
+                continue;
+            }
+            $rows[] = $ext;
+        }
+
+        return $rows;
+    }
+
     public function compileHints(): array
     {
         $out = [];

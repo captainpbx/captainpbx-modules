@@ -1,0 +1,66 @@
+.ag-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0 0 0.85rem;
+}
+
+.ag-row-actions,
+.ag-modal-actions,
+.ag-order {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.ag-modal-actions {
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
+.ag-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.ag-choice-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.ag-choice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  min-height: 2.5rem;
+}
+
+.ag-choice-row + .ag-choice-row {
+  margin-top: 0.45rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--captain-color-line);
+}
+
+.ag-who-hint {
+  margin-top: 0.65rem;
+}
+
+.ag-team-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-top: 0.7rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--captain-color-line);
+}
+
+.ag-info {
+  margin-top: 1rem;
+}
+
+.ag-advanced {
+  margin-top: 0.75rem;
+}
