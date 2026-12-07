@@ -230,7 +230,7 @@ final class CaptainConnectTest extends ApiTestCase
         self::assertArrayHasKey($context, $plan);
         self::assertStringContainsString('X-Captain-Local: ', $plan[$context]);
         self::assertStringContainsString('(next),NoOp', $plan[$context]);
-        self::assertStringContainsString('AudioSocket(${CXS},127.0.0.1:9093)', $plan['cx-' . $this->slug . '-talk-' . strtolower((string) $talk['id'])]);
+        self::assertStringContainsString('TryExec(AudioSocket(${CXS},127.0.0.1:9093))', $plan['cx-' . $this->slug . '-talk-' . strtolower((string) $talk['id'])]);
 
         $sender = new RecordingSender();
         $flows = new FlowService(

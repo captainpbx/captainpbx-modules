@@ -8,7 +8,7 @@ use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Ulid;
 use CaptainPbx\CaptainCore\Security\SecretBox;
 use CaptainPbx\Modules\CaptainAi\Transcription\AiSttDriver;
-use CaptainPbx\Modules\CaptainAi\Transcription\DeepgramDriver;
+use CaptainPbx\Modules\CaptainAi\Transcription\SttDriverFactory;
 use RuntimeException;
 
 final class CaptainAiVendorService
@@ -16,6 +16,7 @@ final class CaptainAiVendorService
     public function __construct(
         private readonly RecordsFactory $factory,
         private readonly SecretBox $secrets,
+        private readonly SttDriverFactory $drivers,
     ) {
     }
 
@@ -112,6 +113,9 @@ final class CaptainAiVendorService
             'language' => trim((string) ($payload['language'] ?? 'en')) ?: 'en',
             'diarize' => 1,
             'is_default' => $isDefault ? 1 : 0,
+            'voice_agents' => !empty($payload['voice_agents']) ? 1 : 0,
+            ...self::models($payload),
+            ...self::prices($payload),
         ]);
 
         return $this->publicRow($this->factory->system('captainai_vendors')->find($id) ?? ['id' => $id]);
@@ -127,7 +131,7 @@ final class CaptainAiVendorService
         if ($row === null) {
             throw new RuntimeException('Unknown vendor');
         }
-        $patch = [];
+        $patch = self::models($payload) + self::prices($payload);
         foreach (['label', 'model', 'language'] as $k) {
             if (array_key_exists($k, $payload)) {
                 $patch[$k] = trim((string) $payload[$k]);
@@ -135,6 +139,9 @@ final class CaptainAiVendorService
         }
         if (array_key_exists('enabled', $payload)) {
             $patch['enabled'] = !empty($payload['enabled']) ? 1 : 0;
+        }
+        if (array_key_exists('voice_agents', $payload)) {
+            $patch['voice_agents'] = !empty($payload['voice_agents']) ? 1 : 0;
         }
         // Diarization is always on with transcription (not operator-configurable).
         $patch['diarize'] = 1;
@@ -189,7 +196,7 @@ final class CaptainAiVendorService
     /**
      * Decrypted API key of the default enabled vendor, with its driver id. Null when none is set up.
      *
-     * @return array{driver: string, api_key: string}|null
+     * @return array{driver: string, api_key: string, row: array<string, mixed>}|null
      */
     public function defaultCredentials(): ?array
     {
@@ -202,7 +209,91 @@ final class CaptainAiVendorService
             return null;
         }
 
-        return ['driver' => strtolower((string) ($row['driver'] ?? '')), 'api_key' => $key];
+        return ['driver' => strtolower((string) ($row['driver'] ?? '')), 'api_key' => $key, 'row' => $row];
+    }
+
+    /**
+     * Vendor used for voice agents. Null until one is switched on for them.
+     *
+     * @return array{driver: string, api_key: string, models: array<string, string>}|null
+     */
+    public function agentCredentials(): ?array
+    {
+        foreach ($this->factory->system('captainai_vendors')->where(['enabled' => 1, 'voice_agents' => 1]) as $row) {
+            $key = (string) ($this->decryptConfig($row)['api_key'] ?? '');
+            if ($key !== '') {
+                return ['driver' => strtolower((string) $row['driver']), 'api_key' => $key, 'models' => self::agentModels($row)];
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<array{driver: string, api_key: string}> vendors whose own usage report can be read */
+    public function checkable(): array
+    {
+        $out = [];
+        foreach ($this->factory->system('captainai_vendors')->where(['enabled' => 1, 'driver' => 'deepgram']) as $row) {
+            $key = (string) ($this->decryptConfig($row)['api_key'] ?? '');
+            if ($key !== '') {
+                $out[] = ['driver' => 'deepgram', 'api_key' => $key];
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, mixed>|null price row for agent minutes, which are not priced like transcription */
+    public function agentPrices(string $driver): ?array
+    {
+        $row = $this->findRowByDriver($driver);
+
+        return $row === null ? null : ['price_minute_micros' => $row['price_agent_minute_micros'] ?? null, 'currency' => $row['currency'] ?? ''];
+    }
+
+    /** The saved key of one vendor. Never sent to a browser. */
+    public function keyOf(string $id): string
+    {
+        $row = $this->factory->system('captainai_vendors')->find($id) ?? throw new RuntimeException('Unknown vendor');
+
+        return (string) ($this->decryptConfig($row)['api_key'] ?? '');
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array{listen: string, think_provider: string, think: string}
+     */
+    private static function agentModels(array $row): array
+    {
+        return [
+            'listen' => (string) ($row['agent_listen_model'] ?? '') ?: 'nova-3',
+            'think_provider' => (string) ($row['agent_think_provider'] ?? '') ?: 'open_ai',
+            'think' => (string) ($row['agent_think_model'] ?? '') ?: 'gpt-4o-mini',
+        ];
+    }
+
+    /**
+     * Models used by voice agents. Empty goes back to the default.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, ?string>
+     */
+    private static function models(array $payload): array
+    {
+        $in = $payload['agent_models'] ?? null;
+        if (!is_array($in)) {
+            return [];
+        }
+        $out = [];
+        foreach (['listen' => 'agent_listen_model', 'think_provider' => 'agent_think_provider', 'think' => 'agent_think_model'] as $k => $column) {
+            $v = trim(is_scalar($in[$k] ?? null) ? (string) $in[$k] : '');
+            if (preg_match($k === 'think_provider' ? '/^(open_ai|anthropic|google|)$/' : '/^[A-Za-z0-9._:-]{0,64}$/', $v) !== 1) {
+                throw new RuntimeException('Use a model name without spaces, or leave it empty');
+            }
+            $out[$column] = $v !== '' ? $v : null;
+        }
+
+        return $out;
     }
 
     /** @param array<string, mixed> $row */
@@ -210,10 +301,41 @@ final class CaptainAiVendorService
     {
         $key = (string) ($this->decryptConfig($row)['api_key'] ?? '');
 
-        return match ((string) ($row['driver'] ?? '')) {
-            'deepgram' => new DeepgramDriver($key),
-            default => throw new RuntimeException('Unsupported driver'),
-        };
+        return $this->drivers->make((string) ($row['driver'] ?? ''), $key);
+    }
+
+    /**
+     * Prices used to estimate cost. Empty clears a price.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, int|string|null>
+     */
+    private static function prices(array $payload): array
+    {
+        $out = [];
+        foreach (['price_minute' => 'price_minute_micros', 'price_kchar' => 'price_kchar_micros', 'price_agent_minute' => 'price_agent_minute_micros'] as $in => $column) {
+            if (!array_key_exists($in, $payload)) {
+                continue;
+            }
+            $v = $payload[$in];
+            if ($v === null || $v === '') {
+                $out[$column] = null;
+                continue;
+            }
+            if (!is_numeric($v) || (float) $v < 0 || (float) $v > 1000) {
+                throw new RuntimeException('Use a price from 0 to 1000, or leave it empty');
+            }
+            $out[$column] = (int) round((float) $v * 1000000);
+        }
+        if (array_key_exists('currency', $payload)) {
+            $c = strtoupper(trim((string) $payload['currency']));
+            if ($c !== '' && preg_match('/^[A-Z]{3}$/', $c) !== 1) {
+                throw new RuntimeException('Use a three-letter currency code, for example USD');
+            }
+            $out['currency'] = $c !== '' ? $c : null;
+        }
+
+        return $out;
     }
 
     /**
@@ -271,6 +393,12 @@ final class CaptainAiVendorService
             'language' => (string) ($row['language'] ?? 'en'),
             'diarize' => !empty($row['diarize']),
             'is_default' => !empty($row['is_default']),
+            'price_minute' => isset($row['price_minute_micros']) ? (int) $row['price_minute_micros'] / 1000000 : null,
+            'price_kchar' => isset($row['price_kchar_micros']) ? (int) $row['price_kchar_micros'] / 1000000 : null,
+            'price_agent_minute' => isset($row['price_agent_minute_micros']) ? (int) $row['price_agent_minute_micros'] / 1000000 : null,
+            'voice_agents' => !empty($row['voice_agents']),
+            'agent_models' => self::agentModels($row),
+            'currency' => (string) ($row['currency'] ?? ''),
             'has_api_key' => trim((string) ($row['config_enc'] ?? '')) !== '',
         ];
     }

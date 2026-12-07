@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@captaincore/api';
+import { useT } from '@captaincore/i18n';
 import {
   Alert,
   Button,
@@ -59,6 +60,7 @@ function DestBlock({
   badge,
   label,
   destination,
+  ai,
   returnToIvr,
   mohClassId,
   mohOptions,
@@ -73,6 +75,7 @@ function DestBlock({
   badge?: string;
   label: string;
   destination: DestinationValue;
+  ai?: boolean;
   returnToIvr: boolean;
   mohClassId: string;
   mohOptions: MediaOption[];
@@ -82,6 +85,7 @@ function DestBlock({
   onMoh: (v: string) => void;
   onRemove?: () => void;
 }) {
+  const t = useT('ivr');
   return (
     <section className="ivr-form__dest">
       <header className="ivr-form__dest-head">
@@ -91,11 +95,15 @@ function DestBlock({
           <p className="ivr-form__help">{help}</p>
         </div>
       </header>
-      <Fields>
-        <Field name="dest_picker" label="Send the caller to">
-          <DestinationPicker value={destination} onChange={onDest} />
-        </Field>
-      </Fields>
+      {ai ? (
+        <p className="ivr-props-note">{t('help.talk_with_ai_set_on_canvas')}</p>
+      ) : (
+        <Fields>
+          <Field name="dest_picker" label="Send the caller to">
+            <DestinationPicker value={destination} onChange={onDest} />
+          </Field>
+        </Fields>
+      )}
       <details className="ivr-more">
         <summary>Name, return, and music</summary>
         <Fields>
@@ -214,11 +222,11 @@ export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status
         <span className="ivr-form__preview-step">Menu</span>
         {form.digits.map((row) => (
           <span key={row.digit} className="ivr-form__preview-key">
-            {row.digit} {destSummary(row.destination)}
+            {row.digit} {row.ai ? 'AI' : destSummary(row.destination)}
           </span>
         ))}
-        <span className="ivr-form__preview-key">no key {destSummary(form.timeout.destination)}</span>
-        <span className="ivr-form__preview-key">wrong {destSummary(form.invalid.destination)}</span>
+        <span className="ivr-form__preview-key">no key {form.timeout.ai ? 'AI' : destSummary(form.timeout.destination)}</span>
+        <span className="ivr-form__preview-key">wrong {form.invalid.ai ? 'AI' : destSummary(form.invalid.destination)}</span>
       </div>
 
       <section className="ivr-form__section">
@@ -297,6 +305,7 @@ export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status
             help={`Send the call when ${row.digit} is pressed.`}
             label={row.label}
             destination={row.destination}
+          ai={row.ai}
             returnToIvr={row.return_to_ivr}
             mohClassId={row.moh_class_id}
             mohOptions={mohOptions}
@@ -322,6 +331,7 @@ export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status
           help="After the wait time and retries."
           label={form.timeout.label}
           destination={form.timeout.destination}
+          ai={form.timeout.ai}
           returnToIvr={form.timeout.return_to_ivr}
           mohClassId={form.timeout.moh_class_id}
           mohOptions={mohOptions}
@@ -335,6 +345,7 @@ export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status
           help="After a key that is not on this menu, and retries."
           label={form.invalid.label}
           destination={form.invalid.destination}
+          ai={form.invalid.ai}
           returnToIvr={form.invalid.return_to_ivr}
           mohClassId={form.invalid.moh_class_id}
           mohOptions={mohOptions}

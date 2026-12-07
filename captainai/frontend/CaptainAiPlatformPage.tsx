@@ -19,6 +19,8 @@ import {
   useToast,
   useViewOnly,
 } from '@captaincore/ui';
+import { UsageChecks } from './UsageChecks';
+import { UsagePanel } from './UsagePanel';
 import { VendorLogo } from './VendorLogos';
 import './captainai.css';
 
@@ -33,6 +35,8 @@ type CatalogVendor = {
   models: string[];
 };
 
+type AgentModels = { listen: string; think_provider: string; think: string };
+
 type Vendor = {
   id: string;
   driver: string;
@@ -41,6 +45,12 @@ type Vendor = {
   model: string;
   language: string;
   is_default: boolean;
+  price_minute: number | null;
+  price_kchar: number | null;
+  price_agent_minute: number | null;
+  voice_agents: boolean;
+  agent_models: AgentModels;
+  currency: string;
   has_api_key: boolean;
 };
 
@@ -63,7 +73,45 @@ type VendorForm = {
   language: string;
   enabled: boolean;
   is_default: boolean;
+  price_minute: string;
+  price_kchar: string;
+  price_agent_minute: string;
+  voice_agents: boolean;
+  agent_models: AgentModels;
+  currency: string;
 };
+
+/** Which settings the vendor window shows. */
+type Part = 'all' | 'account' | 'transcription' | 'agents';
+
+const TRANSCRIPTION = ['transcription', 'speech'];
+const AGENTS = ['voice_agent'];
+
+function PartSetup({ vendor, rows, onEdit }: { vendor: Vendor; rows: Array<[string, string]>; onEdit: () => void }) {
+  const t = useT('captainai');
+  return (
+    <div className="cai-part">
+      <VendorLogo driver={vendor.driver} size={36} />
+      <div className="cai-part__body">
+        <strong>{vendor.label}</strong>
+        {vendor.has_api_key ? null : <Badge tone="warn">{t('status.missing_key')}</Badge>}
+        <dl className="cai-part__rows">
+          {rows.map(([key, value]) => (
+            <div key={key}>
+              <dt>
+                <ColHelp label={t(key)} help={t(key.replace('label.', 'help.'))} />
+              </dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <Button viewOk onClick={onEdit}>
+        {t('action.edit')}
+      </Button>
+    </div>
+  );
+}
 
 const emptyForm = (driver: string, name: string, model: string): VendorForm => ({
   driver,
@@ -73,6 +121,12 @@ const emptyForm = (driver: string, name: string, model: string): VendorForm => (
   language: 'en',
   enabled: true,
   is_default: true,
+  price_minute: '',
+  price_kchar: '',
+  price_agent_minute: '',
+  voice_agents: false,
+  agent_models: { listen: 'nova-3', think_provider: 'open_ai', think: 'gpt-4o-mini' },
+  currency: 'USD',
 });
 
 export function CaptainAiPlatformPage() {
@@ -87,6 +141,7 @@ export function CaptainAiPlatformPage() {
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [ents, setEnts] = useState<Entitlement[]>([]);
   const [form, setForm] = useState<VendorForm | null>(null);
+  const [part, setPart] = useState<Part>('all');
   const [busy, setBusy] = useState(false);
 
   async function reload() {
@@ -112,10 +167,12 @@ export function CaptainAiPlatformPage() {
 
   function openCreate(entry: CatalogVendor) {
     if (!entry.available) return;
+    setPart('all');
     setForm(emptyForm(entry.driver, entry.name, entry.default_model));
   }
 
-  function openEdit(v: Vendor) {
+  function openEdit(v: Vendor, only: Part = 'all') {
+    setPart(only);
     setForm({
       id: v.id,
       driver: v.driver,
@@ -125,7 +182,26 @@ export function CaptainAiPlatformPage() {
       language: v.language,
       enabled: v.enabled,
       is_default: v.is_default,
+      price_minute: v.price_minute === null ? '' : String(v.price_minute),
+      price_kchar: v.price_kchar === null ? '' : String(v.price_kchar),
+      price_agent_minute: v.price_agent_minute === null ? '' : String(v.price_agent_minute),
+      voice_agents: v.voice_agents,
+      agent_models: v.agent_models,
+      currency: v.currency || 'USD',
     });
+  }
+
+  function setModels(patch: Partial<AgentModels>) {
+    if (form) setForm({ ...form, agent_models: { ...form.agent_models, ...patch } });
+  }
+
+  async function testVendor(v: Vendor) {
+    setBusy(true);
+    const res = await api('POST', `/api/v1/captainai/platform/vendors/${v.id}/test`, {});
+    setBusy(false);
+    const status = res.ok ? (res.data as { status: string }).status : 'error';
+    if (status === 'ok') toast.success(t('vendor_test.ok'));
+    else toast.error(t(status === 'no_access' ? 'vendor_test.no_access' : 'vendor_test.error'));
   }
 
   async function saveVendor() {
@@ -138,6 +214,12 @@ export function CaptainAiPlatformPage() {
       language: form.language,
       enabled: form.enabled,
       is_default: form.is_default,
+      price_minute: form.price_minute,
+      price_kchar: form.price_kchar,
+      price_agent_minute: form.price_agent_minute,
+      voice_agents: form.voice_agents,
+      agent_models: form.agent_models,
+      currency: form.currency,
       ...(form.api_key.trim() !== '' ? { api_key: form.api_key.trim() } : {}),
     };
     const res = form.id
@@ -208,6 +290,23 @@ export function CaptainAiPlatformPage() {
     setEnts((res.data as { entitlements: Entitlement[] }).entitlements ?? []);
   }
 
+  async function saveHardCap(row: Entitlement, hard: boolean) {
+    const res = await api('PUT', `/api/v1/captainai/platform/entitlements/${row.tenant_id}`, {
+      entitled: row.entitled,
+      monthly_minute_cap: row.monthly_minute_cap,
+      hard_cap: hard,
+      notes: row.notes,
+    });
+    if (!res.ok) {
+      toast.error(t('toast.cap_failed'));
+      return;
+    }
+    setEnts((res.data as { entitlements: Entitlement[] }).entitlements ?? []);
+  }
+
+  const stt = vendors.find((v) => v.is_default && v.enabled) ?? vendors.find((v) => v.enabled) ?? null;
+  const price = (n: number | null, currency: string): string => (n === null ? t('usage.no_price') : `${n} ${currency}`);
+  const show = (p: Part): boolean => part === 'all' || part === p;
   const catalogEntry = form ? catalog.find((c) => c.driver === form.driver) : undefined;
   const models = catalogEntry?.models?.length ? catalogEntry.models : [form?.model || 'nova-3'];
 
@@ -244,6 +343,8 @@ export function CaptainAiPlatformPage() {
           tabs={[
             { id: 'vendors', label: t('tab.vendors') },
             { id: 'tenants', label: t('tab.tenants') },
+            { id: 'transcription', label: t('tab.transcription') },
+            { id: 'agents', label: t('tab.agents') },
           ]}
         />
 
@@ -307,6 +408,9 @@ export function CaptainAiPlatformPage() {
                               {t('action.make_default')}
                             </Button>
                           ) : null}
+                          <Button variant="ghost" disabled={busy} title={t('help.vendor_test')} onClick={() => void testVendor(configured)}>
+                            {t('action.test_key')}
+                          </Button>
                           <Button variant="ghost" onClick={() => void removeVendor(configured)}>
                             {t('action.remove')}
                           </Button>
@@ -329,11 +433,12 @@ export function CaptainAiPlatformPage() {
                 { key: 'name', header: <ColHelp label={t('col.tenant')} help={t('help.col.tenant')} /> },
                 { key: 'entitled', header: <ColHelp label={t('col.entitled')} help={t('help.col.entitled')} /> },
                 { key: 'cap', header: <ColHelp label={t('col.cap')} help={t('help.col.cap')} /> },
+                { key: 'hard', header: <ColHelp label={t('col.hard_cap')} help={t('help.col.hard_cap')} /> },
                 { key: 'usage', header: <ColHelp label={t('col.usage')} help={t('help.col.usage')} /> },
                 { key: 'actions', header: '' },
               ]}
               rows={ents.map((e) => ({
-                id: e.tenant_id,
+                key: e.tenant_id,
                 name: e.tenant_name,
                 entitled: e.entitled ? 'Yes' : 'No',
                 cap: (
@@ -350,6 +455,7 @@ export function CaptainAiPlatformPage() {
                     }}
                   />
                 ),
+                hard: <Toggle checked={e.hard_cap} onChange={(v) => void saveHardCap(e, v)} />,
                 usage: (e.usage_seconds / 60).toFixed(1),
                 actions: (
                   <Button variant="ghost" onClick={() => void toggleEntitled(e)}>
@@ -360,6 +466,58 @@ export function CaptainAiPlatformPage() {
               empty={t('empty.tenants')}
             />
           </Panel>
+        </TabPanel>
+
+        <TabPanel id="transcription" current={tab}>
+          {tab === 'transcription' ? (
+            <>
+              <Panel title={t('panel.transcription_setup')}>
+                <p className="cai-hint">{t('hint.transcription_setup')}</p>
+                {stt ? (
+                  <PartSetup
+                    vendor={stt}
+                    rows={[
+                      ['label.model', stt.model],
+                      ['label.language', stt.language],
+                      ['label.price_minute', price(stt.price_minute, stt.currency)],
+                      ['label.price_kchar', price(stt.price_kchar, stt.currency)],
+                    ]}
+                    onEdit={() => openEdit(stt, 'transcription')}
+                  />
+                ) : (
+                  <Alert tone="warning">{t('hint.transcription_none')}</Alert>
+                )}
+              </Panel>
+              <UsageChecks features={TRANSCRIPTION} />
+              <UsagePanel scope="platform" tenants={ents} features={TRANSCRIPTION} />
+            </>
+          ) : null}
+        </TabPanel>
+
+        <TabPanel id="agents" current={tab}>
+          {tab === 'agents' ? (
+            <>
+              <Panel title={t('panel.agents_setup')}>
+                <p className="cai-hint">{t('hint.agents_setup')}</p>
+                {vendors.length === 0 ? <Alert tone="warning">{t('hint.agents_none')}</Alert> : null}
+                {vendors.map((v) => (
+                  <PartSetup
+                    key={v.id}
+                    vendor={v}
+                    rows={[
+                      ['label.voice_agents', t(v.voice_agents && v.enabled ? 'status.on' : 'status.off')],
+                      ['label.think_model', v.agent_models.think],
+                      ['label.listen_model', v.agent_models.listen],
+                      ['label.price_agent_minute', price(v.price_agent_minute, v.currency)],
+                    ]}
+                    onEdit={() => openEdit(v, 'agents')}
+                  />
+                ))}
+              </Panel>
+              <UsageChecks features={AGENTS} />
+              <UsagePanel scope="platform" tenants={ents} features={AGENTS} />
+            </>
+          ) : null}
         </TabPanel>
 
         {form ? (
@@ -380,48 +538,117 @@ export function CaptainAiPlatformPage() {
                 </div>
               </div>
             </div>
-            <Fields>
-              <Field name="label" label={t('label.display_label')} help={t('help.display_label')}>
-                <input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
-              </Field>
-              <Field
-                name="api_key"
-                label={t('label.api_key')}
-                help={form.id ? t('help.api_key_edit') : t('help.api_key')}
-              >
-                <input
-                  type="password"
-                  value={form.api_key}
-                  onChange={(e) => setForm({ ...form, api_key: e.target.value })}
-                  autoComplete="off"
-                  placeholder={form.id ? '••••••••' : ''}
-                />
-              </Field>
-              <Field name="model" label={t('label.model')} help={t('help.model')}>
-                <select value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>
-                  {models.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                  {!models.includes(form.model) ? <option value={form.model}>{form.model}</option> : null}
-                </select>
-              </Field>
-              <Field name="language" label={t('label.language')} help={t('help.language')}>
-                <input value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })} />
-              </Field>
-              <Field name="enabled" label={t('label.enabled')} help={t('help.enabled')}>
-                <Toggle checked={form.enabled} onChange={(enabled) => setForm({ ...form, enabled })} />
-              </Field>
-              <Field name="is_default" label={t('label.platform_default')} help={t('help.platform_default')}>
-                <Toggle
-                  checked={form.is_default}
-                  onChange={(is_default) => setForm({ ...form, is_default })}
-                  onLabel={t('toggle.default')}
-                  offLabel={t('toggle.not_default')}
-                />
-              </Field>
-            </Fields>
+            {show('account') ? (
+              <section className="cai-form-part">
+                <h3>{t('part.account')}</h3>
+                <Fields>
+                  <Field name="label" label={t('label.display_label')} help={t('help.display_label')}>
+                    <input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
+                  </Field>
+                  <Field
+                    name="api_key"
+                    label={t('label.api_key')}
+                    help={form.id ? t('help.api_key_edit') : t('help.api_key')}
+                  >
+                    <input
+                      type="password"
+                      value={form.api_key}
+                      onChange={(e) => setForm({ ...form, api_key: e.target.value })}
+                      autoComplete="off"
+                      placeholder={form.id ? '••••••••' : ''}
+                    />
+                  </Field>
+                  <Field name="currency" label={t('label.currency')} help={t('help.currency')}>
+                    <input
+                      maxLength={3}
+                      value={form.currency}
+                      onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })}
+                    />
+                  </Field>
+                  <Field name="enabled" label={t('label.enabled')} help={t('help.enabled')}>
+                    <Toggle checked={form.enabled} onChange={(enabled) => setForm({ ...form, enabled })} />
+                  </Field>
+                </Fields>
+              </section>
+            ) : null}
+            {show('transcription') ? (
+              <section className="cai-form-part">
+                <h3>{t('part.transcription')}</h3>
+                <Fields>
+                  <Field name="is_default" label={t('label.platform_default')} help={t('help.platform_default')}>
+                    <Toggle
+                      checked={form.is_default}
+                      onChange={(is_default) => setForm({ ...form, is_default })}
+                      onLabel={t('toggle.default')}
+                      offLabel={t('toggle.not_default')}
+                    />
+                  </Field>
+                  <Field name="model" label={t('label.model')} help={t('help.model')}>
+                    <select value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>
+                      {models.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                      {!models.includes(form.model) ? <option value={form.model}>{form.model}</option> : null}
+                    </select>
+                  </Field>
+                  <Field name="language" label={t('label.language')} help={t('help.language')}>
+                    <input value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })} />
+                  </Field>
+                  <Field name="price_minute" label={t('label.price_minute')} help={t('help.price_minute')}>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={form.price_minute}
+                      onChange={(e) => setForm({ ...form, price_minute: e.target.value })}
+                    />
+                  </Field>
+                  <Field name="price_kchar" label={t('label.price_kchar')} help={t('help.price_kchar')}>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={form.price_kchar}
+                      onChange={(e) => setForm({ ...form, price_kchar: e.target.value })}
+                    />
+                  </Field>
+                </Fields>
+              </section>
+            ) : null}
+            {show('agents') ? (
+              <section className="cai-form-part">
+                <h3>{t('part.agents')}</h3>
+                <Fields>
+                  <Field name="voice_agents" label={t('label.voice_agents')} help={t('help.voice_agents')}>
+                    <Toggle checked={form.voice_agents} onChange={(voice_agents) => setForm({ ...form, voice_agents })} />
+                  </Field>
+                  <Field name="think_provider" label={t('label.think_provider')} help={t('help.think_provider')}>
+                    <select value={form.agent_models.think_provider} onChange={(e) => setModels({ think_provider: e.target.value })}>
+                      <option value="open_ai">OpenAI</option>
+                      <option value="anthropic">Anthropic</option>
+                      <option value="google">Google</option>
+                    </select>
+                  </Field>
+                  <Field name="think_model" label={t('label.think_model')} help={t('help.think_model')}>
+                    <input value={form.agent_models.think} maxLength={64} onChange={(e) => setModels({ think: e.target.value })} />
+                  </Field>
+                  <Field name="listen_model" label={t('label.listen_model')} help={t('help.listen_model')}>
+                    <input value={form.agent_models.listen} maxLength={64} onChange={(e) => setModels({ listen: e.target.value })} />
+                  </Field>
+                  <Field name="price_agent_minute" label={t('label.price_agent_minute')} help={t('help.price_agent_minute')}>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={form.price_agent_minute}
+                      onChange={(e) => setForm({ ...form, price_agent_minute: e.target.value })}
+                    />
+                  </Field>
+                </Fields>
+              </section>
+            ) : null}
             <div className="cai-modal-actions">
               <Button viewOk onClick={() => setForm(null)}>{t('action.cancel')}</Button>
               <Button

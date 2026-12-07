@@ -19,6 +19,7 @@ final class CaptainAiPolicy
         private readonly RecordsFactory $factory,
         private readonly CaptainAiRedis $redis,
         private readonly CaptainAiOwnerResolver $owners,
+        private readonly CaptainAiUsageService $usage,
     ) {
     }
 
@@ -224,16 +225,12 @@ final class CaptainAiPolicy
         if ($ent === null || !$ent['entitled']) {
             return false;
         }
-        $capMin = $ent['monthly_minute_cap'];
-        if ($capMin <= 0) {
-            return true;
+        try {
+            return $this->usage->fits($tenantId, $ent, $estimateSeconds);
+        } catch (\Throwable) {
+            // Usage unknown: do not spend.
+            return false;
         }
-        $period = gmdate('Ym');
-        $snap = $this->redis->usageSnapshot($tenantId, $period);
-        $used = max($snap['used'], $snap['reserved']);
-        $capSec = $capMin * 60;
-
-        return ($used + $estimateSeconds) <= $capSec;
     }
 
     public function invalidateTenant(string $tenantId): void

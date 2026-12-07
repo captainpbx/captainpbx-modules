@@ -1,0 +1,7 @@
+module: captainai
+version: "012"
+name: agent_history_used
+alter:
+  - table: captainai_agent_sessions
+    add:
+      history_calls: { type: integer, nullable: true }

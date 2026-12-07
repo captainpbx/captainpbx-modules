@@ -8,14 +8,19 @@ Captain AI adds transcription, sentiment and summaries on top of call recordings
 
 - Providers are drivers. Credentials are encrypted with Core's `SecretBox`.
 - Work runs as background jobs, never inside a web request.
-- Per-tenant usage caps stop new jobs once the limit is reached.
+- Every vendor request is saved once as a usage record: who, what, vendor, amount, estimated cost and result.
+- Monthly caps count used and waiting minutes from the database. Stop at cap can be turned off to only raise an alert.
+- Text to speech is recorded in characters and does not use the minute cap.
+- Voice agents can remember callers: notes from earlier calls are given to the agent when the same number calls again. Staff can edit, switch off or forget a caller.
+- Every agent call is graded: reply time, audio and phone line quality are shown in the analysis and in the call record.
 - Transcripts are stored per recording or voicemail and shown in the transcript panel.
 
 ## Where it shows up
 
 - System → Captain AI at `/captain-ai`, needs `captainai.platform`
-- Captain AI → Activity at `/captain-ai-tenant` (organization view), needs `captainai.read`
-- Pages: [`CaptainAiPlatformPage.tsx`](frontend/CaptainAiPlatformPage.tsx), [`CaptainAiTenantPage.tsx`](frontend/CaptainAiTenantPage.tsx)
+- Captain AI → Transcription at `/captain-ai-tenant` (organization view), needs `captainai.read`
+- Captain AI → Voice agents at `/captain-ai-agents` (organization view), needs `captainai.read`
+- Pages: [`CaptainAiPlatformPage.tsx`](frontend/CaptainAiPlatformPage.tsx), [`CaptainAiTenantPage.tsx`](frontend/CaptainAiTenantPage.tsx), [`CaptainAiAgentsPage.tsx`](frontend/CaptainAiAgentsPage.tsx)
 
 ## HTTP API
 
@@ -28,8 +33,12 @@ Base path `/api/v1/captainai`. The browser uses the session cookie and sends the
 | GET | `/api/v1/captainai/platform/overview` |
 | GET | `/api/v1/captainai/platform/vendors` |
 | POST | `/api/v1/captainai/platform/vendors` |
+| GET | `/api/v1/captainai/platform/usage` |
+| GET | `/api/v1/captainai/platform/usage.csv` |
 | DELETE | `/api/v1/captainai/platform/vendors/{id}` |
 | PATCH | `/api/v1/captainai/platform/vendors/{id}` |
+| GET | `/api/v1/captainai/tenant/usage` |
+| GET | `/api/v1/captainai/tenant/usage.csv` |
 | DELETE | `/api/v1/captainai/tenant/conversations` |
 | GET | `/api/v1/captainai/tenant/conversations` |
 | GET | `/api/v1/captainai/tenant/conversations/{id}` |
@@ -42,18 +51,25 @@ Base path `/api/v1/captainai`. The browser uses the session cookie and sends the
 | PUT | `/api/v1/captainai/tenant/people/{userId}` |
 | PUT | `/api/v1/captainai/tenant/settings` |
 | GET | `/api/v1/captainai/tenant/status` |
+| GET | `/api/v1/captainai/tenant/agents/calls/{id}` |
+| GET | `/api/v1/captainai/tenant/callers` |
+| PUT | `/api/v1/captainai/tenant/callers/settings` |
+| GET, PUT, DELETE | `/api/v1/captainai/tenant/callers/{id}` |
+| POST | `/api/v1/captainai/platform/vendors/{id}/test` |
 | GET | `/api/v1/captainai/transcript` |
 
 ## Data
 
-Tables: `captainai_conversations`, `captainai_jobs`, `captainai_tenant_entitlements`, `captainai_tenant_settings`, `captainai_usage_by_user`, `captainai_usage_ledger`, `captainai_user_policies`, `captainai_vendors`.
+Tables: `captainai_callers`, `captainai_conversations`, `captainai_jobs`, `captainai_tenant_entitlements`, `captainai_tenant_settings`, `captainai_usage_by_user`, `captainai_usage_ledger`, `captainai_user_policies`, `captainai_vendors`.
 
-Migrations are YAML files in [`database/`](database/) (4 so far), applied in order by `captain db migrate`. Tenant tables carry `tenant_id` and Core adds the tenant filter to every query.
+Migrations are YAML and PHP files in [`database/`](database/) (13 so far), applied in order by `captain db migrate`. Tenant tables carry `tenant_id` and Core adds the tenant filter to every query.
 
 ## Hooks into Captain Core
 
 - Runs background jobs (`JobHandler`)
 - Declares background job types (`JobTypeProvider`)
+
+- Voice agents: agent page with a template wizard, caller protection settings, test calls, safe call handling, call summaries, and the `ai_agent` destination
 
 ## Requirements
 

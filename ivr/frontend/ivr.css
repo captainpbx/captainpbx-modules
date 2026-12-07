@@ -1758,3 +1758,6 @@
   pointer-events: none;
 }
 
+
+.ivr-node__badge--ai { background: var(--captain-color-accent-fill); color: var(--captain-color-accent); }
+.ivr-props-hero--ai .ivr-props-hero__kind { color: var(--captain-color-accent); }

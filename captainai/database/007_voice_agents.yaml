@@ -1,0 +1,60 @@
+module: captainai
+version: "007"
+name: voice_agents
+tables:
+  captainai_agents:
+    kind: TENANT
+    columns:
+      name: { type: string, length: 64 }
+      enabled: { type: boolean, default: true }
+      language: { type: string, length: 16 }
+      voice: { type: string, length: 64 }
+      greeting: { type: text }
+      prompt: { type: text }
+      max_seconds: { type: integer }
+      silence_seconds: { type: integer }
+      fallback_type: { type: string, length: 32 }
+      fallback_id: { type: string, length: 64, nullable: true }
+      fallback_arg: { type: string, length: 128, nullable: true }
+      transfers: { type: text }
+      notify_email: { type: string, length: 190 }
+      template: { type: string, length: 32 }
+    indexes:
+      - [tenant_id, name]
+  captainai_agent_sessions:
+    kind: TENANT
+    columns:
+      session_id: { type: string, length: 36 }
+      agent_id: { type: ulid }
+      agent_name: { type: string, length: 64 }
+      linkedid: { type: string, length: 64, nullable: true }
+      caller: { type: string, length: 32 }
+      status: { type: string, length: 16 }
+      outcome: { type: string, length: 24 }
+      reason: { type: string, length: 32 }
+      granted_seconds: { type: integer }
+      seconds: { type: integer }
+      vendor: { type: string, length: 32 }
+      vendor_model: { type: string, length: 64 }
+      vendor_request_id: { type: string, length: 96, nullable: true }
+      caller_name: { type: string, length: 64 }
+      topic: { type: string, length: 64 }
+      summary: { type: text, nullable: true }
+      mail_status: { type: string, length: 16 }
+      mail_tries: { type: integer }
+      prepared_at: { type: datetime }
+      claimed_at: { type: datetime, nullable: true }
+      ended_at: { type: datetime, nullable: true }
+    unique:
+      - [tenant_id, session_id]
+    indexes:
+      - [tenant_id, status]
+      - [tenant_id, prepared_at]
+      - [status, prepared_at]
+      - [mail_status]
+      - [session_id]
+alter:
+  - table: captainai_vendors
+    add:
+      voice_agents: { type: boolean, nullable: true }
+      price_agent_minute_micros: { type: integer, nullable: true }

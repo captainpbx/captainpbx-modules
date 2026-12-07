@@ -9,6 +9,7 @@ use CaptainPbx\CaptainCore\Database\Connection;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Media\SpeechSynthesizer;
+use CaptainPbx\CaptainCore\Media\SpeechUsageSource;
 use CaptainPbx\CaptainCore\Media\TenantMediaPaths;
 use CaptainPbx\Modules\CaptainRemind\Engine\Port\OutreachSpeech;
 
@@ -60,7 +61,8 @@ final class SpeechCache implements OutreachSpeech
 
             return substr($wav, 0, -4);
         }
-        if (!$this->speech->synthesize($ctx->tenantId(), $text, $voice, $wav)) {
+        $speech = $this->speech instanceof SpeechUsageSource ? $this->speech->forSource('captainremind', 'speech_clip', $hash) : $this->speech;
+        if (!$speech->synthesize($ctx->tenantId(), $text, $voice, $wav)) {
             return null;
         }
         $this->paths->allowAsteriskPlayback($wav);

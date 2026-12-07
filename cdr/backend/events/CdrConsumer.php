@@ -50,6 +50,10 @@ final class CdrConsumer implements DomainEventConsumer
         $existing = $records->where(['linkedid' => $linked]);
         $cid = (string) ($event->payload['cid_num'] ?? '');
         $exten = (string) ($event->payload['exten'] ?? '');
+        // Steps inside a voice agent are not numbers anyone dialed.
+        if (preg_match('/^tenant-.+-ai-[0-9a-z]{26}$/', (string) ($event->payload['context'] ?? '')) === 1) {
+            $exten = 's';
+        }
         $channel = (string) ($event->payload['channel'] ?? '');
         $uid = trim((string) ($event->payload['uniqueid'] ?? ''));
         $stamps = $this->stampsFromPayload($event->payload);

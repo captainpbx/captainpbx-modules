@@ -9,6 +9,8 @@ export type DigitRoute = {
   destination: DestinationValue;
   return_to_ivr: boolean;
   moh_class_id: string;
+  /** Set when the path goes to a Talk with AI step, which is edited on the canvas. */
+  ai?: boolean;
 };
 
 export type IvrFormState = {
@@ -200,6 +202,7 @@ export function graphToForm(graph: IvrGraph): IvrFormState {
       digit,
       label: destNode?.label || `Press ${digit}`,
       destination: destFromNode(destNode),
+      ai: destNode?.kind === 'ai',
       return_to_ivr: Boolean(destNode?.config.return_to_ivr),
       moh_class_id: String(destNode?.config.moh_class_id ?? ''),
     };
@@ -224,12 +227,14 @@ export function graphToForm(graph: IvrGraph): IvrFormState {
     timeout: {
       label: timeoutNode?.label || 'On timeout',
       destination: destFromNode(timeoutNode),
+      ai: timeoutNode?.kind === 'ai',
       return_to_ivr: Boolean(timeoutNode?.config.return_to_ivr),
       moh_class_id: String(timeoutNode?.config.moh_class_id ?? ''),
     },
     invalid: {
       label: invalidNode?.label || 'On wrong key',
       destination: destFromNode(invalidNode),
+      ai: invalidNode?.kind === 'ai',
       return_to_ivr: Boolean(invalidNode?.config.return_to_ivr),
       moh_class_id: String(invalidNode?.config.moh_class_id ?? ''),
     },
@@ -338,12 +343,25 @@ export function formToGraph(form: IvrFormState, previous: IvrGraph): IvrGraph {
     canvas_y: prevInvalid?.canvas_y ?? 420,
   });
 
+  // Talk with AI steps keep their own settings and paths; the form only shows them.
+  const aiIds = new Set(previous.nodes.filter((n) => n.kind === 'ai').map((n) => n.id));
+  for (let i = 0; i < coreNodes.length; i++) {
+    const kept = aiIds.has(coreNodes[i]!.id) ? previous.nodes.find((n) => n.id === coreNodes[i]!.id) : undefined;
+    if (kept) coreNodes[i] = { ...kept, label: coreNodes[i]!.label || kept.label };
+  }
+
   const coreIds = new Set(coreNodes.map((n) => n.id));
-  const extras = previous.nodes.filter((n) => !oldPrimary.has(n.id) && !coreIds.has(n.id));
+  const keep = new Set(previous.edges.filter((e) => aiIds.has(e.from_node_id)).map((e) => e.to_node_id));
+  const extras = previous.nodes.filter((n) => (!oldPrimary.has(n.id) || keep.has(n.id)) && !coreIds.has(n.id));
   const nodes = [...coreNodes, ...extras];
 
   const coreEdges: IvrGraphEdge[] = [
-    { from_node_id: playId, to_node_id: menuId, match_key: 'next' },
+    {
+      from_node_id: playId,
+      to_node_id:
+        previous.edges.find((e) => e.from_node_id === playId && e.match_key === 'next' && aiIds.has(e.to_node_id))?.to_node_id ?? menuId,
+      match_key: 'next',
+    },
     ...digitNodes.map(({ id, row }) => ({
       from_node_id: menuId,
       to_node_id: id,
@@ -355,6 +373,9 @@ export function formToGraph(form: IvrFormState, previous: IvrGraph): IvrGraph {
 
   const nodeIdSet = new Set(nodes.map((n) => n.id));
   const extraEdges = previous.edges.filter((e) => {
+    if (aiIds.has(e.from_node_id)) {
+      return nodeIdSet.has(e.from_node_id) && nodeIdSet.has(e.to_node_id);
+    }
     if (oldPrimary.has(e.from_node_id) || oldPrimary.has(e.to_node_id)) {
       return false;
     }

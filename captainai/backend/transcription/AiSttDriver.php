@@ -14,6 +14,8 @@ interface AiSttDriver
      *   success: bool,
      *   utterances: list<array{speaker: string, start: float, end: float, text: string, sentiment?: string}>,
      *   usage_seconds: int,
+     *   maybe_billed?: bool,
+     *   request_id?: ?string,
      *   sentiment_overall?: string|null,
      *   summary?: string|null,
      *   raw?: mixed,

@@ -123,9 +123,10 @@ final class ConnectDialplan
             $l[] = ' same => n,' . $o;
         }
         // The answer is a session id made by this server (hex and dashes) or nothing.
+        // Without TryExec, a bridge that does not answer would end the call instead of moving on.
         $l[] = ' same => n,Set(CXS=${CURL(' . self::streamUrl($tid, (string) $f['id']) . ')})';
         $l[] = ' same => n,GotoIf($[${LEN(${CXS})} != 36]?next)';
-        $l[] = ' same => n,AudioSocket(${CXS},' . StreamService::BRIDGE . ')';
+        $l[] = ' same => n,TryExec(AudioSocket(${CXS},' . StreamService::BRIDGE . '))';
         $l[] = ' same => n(next),NoOp(Captain Connect continues)';
         foreach ($next as $line) {
             $l[] = ' same => n,' . $line;
