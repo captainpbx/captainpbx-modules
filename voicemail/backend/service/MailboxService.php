@@ -86,7 +86,7 @@ final class MailboxService implements VoicemailMailboxPort, VoicemailDialHints
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function enable(array $payload): array
+    public function enable(array $payload, bool $touchApply = true): array
     {
         $this->authorizer->authorize($this->session->requireIdentity(), 'voicemail.mailboxes.write');
         $ctx = $this->current->requireTenant();
@@ -102,7 +102,9 @@ final class MailboxService implements VoicemailMailboxPort, VoicemailDialHints
                 'enabled' => 1,
                 'pin' => $this->normalizePin($payload['pin'] ?? $existing[0]['pin'] ?? $ext['number']),
             ]);
-            $this->applyState->markPending();
+            if ($touchApply) {
+                $this->applyState->markPending();
+            }
 
             return $this->get($id);
         }
@@ -126,7 +128,9 @@ final class MailboxService implements VoicemailMailboxPort, VoicemailDialHints
             'timezone' => null,
         ]);
         $this->log->info('Voicemail', 'mailbox.enable', 'Enabled mailbox for ' . $ext['number']);
-        $this->applyState->markPending();
+        if ($touchApply) {
+            $this->applyState->markPending();
+        }
 
         return $this->get($id);
     }
@@ -135,7 +139,7 @@ final class MailboxService implements VoicemailMailboxPort, VoicemailDialHints
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function update(string $id, array $payload): array
+    public function update(string $id, array $payload, bool $touchApply = true): array
     {
         $this->authorizer->authorize($this->session->requireIdentity(), 'voicemail.mailboxes.write');
         $row = $this->requireMailbox($id, true);
@@ -182,7 +186,9 @@ final class MailboxService implements VoicemailMailboxPort, VoicemailDialHints
         }
         if ($patch !== []) {
             $this->factory->tenant('vm_mailboxes', $ctx)->update($id, $patch);
-            $this->applyState->markPending();
+            if ($touchApply) {
+                $this->applyState->markPending();
+            }
         }
 
         return $this->get($id);

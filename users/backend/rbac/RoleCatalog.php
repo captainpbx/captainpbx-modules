@@ -136,6 +136,9 @@ final class RoleCatalog
             'api.tokens.write',
             'featurecodes.read',
             'featurecodes.write',
+            'captainimport.read',
+            'captainimport.write',
+            'captainimport.history',
         ]);
         $this->seed(self::TENANT_LIMITED, 'Limited', [
             'captainremind.read',

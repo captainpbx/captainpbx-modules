@@ -1,0 +1,114 @@
+module: captainimport
+version: "001"
+name: create_captainimport_tables
+tables:
+  captainimport_jobs:
+    kind: TENANT
+    columns:
+      status: { type: string, length: 32 }
+      source_kind: { type: string, length: 32, nullable: true }
+      source_label: { type: string, length: 255, nullable: true }
+      detected_json: { type: json, nullable: true }
+      settings_json: { type: json, nullable: true }
+      current_step: { type: string, length: 64, nullable: true }
+      created_by: { type: ulid, nullable: true }
+      finished_at: { type: datetime, nullable: true }
+      ssh_enc: { type: text, nullable: true }
+    indexes:
+      - [tenant_id, status]
+  captainimport_uploads:
+    kind: TENANT
+    columns:
+      job_id: { type: ulid }
+      filename: { type: string, length: 255 }
+      size: { type: integer }
+      chunk_size: { type: integer }
+      chunks_total: { type: integer }
+      chunk_bitmap: { type: text, nullable: true }
+      fingerprint: { type: string, length: 128, nullable: true }
+      status: { type: string, length: 32 }
+    indexes:
+      - [tenant_id, job_id]
+    foreign:
+      - { column: job_id, table: captainimport_jobs, ref: id }
+  captainimport_steps:
+    kind: TENANT
+    columns:
+      job_id: { type: ulid }
+      step_key: { type: string, length: 64 }
+      status: { type: string, length: 32 }
+      progress_done: { type: integer }
+      progress_total: { type: integer }
+      bytes_done: { type: integer }
+      bytes_total: { type: integer }
+      message_key: { type: string, length: 128, nullable: true }
+      message_params: { type: json, nullable: true }
+      cursor_json: { type: json, nullable: true }
+      approved_by: { type: ulid, nullable: true }
+      approved_at: { type: datetime, nullable: true }
+      started_at: { type: datetime, nullable: true }
+      finished_at: { type: datetime, nullable: true }
+      counts_json: { type: json, nullable: true }
+      error: { type: text, nullable: true }
+    unique:
+      - [tenant_id, job_id, step_key]
+    indexes:
+      - [tenant_id, job_id, status]
+    foreign:
+      - { column: job_id, table: captainimport_jobs, ref: id }
+  captainimport_items:
+    kind: TENANT
+    columns:
+      job_id: { type: ulid }
+      step_key: { type: string, length: 64 }
+      kind: { type: string, length: 64 }
+      source_key: { type: string, length: 191 }
+      natural_key: { type: string, length: 191 }
+      payload_enc: { type: text, nullable: true }
+      existing_id: { type: string, length: 32, nullable: true }
+      status: { type: string, length: 32 }
+      issues_json: { type: json, nullable: true }
+      order_key: { type: string, length: 64 }
+      payload_hash: { type: string, length: 64, nullable: true }
+    indexes:
+      - [tenant_id, job_id, step_key, status]
+      - [tenant_id, job_id, source_key]
+    foreign:
+      - { column: job_id, table: captainimport_jobs, ref: id }
+  captainimport_decisions:
+    kind: TENANT
+    columns:
+      job_id: { type: ulid }
+      source_key: { type: string, length: 191 }
+      decision_json: { type: json }
+      updated_by: { type: ulid, nullable: true }
+    unique:
+      - [tenant_id, job_id, source_key]
+    foreign:
+      - { column: job_id, table: captainimport_jobs, ref: id }
+  captainimport_ledger:
+    kind: TENANT
+    columns:
+      job_id: { type: ulid }
+      step_key: { type: string, length: 64 }
+      kind: { type: string, length: 64 }
+      source_key: { type: string, length: 191 }
+      captain_id: { type: string, length: 32 }
+      action: { type: string, length: 32 }
+      snapshot_enc: { type: text, nullable: true }
+    indexes:
+      - [tenant_id, job_id, step_key]
+    foreign:
+      - { column: job_id, table: captainimport_jobs, ref: id }
+  captainimport_logs:
+    kind: TENANT
+    columns:
+      job_id: { type: ulid }
+      step_key: { type: string, length: 64, nullable: true }
+      level: { type: string, length: 16 }
+      message_key: { type: string, length: 128 }
+      message_params: { type: json, nullable: true }
+    indexes:
+      - [tenant_id, job_id]
+    foreign:
+      - { column: job_id, table: captainimport_jobs, ref: id }

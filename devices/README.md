@@ -45,6 +45,7 @@ Never edit these files or `/etc/asterisk` by hand. Change the provider code, the
 
 ## Hooks into Captain Core
 
+- Implements Core `ImportTarget` kind `device` (`touchApply=false`)
 - Writes Asterisk configuration (`ConfigProvider`)
 - Adds dialplan contexts (`DialplanProvider`)
 
@@ -58,7 +59,7 @@ Never edit these files or `/etc/asterisk` by hand. Change the provider code, the
 ```
 devices/
   module.json        manifest: id, version, dependencies, permissions, menu
-  backend/           PHP: config, http, repository, service
+  backend/           PHP: config, http, importing, repository, service
   frontend/          React pages and styles
   database/          YAML migrations
   i18n/              UI strings (de, en, es, fr, it, pt-BR, zh-CN)

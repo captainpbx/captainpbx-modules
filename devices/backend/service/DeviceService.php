@@ -69,7 +69,7 @@ final class DeviceService implements SipIdentityRemap
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function create(array $payload): array
+    public function create(array $payload, bool $touchApply = true): array
     {
         $this->authorizer->authorize($this->session->requireIdentity(), 'devices.write');
         $ctx = $this->current->requireTenant();
@@ -122,12 +122,60 @@ final class DeviceService implements SipIdentityRemap
             'registered_at' => null,
             'enabled' => 1,
         ]);
-        $this->applyState->markPending();
+        if ($touchApply) {
+            $this->applyState->markPending();
+        }
         $this->log->info('Devices', 'device.create', 'Provisioned device ' . $endpoint);
         $out = $this->get($id, true);
         $out['sip_secret'] = $plain;
 
         return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public function update(string $id, array $payload, bool $touchApply = true): array
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'devices.write');
+        $this->requireDevice($id);
+        $ctx = $this->current->requireTenant();
+        $patch = [];
+        foreach (['label', 'transport', 'dtmf_mode', 'codecs'] as $field) {
+            if (isset($payload[$field]) && is_string($payload[$field]) && $payload[$field] !== '') {
+                $patch[$field] = $payload[$field];
+            }
+        }
+        if (array_key_exists('max_contacts', $payload)) {
+            $patch['max_contacts'] = max(1, min(8, (int) $payload['max_contacts']));
+        }
+        if (array_key_exists('qualify_frequency', $payload)) {
+            $patch['qualify_frequency'] = max(0, min(3600, (int) $payload['qualify_frequency']));
+        }
+        foreach (['force_rport', 'rewrite_contact', 'rtp_symmetric', 'direct_media'] as $flag) {
+            if (array_key_exists($flag, $payload)) {
+                $patch[$flag] = !empty($payload[$flag]) ? 1 : 0;
+            }
+        }
+        $row = $this->factory->tenant('devices_devices', $ctx)->find($id) ?? [];
+        $nextType = (string) ($payload['type'] ?? $row['type'] ?? 'desk_phone');
+        if (isset($payload['type']) && is_string($payload['type']) && $payload['type'] !== '') {
+            $patch['type'] = $payload['type'];
+        }
+        if ($nextType === 'webrtc') {
+            $patch['direct_media'] = 0;
+            $patch['rewrite_contact'] = 1;
+        }
+        if ($patch !== []) {
+            $patch['apply_state'] = 'pending';
+            $this->factory->tenant('devices_devices', $ctx)->update($id, $patch);
+            if ($touchApply) {
+                $this->applyState->markPending();
+            }
+        }
+
+        return $this->get($id, true);
     }
 
     /**
@@ -150,12 +198,14 @@ final class DeviceService implements SipIdentityRemap
         return $out;
     }
 
-    public function delete(string $id): void
+    public function delete(string $id, bool $touchApply = true): void
     {
         $this->authorizer->authorize($this->session->requireIdentity(), 'devices.write');
         $this->requireDevice($id);
         $this->factory->tenant('devices_devices', $this->current->requireTenant())->delete($id);
-        $this->applyState->markPending();
+        if ($touchApply) {
+            $this->applyState->markPending();
+        }
     }
 
     public function forExtension(string $extensionId): array

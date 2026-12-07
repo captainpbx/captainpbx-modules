@@ -13,6 +13,7 @@ The modules run on [Captain Core](https://github.com/captainpbx/captaincore), wh
 | [Captain Audit](audit/) | `audit` | A record of who did what in the admin UI: creates, updates, deletes, sign-ins and sign-outs. |
 | [Captain Auth](auth/) | `auth` | Captain Auth: sign-in for the admin UI and the user portal. |
 | [Captain Bulk](bulk/) | `bulk` | Captain Bulk: import and export configuration as spreadsheets. |
+| [Captain Import](captainimport/) | `captainimport` | Bring a previous phone system into one organization through an approval wizard. |
 | [Business Hours](businesshours/) | `businesshours` | Opening hours for an organization. |
 | [Calling Policy](callingpolicy/) | `callingpolicy` | Calling Policy decides who may call whom and which outside lines they may use. |
 | [Captain AI](captainai/) | `captainai` | Captain AI adds transcription, sentiment and summaries on top of call recordings and voicemail. |

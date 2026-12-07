@@ -80,6 +80,7 @@ Never edit these files or `/etc/asterisk` by hand. Change the provider code, the
 
 ## Hooks into Captain Core
 
+- Implements Core `ImportTarget` kind `vm_mailbox` (`touchApply=false`)
 - Writes Asterisk configuration (`ConfigProvider`)
 - Adds dialplan contexts (`DialplanProvider`)
 - Consumes domain events from Asterisk ingest (`DomainEventConsumer`)
@@ -98,7 +99,7 @@ Never edit these files or `/etc/asterisk` by hand. Change the provider code, the
 ```
 voicemail/
   module.json        manifest: id, version, dependencies, permissions, menu
-  backend/           PHP: config, datapack, events, http, jobs, service
+  backend/           PHP: config, datapack, events, http, importing, jobs, service
   frontend/          React pages and styles
   database/          YAML migrations
   i18n/              UI strings (de, en, es, fr, it, pt-BR, zh-CN)

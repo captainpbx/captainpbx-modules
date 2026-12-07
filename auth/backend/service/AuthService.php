@@ -635,6 +635,20 @@ final class AuthService implements AccountProvisioner, IdentityRefresher, Passwo
         return $identity->toArray();
     }
 
+    public function identityForUser(string $userId, string $tenantId): Identity
+    {
+        $identityId = $this->userIdentities->identityIdForUser($userId);
+        if ($identityId === null) {
+            throw new AuthenticationException('Unknown identity');
+        }
+        $account = $this->accounts->find($identityId);
+        if ($account === null) {
+            throw new AuthenticationException('Unknown identity');
+        }
+
+        return $this->identityFromAccount($account, $tenantId);
+    }
+
     /**
      * @param array<string, mixed> $account
      */

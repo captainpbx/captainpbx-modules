@@ -1,0 +1,25 @@
+module: captainimport
+version: "002"
+name: upload_chunks_and_bigint
+tables:
+  captainimport_upload_chunks:
+    kind: TENANT
+    columns:
+      upload_id: { type: ulid }
+      chunk_index: { type: integer }
+      sha256: { type: string, length: 64 }
+      bytes: { type: bigint }
+    unique:
+      - [tenant_id, upload_id, chunk_index]
+    indexes:
+      - [tenant_id, upload_id]
+    foreign:
+      - { column: upload_id, table: captainimport_uploads, ref: id }
+alter:
+  - table: captainimport_uploads
+    change:
+      size: { type: bigint }
+  - table: captainimport_steps
+    change:
+      bytes_done: { type: bigint }
+      bytes_total: { type: bigint }

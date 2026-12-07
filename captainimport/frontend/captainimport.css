@@ -1,0 +1,63 @@
+.captainimport-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.captainimport-lede {
+  margin: 0;
+  max-width: 46rem;
+  line-height: 1.45;
+  color: var(--captain-color-muted);
+}
+
+.captainimport-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.captainimport-step {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+}
+
+.captainimport-step.is-current {
+  border-color: color-mix(in srgb, var(--captain-color-accent) 40%, var(--captain-color-line));
+}
+
+.captainimport-step-meta {
+  color: var(--captain-color-muted);
+  font-size: 0.9rem;
+}
+
+.captainimport-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.captainimport-preview {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.captainimport-preview th,
+.captainimport-preview td {
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--captain-color-line);
+}
+
+.captainimport-preview-empty {
+  margin: 0;
+  color: var(--captain-color-muted);
+}

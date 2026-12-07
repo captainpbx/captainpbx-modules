@@ -597,6 +597,32 @@ final class VoicemailHttpTest extends ApiTestCase
         self::assertStringContainsString('VoiceMail(2001@vm-vmgen', $dp);
     }
 
+    public function testVoicemailIsADestinationOnlyInItsOwnOrganization(): void
+    {
+        $this->createPlatformAdmin();
+        $csrf = (string) $this->login('admin', 'correct-horse-battery')['csrf'];
+        $other = $this->api('POST', '/api/v1/tenants', ['name' => 'VmOther', 'slug' => 'vm-other'], [], $csrf);
+        $t = $this->api('POST', '/api/v1/tenants', ['name' => 'VmDest', 'slug' => 'vm-dest'], [], (string) $other['csrf']);
+        $sel = $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $t['tenant']['id']], [], (string) $t['csrf']);
+        $this->api('POST', '/api/v1/extensions', ['number' => '2001', 'display_name' => 'Pat', 'vm_enabled' => true, 'vm_pin' => '4321'], [], (string) $sel['csrf']);
+        $targets = [];
+        foreach ($this->api('GET', '/api/v1/destinations/catalog')['categories'] as $c) {
+            if ($c['type'] === 'voicemail') {
+                $targets = $c['targets'];
+            }
+        }
+        self::assertCount(1, $targets);
+        self::assertSame('2001 — Pat', $targets[0]['label']);
+        $registry = static::getContainer()->get(\CaptainPbx\CaptainCore\Destination\DestinationRegistry::class);
+        $ref = new \CaptainPbx\CaptainCore\Destination\DestinationRef('voicemail', (string) $targets[0]['id']);
+        $mine = \CaptainPbx\CaptainCore\Database\Tenant\TenantContext::forTenant((string) $t['tenant']['id']);
+        self::assertSame(['Set(VM_DIALSTATUS=)', 'Goto(tenant-vm-dest-vm,2001,1)'], $registry->compile($mine, $ref));
+        self::assertFalse($registry->exists(\CaptainPbx\CaptainCore\Database\Tenant\TenantContext::forTenant((string) $other['tenant']['id']), $ref));
+        $factory = static::getContainer()->get(\CaptainPbx\CaptainCore\Database\Repository\RecordsFactory::class);
+        $factory->tenant('vm_mailboxes', $mine)->update((string) $targets[0]['id'], ['enabled' => 0]);
+        self::assertFalse($registry->exists($mine, $ref), 'A mailbox that is off is not a destination.');
+    }
+
     public function testPortalTenantAdminSeesOnlyOwnMailbox(): void
     {
         $this->createPlatformAdmin();

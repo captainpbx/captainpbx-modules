@@ -46,6 +46,7 @@ Migrations are YAML files in [`database/`](database/) (7 so far), applied in ord
 ## Hooks into Captain Core
 
 - Contributes Captain Bulk import/export sheets (`BulkSheetProvider`)
+- Implements Core `ImportTarget` kind `extension` (`create_user`/`create_device` false, `touchApply=false`)
 - Registers destination types for the destination picker (`DestinationCategoryProvider`)
 - Consumes domain events from Asterisk ingest (`DomainEventConsumer`)
 - Contributes feature codes (`FeatureCodeProvider`)
@@ -62,7 +63,7 @@ Migrations are YAML files in [`database/`](database/) (7 so far), applied in ord
 ```
 extensions/
   module.json        manifest: id, version, dependencies, permissions, menu
-  backend/           PHP: bulk, config, datapack, destination, events, http, service
+  backend/           PHP: bulk, config, datapack, destination, events, http, importing, service
   frontend/          React pages and styles
   database/          YAML migrations
   i18n/              UI strings (de, en, es, fr, it, pt-BR, zh-CN)

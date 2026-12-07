@@ -219,12 +219,16 @@ final class ExtensionService implements ExtensionLookup, ExtensionDialHints
                     'rtp_symmetric' => $payload['rtp_symmetric'] ?? true,
                 ]);
             }
-            $user = $this->linkedUsers->provisionOwner($id, $number, $name, [
-                'username' => (string) ($payload['username'] ?? ''),
-                'password' => (string) ($payload['password'] ?? ''),
-                'email' => (string) ($payload['email'] ?? ''),
-                'role' => (string) ($payload['role'] ?? 'tenant_user'),
-            ]);
+            $user = [];
+            $createUser = !array_key_exists('create_user', $payload) || $this->boolVal($payload['create_user']);
+            if ($createUser) {
+                $user = $this->linkedUsers->provisionOwner($id, $number, $name, [
+                    'username' => (string) ($payload['username'] ?? ''),
+                    'password' => (string) ($payload['password'] ?? ''),
+                    'email' => (string) ($payload['email'] ?? ''),
+                    'role' => (string) ($payload['role'] ?? 'tenant_user'),
+                ]);
+            }
             $team = $this->assignTeam($payload, $user['user_id'] ?? null);
             if ($team !== []) {
                 $this->factory->tenant('extensions_extensions', $ctx)->update($id, $team);
@@ -347,7 +351,7 @@ final class ExtensionService implements ExtensionLookup, ExtensionDialHints
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function update(string $id, array $payload): array
+    public function update(string $id, array $payload, bool $touchApply = true): array
     {
         $this->authorizer->authorize($this->session->requireIdentity(), 'extensions.write');
         $row = $this->requireExtension($id);
@@ -396,8 +400,10 @@ final class ExtensionService implements ExtensionLookup, ExtensionDialHints
             'direct_media' => $payload['direct_media'] ?? null,
         ]);
         $this->applyOwnerPasswordUpdate($id, $payload);
-        $this->applyState->markPending();
-        $this->syncVoicemail($id, $patch, $payload);
+        $this->syncVoicemail($id, $patch, $payload, $touchApply);
+        if ($touchApply) {
+            $this->applyState->markPending();
+        }
 
         return $this->get($id);
     }
@@ -523,7 +529,7 @@ final class ExtensionService implements ExtensionLookup, ExtensionDialHints
         ];
     }
 
-    public function delete(string $id): void
+    public function delete(string $id, bool $touchApply = true): void
     {
         $this->authorizer->authorize($this->session->requireIdentity(), 'extensions.write');
         $this->requireExtension($id);
@@ -531,7 +537,9 @@ final class ExtensionService implements ExtensionLookup, ExtensionDialHints
         $this->linkedUsers->deleteOwnerForExtension($id);
         $this->voicemail->removeForExtension($id);
         $this->factory->tenant('extensions_extensions', $this->current->requireTenant())->delete($id);
-        $this->applyState->markPending();
+        if ($touchApply) {
+            $this->applyState->markPending();
+        }
     }
 
     /**

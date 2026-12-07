@@ -1,0 +1,200 @@
+openapi: 3.0.3
+info:
+  title: Captain Import
+  version: 1.2.0
+  description: Bring a legacy PBX backup into one organization through an approval wizard.
+paths:
+  /api/v1/captainimport/jobs:
+    get:
+      summary: List import jobs for the current organization
+      operationId: listImportJobs
+      responses:
+        '200':
+          description: Job list
+    post:
+      summary: Create an import job
+      operationId: createImportJob
+      responses:
+        '201':
+          description: Created
+        '409':
+          description: An import is already in progress
+  /api/v1/captainimport/jobs/{id}:
+    get:
+      summary: Get one import job and its steps
+      operationId: getImportJob
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Job
+  /api/v1/captainimport/jobs/{id}/cancel:
+    post:
+      summary: Cancel an open import
+      operationId: cancelImportJob
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Cancelled
+  /api/v1/captainimport/jobs/{id}/uploads:
+    post:
+      summary: Start a chunked upload for this job
+      operationId: startImportUpload
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [filename, size]
+              properties:
+                filename: { type: string }
+                size: { type: integer, format: int64 }
+                chunk_size: { type: integer }
+                fingerprint: { type: string }
+      responses:
+        '201':
+          description: Upload created (no filesystem path is returned)
+  /api/v1/captainimport/uploads/{id}:
+    get:
+      summary: Upload status
+      operationId: getImportUpload
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Upload
+  /api/v1/captainimport/uploads/{id}/chunks/{index}:
+    put:
+      summary: Write one chunk
+      operationId: putImportUploadChunk
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: index
+          required: true
+          schema: { type: integer }
+        - in: header
+          name: X-Chunk-Sha256
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Chunk stored
+  /api/v1/captainimport/uploads/{id}/complete:
+    post:
+      summary: Mark the upload complete
+      operationId: completeImportUpload
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Complete
+  /api/v1/captainimport/inbox:
+    get:
+      summary: List inbox files (platform admin)
+      operationId: listImportInbox
+      responses:
+        '200':
+          description: Files already on this server
+  /api/v1/captainimport/jobs/{id}/scan:
+    post:
+      summary: Enqueue archive classification
+      operationId: scanImportJob
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source]
+              properties:
+                source:
+                  type: string
+                  enum: [upload, inbox]
+                file:
+                  type: string
+                  description: Inbox filename (inbox source, platform admin only)
+      responses:
+        '202':
+          description: Scan job queued
+        '404':
+          description: Job not in this organization
+        '409':
+          description: Job cancelled or a scan is already running
+  /api/v1/captainimport/jobs/{id}/steps/{step}/map:
+    post:
+      summary: Map a wizard step from staging into review items
+      operationId: mapImportStep
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: step
+          required: true
+          schema: { type: string, enum: [teams, people, desks] }
+      responses:
+        '200':
+          description: Items written
+        '409':
+          description: Job cancelled
+  /api/v1/captainimport/jobs/{id}/steps/{step}/approve:
+    post:
+      summary: Approve a wizard step (stores the acting identity for workers)
+      operationId: approveImportStep
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: step
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Approved
+  /api/v1/captainimport/jobs/{id}/items:
+    get:
+      summary: List mapped items for a step (secrets masked, paginated)
+      operationId: listImportItems
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: step
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Item list
