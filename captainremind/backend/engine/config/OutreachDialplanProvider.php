@@ -117,12 +117,16 @@ final class OutreachDialplanProvider implements DialplanProvider
         $b .= ' same => n,Goto(actresult)' . "\n";
         $b .= ' same => n(again),Set(CAPTAIN_OR_PROMPT=${CAPTAIN_OR_MENU})' . "\n";
         $b .= " same => n,Goto(ask)\n";
-        // transfer: record, reply, then hand the caller to the destination.
+        // transfer: play the reply on this answered leg, then Dial the agent so this person stays.
         $b .= ' same => n(acttransfer),Set(CAPTAIN_OR_RESULT=${CUT(CAPTAIN_OR_ACT,:,2)})' . "\n";
         $b .= $ev('result', ',Result: ${CAPTAIN_OR_RESULT},Keys: ${CAPTAIN_OR_KEYS}');
         $b .= ' same => n,Set(CAPTAIN_OR_REPLY=${CAPTAIN_OR_R${CAPTAIN_OR_IN}})' . "\n";
         $b .= ' same => n,ExecIf($["${CAPTAIN_OR_REPLY}" != ""]?Playback(${CAPTAIN_OR_REPLY}))' . "\n";
-        $b .= ' same => n,Set(GOSUB_RESULT=GOTO:${CUT(CAPTAIN_OR_ACT,:,3)})' . "\n";
+        $b .= ' same => n,Set(CAPTAIN_OR_XFER=${CAPTAIN_OR_X${CAPTAIN_OR_IN}})' . "\n";
+        $b .= ' same => n,GotoIf($["${CAPTAIN_OR_XFER}" = ""]?xferhang)' . "\n";
+        // t only: the agent may pass the call on; the person called gets no feature codes.
+        $b .= ' same => n,Dial(Local/${CAPTAIN_OR_XFER},${CAPTAIN_OR_RING},t)' . "\n";
+        $b .= " same => n(xferhang),Set(GOSUB_RESULT=ABORT)\n";
         $b .= " same => n,Return()\n";
         // repeat: play the whole message again (counts as a try so it cannot loop forever).
         $b .= ' same => n(actrepeat),Set(CAPTAIN_OR_TRY=$[${CAPTAIN_OR_TRY} + 1])' . "\n";

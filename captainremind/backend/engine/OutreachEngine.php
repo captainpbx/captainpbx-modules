@@ -368,11 +368,12 @@ final class OutreachEngine implements OutreachDispatcher
             array_map(static fn ($p): string => str_replace([',', '&', '(', ')', "\n", "\r", ' '], '', (string) $p), $paths),
             static fn (string $p): bool => $p !== '',
         )));
-        $safe = static fn (string $v, int $max): string => substr(preg_replace('/[^A-Za-z0-9_.+\-^ ]/', '', $v) ?? '', 0, $max);
+        $safe = static fn (string $v, int $max): string => substr(preg_replace('/[^A-Za-z0-9_.+\-^@ ]/', '', $v) ?? '', 0, $max);
         $dialCtx = $r->dialKind === 'extension' ? EndpointName::extensions($slug) : EndpointName::outbound($slug);
         $callerNum = preg_replace('/[^0-9+]/', '', (string) $r->callerId) ?? '';
         $vars = [
             '__CAPTAIN_OR_TENANT' => $r->tenantId,
+            '__CAPTAIN_NO_GREET' => '1',
             '__CAPTAIN_OR_NUMBER' => $number,
             '__CAPTAIN_OR_DIALCTX' => $dialCtx,
             '__CAPTAIN_OR_RING' => (string) max(15, min(90, $r->ringSeconds)),
@@ -401,12 +402,16 @@ final class OutreachEngine implements OutreachDispatcher
             $action = in_array($key['action'], ['result', 'confirm', 'transfer', 'repeat'], true) ? $key['action'] : 'result';
             $result = $safe((string) ($key['result'] ?? ''), 32);
             $target = $action === 'transfer' ? $safe((string) ($key['target'] ?? ''), 120) : '';
-            if ($action === 'transfer' && $target === '') {
+            $xfer = $action === 'transfer' ? $safe((string) ($key['xfer'] ?? ''), 120) : '';
+            if ($action === 'transfer' && $xfer === '' && $target === '') {
                 $action = 'result';
             }
             $vars['__CAPTAIN_OR_K' . $digit] = $action . ':' . ($result !== '' ? $result : 'pressed_' . $digit) . ($target !== '' ? ':' . $target : '');
             $vars['__CAPTAIN_OR_R' . $digit] = $list($key['reply'] ?? []);
             $vars['__CAPTAIN_OR_C' . $digit] = $list($key['confirm'] ?? []);
+            if ($xfer !== '') {
+                $vars['__CAPTAIN_OR_X' . $digit] = $xfer;
+            }
         }
 
         return [

@@ -11,7 +11,8 @@ namespace CaptainPbx\Modules\CaptainRemind\Engine\Port;
  * Key actions:
  *   result   - record the result and hang up after the reply
  *   confirm  - ask for the same key again before recording the result (used for cancel)
- *   transfer - record the result, play the reply, then send the caller to $target ("context^exten^1")
+ *   transfer - record the result, play the reply, then Dial Local/$xfer so the person stays on the line
+ *              ($xfer is "exten@context"; $target remains "context^exten^1" for events)
  *   repeat   - play the message again
  */
 final readonly class CallRequest
@@ -19,7 +20,7 @@ final readonly class CallRequest
     /**
      * @param list<string> $main
      * @param list<string> $menu
-     * @param array<string, array{action: string, result?: string, reply?: list<string>, confirm?: list<string>, target?: string}> $keys
+     * @param array<string, array{action: string, result?: string, reply?: list<string>, confirm?: list<string>, target?: string, xfer?: string}> $keys
      * @param list<string> $noInput
      * @param array{expect: string, play: list<string>, fail: list<string>}|null $gate
      * @param array{mode: string, play: list<string>} $machine

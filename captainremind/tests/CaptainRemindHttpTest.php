@@ -181,6 +181,9 @@ final class CaptainRemindHttpTest extends ApiTestCase
         self::assertStringContainsString('[captain-outreach-script]', $dialplan);
         self::assertStringContainsString('[tenant-remind-lab-remind-dest]', $dialplan);
         self::assertStringContainsString('UserEvent(CaptainOutreach,', $dialplan);
+        self::assertStringContainsString('Dial(Local/${CAPTAIN_OR_XFER},${CAPTAIN_OR_RING},t)', $dialplan);
+        self::assertStringNotContainsString('${CAPTAIN_OR_RING},tT)', $dialplan);
+        self::assertStringContainsString("Dial(Local/\${CAPTAIN_OR_XFER},\${CAPTAIN_OR_RING},t)\n same => n(xferhang),Set(GOSUB_RESULT=ABORT)", $dialplan);
     }
 
     public function testTestCallAndKeypadResult(): void
@@ -200,6 +203,7 @@ final class CaptainRemindHttpTest extends ApiTestCase
         $orig = end($ami->dialplanOriginates);
         self::assertSame('Local/remind@captain-outreach-call/n', $orig['channel']);
         self::assertSame('tenant-remind-lab-extensions', $orig['variables']['__CAPTAIN_OR_DIALCTX']);
+        self::assertSame('0', $orig['variables']['__CAPTAIN_OR_AMD']);
         self::assertSame('result:confirmed', $orig['variables']['__CAPTAIN_OR_K1']);
         self::assertStringStartsWith('confirm:cancelled', $orig['variables']['__CAPTAIN_OR_K2']);
 
@@ -213,6 +217,35 @@ final class CaptainRemindHttpTest extends ApiTestCase
         self::assertSame('done', $status['state']);
         self::assertSame('confirmed', $status['result']);
         self::assertTrue($status['answered']);
+    }
+
+    public function testTransferKeyDialsThePickedExtension(): void
+    {
+        $this->signIn();
+        $ext = $this->call('POST', '/api/v1/extensions', ['number' => '1001', 'display_name' => 'Agent']);
+        self::assertResponseIsSuccessful();
+        $extId = (string) ($ext['extension']['id'] ?? '');
+        $type = $this->call('POST', '/api/v1/captainremind/types', [
+            'template_key' => 'blank',
+            'name' => 'Connect after one',
+            'script' => ['message' => 'Press one to speak to someone.'],
+            'keys' => [[
+                'key' => '1',
+                'label' => 'Agent',
+                'prompt' => 'Press 1.',
+                'action' => 'transfer',
+                'response' => 'acknowledged',
+                'reply' => 'Connecting you now.',
+                'dest' => ['type' => 'extension', 'id' => $extId],
+            ]],
+        ])['type'];
+        $this->call('POST', '/api/v1/captainremind/types/test-call', ['type_id' => $type['id'], 'number' => '1009', 'dial_kind' => 'extension']);
+        self::assertResponseIsSuccessful();
+        $vars = end(static::getContainer()->get(FakeAmiClient::class)->dialplanOriginates)['variables'];
+        self::assertSame('0', $vars['__CAPTAIN_OR_AMD']);
+        self::assertStringStartsWith('transfer:acknowledged:', (string) $vars['__CAPTAIN_OR_K1']);
+        self::assertSame('1001@tenant-remind-lab-extensions', $vars['__CAPTAIN_OR_X1']);
+        self::assertSame('1', $vars['__CAPTAIN_NO_GREET']);
     }
 
     public function testDueReminderIsCalledAndRetriedThenAnswered(): void

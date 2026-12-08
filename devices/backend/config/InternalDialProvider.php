@@ -195,6 +195,7 @@ final class InternalDialProvider implements DialplanProvider
         $out .= ' same => n,Set(__TRANSFER_CONTEXT=' . EndpointName::transfer($slug) . ")\n";
         $out .= ' same => n,Gosub(' . EndpointName::parking($slug) . "lot,s,1)\n";
         $out .= ' same => n,Gosub(' . $capacity . ",s,1)\n";
+        $out .= ' same => n,GotoIf($["${CAPTAIN_NO_GREET}" = "1"]?nogreet)' . "\n";
         $out .= ' same => n,GotoIf($["${CAPTAIN_EXTEN}" = ""]?nogreet)' . "\n";
         $out .= " same => n,Set(__CAPTAIN_GREET_OUT=)\n";
         $out .= " same => n,Set(__CAPTAIN_GREET_IN=)\n";
@@ -782,7 +783,8 @@ final class InternalDialProvider implements DialplanProvider
         // Dial honors one U(); chain the answer greeting after BLF so the called desk hears it.
         $out .= "exten => s,1,GotoIf(\$[\"\${ARG1}\" = \"\"]?greet)\n";
         $out .= ' same => n,Set(DEVICE_STATE(' . $dev . ")=INUSE)\n";
-        $out .= " same => n(greet),GotoIf(\$[\"\${CAPTAIN_GREET_IN}\" = \"\"]?done)\n";
+        $out .= " same => n(greet),GotoIf(\$[\"\${CAPTAIN_NO_GREET}\" = \"1\"]?done)\n";
+        $out .= " same => n,GotoIf(\$[\"\${CAPTAIN_GREET_IN}\" = \"\"]?done)\n";
         $out .= ' same => n,GosubIf($[${DIALPLAN_EXISTS(' . EndpointName::answerGreet($slug) . ',s,1)}]?'. EndpointName::answerGreet($slug) . ",s,1(in))\n";
         $out .= " same => n(done),Return()\n\n";
 

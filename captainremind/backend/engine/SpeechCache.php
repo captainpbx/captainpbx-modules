@@ -53,6 +53,7 @@ final class SpeechCache implements OutreachSpeech
         $rows = $this->factory->tenant('outreach_speech_cache', $ctx);
         $existing = $rows->where(['hash' => $hash])[0] ?? null;
         if (is_file($wav)) {
+            $this->paths->allowAsteriskPlayback($wav);
             if ($existing !== null) {
                 $rows->update((string) $existing['id'], ['last_used_at' => $this->now()]);
             }

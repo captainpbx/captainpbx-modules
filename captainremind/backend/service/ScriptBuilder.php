@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace CaptainPbx\Modules\CaptainRemind\Service;
 
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
+use CaptainPbx\CaptainCore\Destination\DestinationRef;
+use CaptainPbx\CaptainCore\Destination\DestinationRegistry;
 use CaptainPbx\CaptainCore\Telephony\PromptLookup;
 use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
 use CaptainPbx\Modules\CaptainRemind\Config\CaptainRemindDestinationDialplanProvider;
@@ -24,6 +26,7 @@ final class ScriptBuilder
         private readonly OutreachSpeech $speech,
         private readonly TenantLookup $tenants,
         private readonly PromptLookup $prompts,
+        private readonly DestinationRegistry $destinations,
     ) {
     }
 
@@ -175,7 +178,17 @@ final class ScriptBuilder
                 $entry = ['action' => 'repeat'];
             } elseif ($action === 'transfer' && !empty($k['dest']) && $slug !== '') {
                 $entry['action'] = 'transfer';
-                $entry['target'] = CaptainRemindDestinationDialplanProvider::context($slug) . '^' . CaptainRemindDestinationDialplanProvider::exten((string) $type['id'], $digit) . '^1';
+                $dest = is_array($k['dest']) ? $k['dest'] : [];
+                $ref = new DestinationRef((string) ($dest['type'] ?? 'hangup'), isset($dest['id']) && is_string($dest['id']) ? $dest['id'] : null, isset($dest['arg']) && is_string($dest['arg']) ? $dest['arg'] : null);
+                $lines = $this->destinations->compileOrHangup($ctx, $ref);
+                $fallbackExten = CaptainRemindDestinationDialplanProvider::exten((string) ($type['id'] ?? 'draft'), $digit);
+                $fallbackCtx = CaptainRemindDestinationDialplanProvider::context($slug);
+                $entry['target'] = $fallbackCtx . '^' . $fallbackExten . '^1';
+                $entry['xfer'] = $fallbackExten . '@' . $fallbackCtx;
+                if (isset($lines[0]) && preg_match('/^Goto\(([^,]+),([^,]+),(\d+)\)$/', trim((string) $lines[0]), $m) === 1) {
+                    $entry['target'] = $m[1] . '^' . $m[2] . '^' . $m[3];
+                    $entry['xfer'] = $m[2] . '@' . $m[1];
+                }
             } elseif (!empty($k['confirm_twice'])) {
                 $entry['action'] = 'confirm';
                 $entry['confirm'] = $audio($k['confirm_prompt_id'] ?? null, $texts['confirms'][$digit] ?? '', true);
@@ -204,6 +217,11 @@ final class ScriptBuilder
         $menu = $messagePrompt !== '' ? [] : $audio(null, $texts['menu'], false);
         $rules = $type['rules'] ?? [];
         $amd = (string) ($rules['amd'] ?? 'leave');
+        // Desk phones trip AMD as a machine, so the person hears the old voicemail clip
+        // instead of the message they just configured. Live PSTN still checks.
+        if ($dialKind === 'extension') {
+            $amd = 'ignore';
+        }
         $machine = ['mode' => $amd, 'play' => $amd !== 'leave' ? [] : $audio($script['machine_prompt_id'] ?? null, $texts['machine'], false)];
         if ($amd === 'leave' && $machine['play'] === []) {
             $machine['mode'] = 'hangup';
