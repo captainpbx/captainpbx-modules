@@ -7,6 +7,7 @@ namespace CaptainPbx\Modules\CaptainImport\Tests;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Importing\ImportMode;
 use CaptainPbx\CaptainCore\Importing\ImportRefs;
+use CaptainPbx\CaptainCore\Importing\TenantWork;
 use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\Modules\CaptainImport\Service\ImportWorkerAuth;
 use CaptainPbx\Modules\Groups\Importing\TeamImportTarget;
@@ -48,5 +49,14 @@ final class ImportWorkerIdentityTest extends ApiTestCase
         $out = $target->upsert($ctx, ['name' => 'Worker Team'], ImportMode::CreateOnly, new ImportRefs());
         self::assertNotSame('', $out->id);
         self::assertNotNull($target->findExisting($ctx, 'name:worker team'));
+    }
+
+    public function testTenantWorkRejectsNonImportingCaller(): void
+    {
+        $this->expectException(\LogicException::class);
+        static::getContainer()->get(TenantWork::class)->run(
+            TenantContext::forTenant('t1'),
+            static fn (): bool => true,
+        );
     }
 }

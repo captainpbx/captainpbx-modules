@@ -168,7 +168,7 @@ paths:
           description: Job cancelled
   /api/v1/captainimport/jobs/{id}/steps/{step}/approve:
     post:
-      summary: Approve a wizard step (stores the acting identity for workers)
+      summary: Validate included rows, store the acting identity, and enqueue apply
       operationId: approveImportStep
       parameters:
         - in: path
@@ -181,7 +181,89 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Approved
+          description: Approved and queued
+        '409':
+          description: Blockers present or another apply is running
+  /api/v1/captainimport/jobs/{id}/steps/{step}/validate:
+    post:
+      summary: Run import target validation on included rows
+      operationId: validateImportStep
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: step
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Blocker count and per-row issues
+  /api/v1/captainimport/jobs/{id}/steps/{step}/retry:
+    post:
+      summary: Re-enqueue apply for this step (same payload hash is a no-op)
+      operationId: retryImportStep
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: step
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Queued
+  /api/v1/captainimport/jobs/{id}/steps/{step}/undo:
+    post:
+      summary: Undo an applied step from the ledger
+      operationId: undoImportStep
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: step
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Undo queued
+        '409':
+          description: A later dependent step is still done
+  /api/v1/captainimport/jobs/{id}/decisions:
+    post:
+      summary: Save include, mode, number, person link, organization admin, email, or sign-in choices for a source key
+      operationId: saveImportDecision
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_key]
+              properties:
+                source_key: { type: string }
+                include: { type: boolean }
+                mode: { type: string, enum: [create_only, merge_empty, replace, skip] }
+                number: { type: string }
+                person_ref: { type: string }
+                tenant_admin: { type: boolean }
+                drop_email: { type: boolean }
+                email: { type: string }
+                username: { type: string }
+                link_login: { type: string }
+      responses:
+        '200':
+          description: Decision stored
   /api/v1/captainimport/jobs/{id}/items:
     get:
       summary: List mapped items for a step (secrets masked, paginated)

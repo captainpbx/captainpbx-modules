@@ -27,6 +27,9 @@ final class ImportJobService
         private readonly AuditHook $audit,
         private readonly ImportTargetRegistry $targets,
         private readonly ImportItemSecrets $secrets,
+        private readonly ImportDecisionService $decisions,
+        private readonly ImportApplyService $apply,
+        private readonly ImportUndoService $undo,
     ) {
     }
 
@@ -173,16 +176,22 @@ final class ImportJobService
             ['natural_key', 'kind', 'source_key'],
             $q,
         );
+        $decisions = $this->decisions->all($jobId);
         $items = [];
         foreach ($rows as $row) {
             $payload = $this->secrets->decrypt(isset($row['payload_enc']) ? (string) $row['payload_enc'] : null);
+            $decision = $decisions[(string) $row['source_key']] ?? [];
             $items[] = [
                 'id' => $row['id'],
                 'kind' => $row['kind'],
+                'source_key' => $row['source_key'],
                 'natural_key' => $row['natural_key'],
                 'status' => $row['status'],
                 'payload' => $this->secrets->mask($payload),
                 'issues' => $this->decode($row['issues_json'] ?? null) ?? [],
+                'decision' => $decision,
+                'include' => $this->decisions->included($row, $decision),
+                'mode' => $this->decisions->mode($decision)->value,
             ];
         }
 
@@ -200,6 +209,10 @@ final class ImportJobService
         if ($job === null) {
             throw new NotFoundException('Import job not found');
         }
+        $validated = $this->apply->validateStep($jobId, $stepKey);
+        if ((int) ($validated['blockers'] ?? 0) > 0) {
+            throw new ConflictException('This step has blockers and cannot be approved');
+        }
         $steps = $this->factory->tenant('captainimport_steps', $ctx);
         foreach ($steps->where(['job_id' => $jobId, 'step_key' => $stepKey]) as $step) {
             $steps->update((string) $step['id'], [
@@ -207,6 +220,24 @@ final class ImportJobService
                 'approved_at' => date('Y-m-d H:i:s'),
             ]);
         }
+        $this->apply->enqueue($jobId, $stepKey);
+
+        return $this->get($jobId);
+    }
+
+    /** @return array<string, mixed> */
+    public function retry(string $jobId, string $stepKey): array
+    {
+        $this->apply->enqueue($jobId, $stepKey);
+
+        return $this->get($jobId);
+    }
+
+    /** @return array<string, mixed> */
+    public function undo(string $jobId, string $stepKey): array
+    {
+        $this->undo->assertCanUndo($jobId, $stepKey);
+        $this->apply->enqueue($jobId, $stepKey, 'captainimport.undo');
 
         return $this->get($jobId);
     }

@@ -37,7 +37,11 @@ Base path `/api/v1/captainimport`. Session cookie plus CSRF on writes; API token
 | POST | `/api/v1/captainimport/jobs/{id}/scan` `{source: upload\|inbox, file?}` |
 | POST | `/api/v1/captainimport/jobs/{id}/steps/{step}/map` `teams\|people\|desks` |
 | GET | `/api/v1/captainimport/jobs/{id}/items?step=&page=&per_page=&status=&q=` |
+| POST | `/api/v1/captainimport/jobs/{id}/decisions` `{source_key, include?, mode?, number?, person_ref?, tenant_admin?, drop_email?, email?, username?, link_login?}` |
+| POST | `/api/v1/captainimport/jobs/{id}/steps/{step}/validate` |
 | POST | `/api/v1/captainimport/jobs/{id}/steps/{step}/approve` |
+| POST | `/api/v1/captainimport/jobs/{id}/steps/{step}/retry` |
+| POST | `/api/v1/captainimport/jobs/{id}/steps/{step}/undo` |
 
 ## Data
 

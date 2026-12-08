@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\CaptainImport\Jobs;
 
-use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Jobs\JobHandler;
-use CaptainPbx\Modules\CaptainImport\Service\ImportWorkerAuth;
+use CaptainPbx\Modules\CaptainImport\Service\ImportApplyService;
 
 final class ImportApplyStepHandler implements JobHandler
 {
     public function __construct(
-        private readonly ImportWorkerAuth $auth,
+        private readonly ImportApplyService $apply,
     ) {
     }
 
@@ -22,12 +21,6 @@ final class ImportApplyStepHandler implements JobHandler
 
     public function handle(string $runId, string $scopeKey): string
     {
-        $parts = explode(':', $scopeKey, 3);
-        if (count($parts) < 3) {
-            return 'noop';
-        }
-        $this->auth->bindApproved(TenantContext::forTenant($parts[0]), $parts[1], $parts[2]);
-
-        return 'bound';
+        return $this->apply->apply($scopeKey);
     }
 }

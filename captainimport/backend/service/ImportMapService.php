@@ -140,42 +140,149 @@ final class ImportMapService
                 $userSettings[$uid][$key] = $row['val'] ?? $row['value'] ?? '';
             }
         }
-        $teams = $this->teams->map($this->staging->all($pdo, 'userman_groups'), $groupSettings);
+        $groups = $this->staging->all($pdo, 'userman_groups');
+        $teams = $this->teams->map($groups, $groupSettings);
+        $memberships = $this->memberships($groups, $this->staging->all($pdo, 'userman_users_groups'));
         $people = $this->people->map(
             $this->staging->all($pdo, 'userman_users'),
             $userSettings,
             $this->staging->all($pdo, 'userman_directories'),
+            $memberships,
+            $groupSettings,
         );
+        $present = [];
+        foreach ($this->staging->all($pdo, 'staged_modules') as $row) {
+            $mod = strtolower((string) ($row['module'] ?? ''));
+            if ($mod !== '') {
+                $present[$mod] = true;
+            }
+        }
         $desks = $this->desks->map(
-            $this->staging->all($pdo, 'users'),
+            $this->deskUsers($pdo),
             $this->staging->all($pdo, 'devices'),
             $this->staging->all($pdo, 'sip'),
             $this->staging->all($pdo, 'voicemail_mailboxes'),
             $this->staging->all($pdo, 'astdb'),
             $this->staging->all($pdo, 'findmefollow'),
             $secretPolicy,
+            $this->staging->all($pdo, 'callforward_data'),
+            $this->staging->all($pdo, 'dnd_astdb'),
+            isset($present['callforward']),
+            isset($present['donotdisturb']),
         );
-        $linked = $this->links->links($people, $desks, $teams, $this->staging->all($pdo, 'userman_users_groups'));
+        $linked = $this->links->links($people, $desks, $teams, $memberships);
         if ($stepKey === 'teams') {
             return $teams;
         }
         if ($stepKey === 'people') {
             $extra = [];
             foreach ($linked as $item) {
-                if (in_array($item['kind'], ['person_extension_link', 'team_member'], true)) {
+                if (($item['kind'] ?? '') === 'team_member') {
                     $extra[] = $item;
                 }
             }
 
             return array_merge($people, $extra);
         }
-        $deskPeople = [];
+        $deskExtra = [];
         foreach ($linked as $item) {
-            if ($item['kind'] === 'person' && !empty($item['payload']['suggested_from_desk'])) {
-                $deskPeople[] = $item;
+            $kind = (string) ($item['kind'] ?? '');
+            if ($kind === 'person_extension_link' || ($kind === 'person' && !empty($item['payload']['suggested_from_desk']))) {
+                $deskExtra[] = $item;
             }
         }
 
-        return array_merge($desks, $deskPeople);
+        return array_merge($this->seatDesks($desks, $linked), $deskExtra);
+    }
+
+    /**
+     * @param list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}> $desks
+     * @param list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}> $linked
+     * @return list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}>
+     */
+    private function seatDesks(array $desks, array $linked): array
+    {
+        $owner = [];
+        $firstTeam = [];
+        foreach ($linked as $item) {
+            if (($item['kind'] ?? '') === 'person_extension_link') {
+                $owner[(string) ($item['payload']['extension_ref'] ?? '')] = (string) ($item['payload']['person_ref'] ?? '');
+            }
+            if (($item['kind'] ?? '') === 'team_member') {
+                $pref = (string) ($item['payload']['person_ref'] ?? '');
+                if ($pref !== '' && !isset($firstTeam[$pref])) {
+                    $firstTeam[$pref] = (string) ($item['payload']['team_ref'] ?? '');
+                }
+            }
+        }
+        foreach ($desks as $i => $item) {
+            if (($item['kind'] ?? '') !== 'extension') {
+                continue;
+            }
+            $pref = $owner[(string) ($item['natural_key'] ?? '')] ?? '';
+            $team = $pref !== '' ? ($firstTeam[$pref] ?? '') : '';
+            if ($team !== '') {
+                $desks[$i]['payload']['team_ref'] = $team;
+            }
+        }
+
+        return $desks;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function deskUsers(\PDO $pdo): array
+    {
+        $core = $this->staging->all($pdo, 'core_users');
+        if ($core !== []) {
+            return $core;
+        }
+
+        return $this->staging->all($pdo, 'users');
+    }
+
+    /**
+     * @param list<array<string, mixed>> $groups
+     * @param list<array<string, mixed>> $tableRows
+     * @return list<array{uid: string, gid: string}>
+     */
+    private function memberships(array $groups, array $tableRows): array
+    {
+        $out = [];
+        $seen = [];
+        $add = static function (string $uid, string $gid) use (&$out, &$seen): void {
+            if ($uid === '' || $gid === '') {
+                return;
+            }
+            $k = $uid . ':' . $gid;
+            if (isset($seen[$k])) {
+                return;
+            }
+            $seen[$k] = true;
+            $out[] = ['uid' => $uid, 'gid' => $gid];
+        };
+        foreach ($tableRows as $row) {
+            $add((string) ($row['uid'] ?? $row['user_id'] ?? ''), (string) ($row['gid'] ?? $row['group_id'] ?? ''));
+        }
+        foreach ($groups as $group) {
+            $gid = (string) ($group['id'] ?? '');
+            $users = $group['users'] ?? [];
+            if (is_string($users)) {
+                $decoded = json_decode($users, true);
+                $users = is_array($decoded) ? $decoded : [];
+            }
+            if (!is_array($users)) {
+                continue;
+            }
+            foreach ($users as $uid) {
+                if (is_array($uid)) {
+                    $uid = $uid['id'] ?? $uid['uid'] ?? '';
+                }
+                $add((string) $uid, $gid);
+            }
+        }
+
+        return $out;
     }
 }

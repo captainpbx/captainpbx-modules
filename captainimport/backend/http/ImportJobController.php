@@ -8,6 +8,8 @@ use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\CaptainCore\Security\CsrfTokenManager;
 use CaptainPbx\Modules\CaptainImport\Ingest\ChunkedUploadStore;
+use CaptainPbx\Modules\CaptainImport\Service\ImportApplyService;
+use CaptainPbx\Modules\CaptainImport\Service\ImportDecisionService;
 use CaptainPbx\Modules\CaptainImport\Service\ImportJobService;
 use CaptainPbx\Modules\CaptainImport\Service\ImportMapService;
 use CaptainPbx\Modules\CaptainImport\Service\ImportScanService;
@@ -21,6 +23,8 @@ final class ImportJobController
         private readonly ImportJobService $jobs,
         private readonly ImportScanService $scan,
         private readonly ImportMapService $map,
+        private readonly ImportApplyService $apply,
+        private readonly ImportDecisionService $decisions,
         private readonly ChunkedUploadStore $uploads,
         private readonly Authorizer $authorizer,
         private readonly AuthSession $session,
@@ -187,6 +191,48 @@ final class ImportJobController
 
         return new JsonResponse([
             'job' => $this->jobs->approve($id, $step),
+            'csrf' => $this->csrf->token(),
+        ]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/steps/{step}/validate', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}', 'step' => '[a-z_]+'])]
+    public function validate(string $id, string $step): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+
+        return new JsonResponse($this->apply->validateStep($id, $step) + ['csrf' => $this->csrf->token()]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/steps/{step}/retry', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}', 'step' => '[a-z_]+'])]
+    public function retry(string $id, string $step): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+
+        return new JsonResponse([
+            'job' => $this->jobs->retry($id, $step),
+            'csrf' => $this->csrf->token(),
+        ]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/steps/{step}/undo', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}', 'step' => '[a-z_]+'])]
+    public function undo(string $id, string $step): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+
+        return new JsonResponse([
+            'job' => $this->jobs->undo($id, $step),
+            'csrf' => $this->csrf->token(),
+        ]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/decisions', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function saveDecision(string $id, Request $request): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+        $payload = $request->toArray();
+
+        return new JsonResponse([
+            'decision' => $this->decisions->save($id, (string) ($payload['source_key'] ?? ''), $payload),
             'csrf' => $this->csrf->token(),
         ]);
     }

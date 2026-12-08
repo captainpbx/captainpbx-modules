@@ -57,4 +57,14 @@ final class WizardSteps
     {
         return in_array($stepKey, ['voicemail_messages', 'history'], true);
     }
+
+    public static function after(string $stepKey): ?string
+    {
+        $i = array_search($stepKey, self::KEYS, true);
+        if (!is_int($i) || !isset(self::KEYS[$i + 1])) {
+            return null;
+        }
+
+        return self::KEYS[$i + 1];
+    }
 }

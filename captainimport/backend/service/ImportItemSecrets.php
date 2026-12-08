@@ -33,9 +33,7 @@ final class ImportItemSecrets
             return [];
         }
         if (!$this->box->isEncrypted($cipher)) {
-            $decoded = json_decode($cipher, true);
-
-            return is_array($decoded) ? $decoded : [];
+            throw new \RuntimeException('plain_payload');
         }
         $decoded = json_decode($this->box->decrypt($cipher), true);
 

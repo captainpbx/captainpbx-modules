@@ -13,6 +13,8 @@ final class DesksMapper
      * @param list<array<string, mixed>> $mailboxes
      * @param list<array<string, mixed>> $astdb
      * @param list<array<string, mixed>> $findme
+     * @param list<array<string, mixed>> $callforward
+     * @param list<array<string, mixed>> $dndRows
      * @return list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}>
      */
     public function map(
@@ -23,6 +25,10 @@ final class DesksMapper
         array $astdb = [],
         array $findme = [],
         string $secretPolicy = 'keep',
+        array $callforward = [],
+        array $dndRows = [],
+        bool $callforwardPresent = false,
+        bool $dndPresent = false,
     ): array {
         $out = [];
         $sip = $this->sipById($sipRows);
@@ -52,6 +58,20 @@ final class DesksMapper
             $ext = (string) ($row['grpnum'] ?? $row['extension'] ?? $row['id'] ?? '');
             if ($ext !== '') {
                 $fmByExt[$ext] = $row;
+            }
+        }
+        $cfById = [];
+        foreach ($callforward as $row) {
+            $id = (string) ($row['id'] ?? '');
+            if ($id !== '') {
+                $cfById[$id] = $row;
+            }
+        }
+        $dndById = [];
+        foreach ($dndRows as $row) {
+            $id = (string) ($row['id'] ?? '');
+            if ($id !== '') {
+                $dndById[$id] = $row;
             }
         }
         foreach ($users as $user) {
@@ -105,34 +125,37 @@ final class DesksMapper
             $vm = $vmByExt[$number] ?? null;
             $ast = $astByExt[$number] ?? [];
             $fm = $fmByExt[$number] ?? [];
+            $payload = [
+                'number' => $number,
+                'display_name' => $name !== '' ? $name : 'Extension ' . $number,
+                'email' => $user['email'] ?? ($vm['email'] ?? null),
+                    'outbound_cid' => '',
+                'emergency_cid' => (string) ($deskDevices[0]['emergency_cid'] ?? $firstSip['emergency_cid'] ?? ''),
+                'language' => (string) ($ast['language'] ?? $user['language'] ?? 'en'),
+                'ring_timeout' => $this->ringTimeout($user, $ast),
+                'call_group' => (string) ($firstSip['callgroup'] ?? $firstSip['namedcallgroup'] ?? ''),
+                'pickup_group' => (string) ($firstSip['pickupgroup'] ?? $firstSip['namedpickupgroup'] ?? ''),
+                'account_code' => (string) ($firstSip['accountcode'] ?? ''),
+                'vm_enabled' => $vm !== null,
+                'fmfm_enabled' => $this->fmEnabled($fm),
+                'fmfm_strategy' => (string) ($fm['strategy'] ?? 'hunt'),
+                'fmfm_list' => (string) ($fm['grplist'] ?? ''),
+                'create_device' => false,
+                'create_user' => false,
+            ];
+            $deviceIds = [];
+            foreach ($deskDevices as $device) {
+                $did = (string) ($device['id'] ?? '');
+                if ($did !== '') {
+                    $deviceIds[] = $did;
+                }
+            }
+            $payload['outbound_cid'] = $this->outboundCid($user, $ast, $number);
+            $this->applyAst($payload, $issues, $ast, $number, $deviceIds, $cfById, $dndById, $callforwardPresent, $dndPresent);
             $out[] = [
                 'kind' => 'extension',
                 'natural_key' => 'number:' . $number,
-                'payload' => [
-                    'number' => $number,
-                    'display_name' => $name !== '' ? $name : 'Extension ' . $number,
-                    'email' => $user['email'] ?? ($vm['email'] ?? null),
-                    'outbound_cid' => $this->cidNumber((string) ($user['outboundcid'] ?? '')),
-                    'emergency_cid' => (string) ($deskDevices[0]['emergency_cid'] ?? $firstSip['emergency_cid'] ?? ''),
-                    'language' => (string) ($ast['language'] ?? $user['language'] ?? 'en'),
-                    'ring_timeout' => $this->ringTimeout($user),
-                    'call_waiting' => $this->on($ast['callwaiting'] ?? $ast['cw'] ?? 'ENABLED'),
-                    'dnd' => $this->on($ast['dnd'] ?? ''),
-                    'fwd_always' => (string) ($ast['cf'] ?? $ast['CF'] ?? ''),
-                    'fwd_busy' => (string) ($ast['cfb'] ?? $ast['CFB'] ?? ''),
-                    'fwd_noanswer' => (string) ($ast['cfu'] ?? $ast['CFU'] ?? ''),
-                    'record_inbound' => $this->recordMode($ast['recording_in'] ?? $ast['recording_inbound'] ?? ''),
-                    'record_outbound' => $this->recordMode($ast['recording_out'] ?? $ast['recording_outbound'] ?? ''),
-                    'call_group' => (string) ($firstSip['callgroup'] ?? $firstSip['namedcallgroup'] ?? ''),
-                    'pickup_group' => (string) ($firstSip['pickupgroup'] ?? $firstSip['namedpickupgroup'] ?? ''),
-                    'account_code' => (string) ($firstSip['accountcode'] ?? ''),
-                    'vm_enabled' => $vm !== null,
-                    'fmfm_enabled' => $this->fmEnabled($fm),
-                    'fmfm_strategy' => (string) ($fm['strategy'] ?? 'hunt'),
-                    'fmfm_list' => (string) ($fm['grplist'] ?? ''),
-                    'create_device' => false,
-                    'create_user' => false,
-                ],
+                'payload' => $payload,
                 'status' => $this->hasBlocker($issues) ? 'blocked' : 'new',
                 'issues' => $issues,
             ];
@@ -262,12 +285,222 @@ final class DesksMapper
 
     /**
      * @param array<string, mixed> $user
+     * @param array<string, string> $ast
      */
-    private function ringTimeout(array $user): int
+    private function ringTimeout(array $user, array $ast): int
     {
         $t = (int) ($user['ringtimer'] ?? 0);
+        if ($t <= 0) {
+            $t = (int) ($ast['ringtimer'] ?? 0);
+        }
 
         return $t > 0 ? $t : 30;
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     * @param array<string, string> $ast
+     */
+    private function outboundCid(array $user, array $ast, string $number): string
+    {
+        $fromUser = $this->cidNumber((string) ($user['outboundcid'] ?? ''));
+        if ($fromUser === $number) {
+            $fromUser = '';
+        }
+        $mask = trim((string) ($ast['cid_masquerade'] ?? ''));
+        if ($mask !== '' && $mask !== $number) {
+            return $mask;
+        }
+
+        return $fromUser;
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param list<array<string, mixed>> $issues
+     * @param array<string, string> $ast
+     * @param list<string> $deviceIds
+     * @param array<string, array<string, mixed>> $cfById
+     * @param array<string, array<string, mixed>> $dndById
+     */
+    private function applyAst(
+        array &$payload,
+        array &$issues,
+        array $ast,
+        string $number,
+        array $deviceIds,
+        array $cfById,
+        array $dndById,
+        bool $callforwardPresent,
+        bool $dndPresent,
+    ): void {
+        $missing = [];
+        $this->applyPresenceBool($payload, $issues, $ast, 'call_waiting', ['callwaiting', 'cw'], $missing);
+        $lookup = array_merge([$number], $deviceIds);
+        if ($dndPresent) {
+            $dnd = false;
+            foreach ($lookup as $id) {
+                if (isset($dndById[$id])) {
+                    $dnd = $this->on((string) ($dndById[$id]['value'] ?? ''));
+                    break;
+                }
+            }
+            if (!$dnd && $this->astHas($ast, ['dnd'])) {
+                $dnd = $this->on((string) ($ast['dnd'] ?? ''));
+            }
+            $payload['dnd'] = $dnd;
+        } else {
+            $this->applyPresenceBool($payload, $issues, $ast, 'dnd', ['dnd'], $missing);
+        }
+        if ($callforwardPresent) {
+            $cf = [];
+            foreach ($lookup as $id) {
+                if (isset($cfById[$id])) {
+                    $cf = $cfById[$id];
+                    break;
+                }
+            }
+            $payload['fwd_always'] = (string) ($cf['CF'] ?? '');
+            $payload['fwd_busy'] = (string) ($cf['CFB'] ?? '');
+            $payload['fwd_noanswer'] = (string) ($cf['CFU'] ?? '');
+            $rt = (int) ($cf['ringtimer'] ?? 0);
+            if ($rt > 0) {
+                $payload['ring_timeout'] = $rt;
+            }
+        } else {
+            $this->applyPresenceString($payload, $issues, $ast, 'fwd_always', ['cf', 'CF'], $missing);
+            $this->applyPresenceString($payload, $issues, $ast, 'fwd_busy', ['cfb', 'CFB'], $missing);
+            $this->applyPresenceString($payload, $issues, $ast, 'fwd_noanswer', ['cfu', 'CFU'], $missing);
+        }
+        $rec = $this->recordFromAst($ast);
+        $payload['record_inbound'] = $rec['in'];
+        $payload['record_outbound'] = $rec['out'];
+        if ($rec['ondemand_info']) {
+            $issues[] = ['severity' => 'info', 'code' => 'recording_ondemand', 'field' => 'record_inbound'];
+        }
+        $prio = trim((string) ($ast['recording_priority'] ?? ''));
+        if ($prio !== '' && $prio !== '10') {
+            $issues[] = ['severity' => 'info', 'code' => 'no_equivalent', 'field' => 'recording_priority'];
+        }
+        $cfr = (int) ($ast['cfringtimer'] ?? 0);
+        if ($cfr !== 0) {
+            $issues[] = ['severity' => 'info', 'code' => 'no_equivalent', 'field' => 'cfringtimer'];
+        }
+        if ($this->on((string) ($ast['answermode'] ?? '')) || $this->on((string) ($ast['intercom'] ?? ''))) {
+            $issues[] = ['severity' => 'info', 'code' => 'no_equivalent', 'field' => 'answermode'];
+        }
+        $limit = (int) ($ast['concurrency_limit'] ?? 0);
+        if ($limit > 0) {
+            $issues[] = ['severity' => 'info', 'code' => 'no_equivalent', 'field' => 'concurrency_limit'];
+        }
+        if ($missing !== []) {
+            $payload['not_in_backup'] = $missing;
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param list<array<string, mixed>> $issues
+     * @param array<string, string> $ast
+     * @param list<string> $keys
+     * @param list<string> $missing
+     */
+    private function applyPresenceBool(array &$payload, array &$issues, array $ast, string $field, array $keys, array &$missing): void
+    {
+        unset($issues);
+        if (!$this->astHas($ast, $keys)) {
+            $missing[] = $field;
+
+            return;
+        }
+        $raw = '';
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $ast)) {
+                $raw = (string) $ast[$key];
+                break;
+            }
+        }
+        $payload[$field] = $this->on($raw);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param list<array<string, mixed>> $issues
+     * @param array<string, string> $ast
+     * @param list<string> $keys
+     * @param list<string> $missing
+     */
+    private function applyPresenceString(array &$payload, array &$issues, array $ast, string $field, array $keys, array &$missing): void
+    {
+        unset($issues);
+        if (!$this->astHas($ast, $keys)) {
+            $missing[] = $field;
+
+            return;
+        }
+        $raw = '';
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $ast)) {
+                $raw = (string) $ast[$key];
+                break;
+            }
+        }
+        $payload[$field] = $raw;
+    }
+
+    /**
+     * @param array<string, string> $ast
+     * @param list<string> $keys
+     */
+    private function astHas(array $ast, array $keys): bool
+    {
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $ast) && trim((string) $ast[$key]) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string, string> $ast
+     * @return array{in: string, out: string, ondemand_info: bool}
+     */
+    private function recordFromAst(array $ast): array
+    {
+        $in = $this->recordSide(
+            (string) ($ast['recording_in_external'] ?? $ast['recording_in'] ?? $ast['recording_inbound'] ?? ''),
+            (string) ($ast['recording_in_internal'] ?? ''),
+        );
+        $out = $this->recordSide(
+            (string) ($ast['recording_out_external'] ?? $ast['recording_out'] ?? $ast['recording_outbound'] ?? ''),
+            (string) ($ast['recording_out_internal'] ?? ''),
+        );
+        $ondemand = $this->on((string) ($ast['recording_ondemand'] ?? ''));
+        if ($ondemand) {
+            if ($in === 'no') {
+                $in = 'ondemand';
+            }
+            if ($out === 'no') {
+                $out = 'ondemand';
+            }
+        }
+
+        return ['in' => $in, 'out' => $out, 'ondemand_info' => $ondemand];
+    }
+
+    private function recordSide(string $external, string $internal): string
+    {
+        $modes = [$this->recordMode($external), $this->recordMode($internal)];
+        if (in_array('yes', $modes, true)) {
+            return 'yes';
+        }
+        if (in_array('ondemand', $modes, true)) {
+            return 'ondemand';
+        }
+
+        return 'no';
     }
 
     private function on(string $raw): bool
@@ -282,6 +515,9 @@ final class DesksMapper
         $v = strtolower(trim($raw));
         if (in_array($v, ['force', 'yes', 'always'], true)) {
             return 'yes';
+        }
+        if (in_array($v, ['ondemand', 'on demand', 'delayed'], true)) {
+            return 'ondemand';
         }
 
         return 'no';

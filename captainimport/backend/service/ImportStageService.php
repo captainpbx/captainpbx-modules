@@ -8,7 +8,6 @@ use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
 use CaptainPbx\CaptainCore\Http\NotFoundException;
-use CaptainPbx\CaptainCore\Importing\TenantWork;
 use CaptainPbx\Modules\CaptainImport\Ingest\ChunkedUploadStore;
 use CaptainPbx\Modules\CaptainImport\Ingest\ImportPaths;
 use CaptainPbx\Modules\CaptainImport\Ingest\StreamingTarReader;
@@ -27,7 +26,6 @@ final class ImportStageService
         private readonly StagingDatabase $staging,
         private readonly ModuleJsonStager $json,
         private readonly SqlDumpReader $sql,
-        private readonly TenantWork $tenants,
     ) {
     }
 
@@ -45,9 +43,7 @@ final class ImportStageService
         }
         $ctx = TenantContext::forTenant((string) ($job['tenant_id'] ?? $hint->tenantId()));
 
-        return $this->tenants->run($ctx, function () use ($ctx, $jobId, $job): string {
-            return $this->stage($ctx, $jobId, $job);
-        });
+        return $this->stage($ctx, $jobId, $job);
     }
 
     /**
@@ -75,6 +71,7 @@ final class ImportStageService
         $pdo = $this->staging->open($file);
         $n = 0;
         $tmpSql = $this->paths->jobDir($jobId) . '/devices.sql';
+        $this->json->resetSkipped();
         try {
             foreach ($this->tar->entries($real) as $entry) {
                 if (($entry['type'] ?? '') !== 'file') {
@@ -85,7 +82,7 @@ final class ImportStageService
                 if (str_contains($name, '/modulejson/') || str_starts_with($name, 'modulejson/')) {
                     $doc = json_decode(($entry['read'])(), true);
                     if (is_array($doc)) {
-                        $this->json->ingest($pdo, $doc);
+                        $this->json->ingest($pdo, $doc, $name);
                         $n++;
                     }
                 } elseif (str_ends_with($name, 'Devices.sql') || str_ends_with($name, '/Devices.sql')) {
@@ -104,7 +101,11 @@ final class ImportStageService
                 }
             }
             $pdo->exec('PRAGMA wal_checkpoint(TRUNCATE)');
-            $this->markStep($ctx, $jobId, 'stage', 'done', $n);
+            $this->markStep($ctx, $jobId, 'stage', 'done', $n, null, [
+                'objects' => $n,
+                'tables' => $this->staging->counts($pdo),
+                'skipped_keys' => $this->json->skipped(),
+            ]);
 
             return 'staged=' . $n;
         } catch (Throwable $e) {
@@ -113,13 +114,17 @@ final class ImportStageService
         }
     }
 
-    private function markStep(TenantContext $ctx, string $jobId, string $key, string $status, int $count, ?string $error = null): void
+    /**
+     * @param array<string, mixed> $counts
+     */
+    private function markStep(TenantContext $ctx, string $jobId, string $key, string $status, int $count, ?string $error = null, array $counts = []): void
     {
+        $payload = $counts !== [] ? $counts : ['objects' => $count];
         $steps = $this->factory->tenant('captainimport_steps', $ctx);
         foreach ($steps->where(['job_id' => $jobId, 'step_key' => $key]) as $step) {
             $steps->update((string) $step['id'], [
                 'status' => $status,
-                'counts_json' => json_encode(['objects' => $count], JSON_THROW_ON_ERROR),
+                'counts_json' => json_encode($payload, JSON_THROW_ON_ERROR),
                 'finished_at' => date('Y-m-d H:i:s'),
                 'error' => $error,
             ]);

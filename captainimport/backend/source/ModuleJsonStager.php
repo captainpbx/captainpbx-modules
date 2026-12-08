@@ -6,53 +6,294 @@ namespace CaptainPbx\Modules\CaptainImport\Source;
 
 final class ModuleJsonStager
 {
+    /**
+     * Explicit (module, config key) -> staging table. Nested Users.users is special-cased.
+     * Unknown keys are skipped (names only).
+     *
+     * @var array<string, array<string, string>>
+     */
+    private const ALLOW = [
+        'core' => [
+            'incoming' => 'core_incoming',
+            'trunks' => 'core_trunks',
+            'routing' => 'outbound_routes',
+            'devices' => 'devices',
+            'sip' => 'sip',
+            'featurecodes' => 'featurecodes',
+            'did' => 'core_incoming',
+            'outbound_routes' => 'outbound_routes',
+            'outbound_route_patterns' => 'outbound_route_patterns',
+            'outbound_route_trunks' => 'outbound_route_trunks',
+            'outbound_route_sequence' => 'outbound_route_sequence',
+        ],
+        'fax' => [
+            'users' => 'fax_users',
+            'incoming' => 'fax_incoming',
+        ],
+        'callforward' => [
+            'data' => 'callforward_data',
+        ],
+        'donotdisturb' => [
+            'astdb' => 'dnd_astdb',
+        ],
+        'userman' => [
+            'userman_users' => 'userman_users',
+            'userman_users_settings' => 'userman_users_settings',
+            'userman_groups' => 'userman_groups',
+            'userman_groups_settings' => 'userman_groups_settings',
+            'userman_directories' => 'userman_directories',
+            'userman_users_groups' => 'userman_users_groups',
+            'userman_groups_users' => 'userman_users_groups',
+        ],
+        'voicemail' => [
+            'voicemail_admin' => 'voicemail_admin',
+        ],
+        'findmefollow' => [
+            'findmefollow' => 'findmefollow',
+            'tables' => 'findmefollow',
+        ],
+        'contactmanager' => [
+            'contactmanager_groups' => 'contactmanager_groups',
+            'contactmanager_group_entries' => 'contactmanager_group_entries',
+            'contactmanager_entry_numbers' => 'contactmanager_entry_numbers',
+            'contactmanager_entry_emails' => 'contactmanager_entry_emails',
+            'contactmanager_entry_speeddials' => 'contactmanager_entry_speeddials',
+            'groups' => 'contactmanager_groups',
+            'data' => 'contactmanager_group_entries',
+            'favorite' => 'favorite',
+        ],
+        'recordings' => [
+            'recordings' => 'recordings',
+            'data' => 'recordings',
+        ],
+        'announcement' => [
+            'announcement' => 'announcement',
+        ],
+        'music' => [
+            'music' => 'music',
+            'data' => 'music',
+        ],
+        'queues' => [
+            'queues_config' => 'queues_config',
+            'queues_details' => 'queues_details',
+            'tables' => 'queues_config',
+        ],
+        'ringgroups' => [
+            'ringgroups' => 'ringgroups',
+            'groups' => 'ringgroups',
+        ],
+        'ivr' => [
+            'ivr_details' => 'ivr_details',
+            'ivr_entries' => 'ivr_entries',
+            'ivrs' => 'ivr_details',
+            'entries' => 'ivr_entries',
+        ],
+        'timegroups' => [
+            'timegroups_groups' => 'timegroups_groups',
+            'timegroups_details' => 'timegroups_details',
+        ],
+        'timeconditions' => [
+            'timeconditions' => 'timeconditions',
+            'tables' => 'timeconditions',
+        ],
+        'daynight' => [
+            'daynight' => 'daynight',
+            'tables' => 'daynight',
+        ],
+        'conferences' => [
+            'meetme' => 'meetme',
+            'data' => 'meetme',
+        ],
+        'paging' => [
+            'paging_config' => 'paging_config',
+            'paging_groups' => 'paging_groups',
+            'data' => 'paging_config',
+        ],
+        'parking' => [
+            'parkplus' => 'parkplus',
+        ],
+        'featurecodeadmin' => [
+            'featurecodes' => 'featurecodes',
+        ],
+        'pinsets' => [
+            'pinsets' => 'pinsets',
+            'listpinsets' => 'pinsets',
+            'pinsetusage' => 'pinset_usage',
+        ],
+        'miscdests' => [
+            'miscdests' => 'miscdests',
+        ],
+        'vmblast' => [
+            'vmblast' => 'vmblast',
+            'tables' => 'vmblast',
+        ],
+        'directory' => [
+            'directory_details' => 'directory_details',
+            'directory_entries' => 'directory_entries',
+            'directories' => 'directory_details',
+            'entries' => 'directory_entries',
+        ],
+        'languages' => [
+            'languages' => 'languages',
+        ],
+        'setcid' => [
+            'setcid' => 'setcid',
+        ],
+        'dynroute' => [
+            'dynroute' => 'dynroute',
+            'dynroutes' => 'dynroute',
+        ],
+        'disa' => [
+            'disa' => 'disa',
+        ],
+        'callback' => [
+            'callback' => 'callback',
+        ],
+        'customcontexts' => [
+            'customcontexts' => 'customcontexts',
+        ],
+        'sipsettings' => [
+            'kvstore_sipsettings' => 'kvstore_Sipsettings',
+            'sipsettings' => 'sipsettings',
+            'database' => 'sipsettings',
+        ],
+        'blacklist' => [
+            'blacklist' => 'blacklist',
+            'data' => 'blacklist',
+        ],
+        'cidlookup' => [
+            'cidlookup' => 'cidlookup',
+            'sources' => 'cidlookup',
+        ],
+        'manager' => [
+            'outbound_routes' => 'outbound_routes',
+            'outbound_route_patterns' => 'outbound_route_patterns',
+            'outbound_route_trunks' => 'outbound_route_trunks',
+            'outbound_route_sequence' => 'outbound_route_sequence',
+        ],
+    ];
+
+    /** @var array<string, array<string, true>> */
+    private array $skipped = [];
+
     public function __construct(
         private readonly StagingDatabase $staging,
     ) {
     }
 
+    public function resetSkipped(): void
+    {
+        $this->skipped = [];
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    public function skipped(): array
+    {
+        $out = [];
+        foreach ($this->skipped as $module => $keys) {
+            $names = array_keys($keys);
+            sort($names);
+            $out[$module] = $names;
+        }
+        ksort($out);
+
+        return $out;
+    }
+
     /**
      * @param array<string, mixed> $doc
      */
-    public function ingest(\PDO $pdo, array $doc): void
+    public function ingest(\PDO $pdo, array $doc, string $entryName = ''): void
     {
+        $module = $this->moduleId($doc, $entryName);
+        if ($module !== '') {
+            $this->staging->insert($pdo, 'staged_modules', ['module' => $module]);
+        }
         $configs = $doc['configs'] ?? null;
         if (!is_array($configs)) {
             return;
         }
-        $this->usersBundle($pdo, $configs['Users'] ?? $configs['users'] ?? null);
-        $this->voicemailBundle($pdo, $configs);
-        $this->findme($pdo, $configs);
-        $tables = $configs['usermantables'] ?? null;
-        if (is_array($tables)) {
-            foreach ($tables as $key => $value) {
-                if (!is_string($key)) {
-                    continue;
-                }
-                $table = $this->tableName($key);
-                if ($table !== null) {
-                    $this->rows($pdo, $table, $value);
-                }
-            }
-        }
         foreach ($configs as $key => $value) {
-            if (!is_string($key) || !is_array($value)) {
+            if (!is_string($key)) {
                 continue;
             }
-            $table = $this->tableName($key);
-            if ($table !== null) {
-                $this->rows($pdo, $table, $value);
-            }
+            $this->ingestKey($pdo, $module, $key, $value);
         }
     }
 
-    private function usersBundle(\PDO $pdo, mixed $users): void
+    /**
+     * @param mixed $value
+     */
+    private function ingestKey(\PDO $pdo, string $module, string $key, mixed $value): void
+    {
+        if ($module === 'core' && strcasecmp($key, 'Users') === 0) {
+            $this->coreUsers($pdo, $value);
+
+            return;
+        }
+        if ($module === 'voicemail' && in_array($key, ['mailboxData', 'voicemailConf'], true)) {
+            $this->voicemailBundle($pdo, [$key => is_array($value) ? $value : []]);
+
+            return;
+        }
+        if ($module === 'userman' && strcasecmp($key, 'usermantables') === 0) {
+            if (!is_array($value)) {
+                $this->skip($module, $key);
+
+                return;
+            }
+            foreach ($value as $inner => $rows) {
+                if (!is_string($inner)) {
+                    continue;
+                }
+                $table = $this->allow($module, $inner);
+                if ($table === null) {
+                    $this->skip($module, 'usermantables.' . $inner);
+                    continue;
+                }
+                $this->rows($pdo, $table, $rows);
+            }
+
+            return;
+        }
+        if ($module === 'donotdisturb' && strcasecmp($key, 'astdb') === 0) {
+            $this->dndRows($pdo, $value);
+
+            return;
+        }
+        if ($module === 'callforward' && strcasecmp($key, 'data') === 0) {
+            $this->callforwardRows($pdo, $value);
+
+            return;
+        }
+        if (strcasecmp($key, 'astdb') === 0 || strcasecmp($key, 'astdbConfigs') === 0) {
+            $this->skip($module, $key);
+
+            return;
+        }
+        $table = $this->allow($module, $key);
+        if ($table === null) {
+            $this->skip($module, $key);
+
+            return;
+        }
+        $this->rows($pdo, $table, $value);
+    }
+
+    /**
+     * @param mixed $users
+     */
+    private function coreUsers(\PDO $pdo, mixed $users): void
     {
         if (!is_array($users)) {
+            $this->skip('core', 'Users');
+
             return;
         }
         if (isset($users['users']) && is_array($users['users'])) {
-            $this->rows($pdo, 'users', $users['users']);
+            $this->rows($pdo, 'core_users', $users['users']);
         }
         $astdb = $users['astdbConfigs'] ?? null;
         if (is_array($astdb)) {
@@ -69,6 +310,12 @@ final class ModuleJsonStager
                 }
             }
         }
+        foreach ($users as $inner => $_) {
+            if (!is_string($inner) || $inner === 'users' || $inner === 'astdbConfigs') {
+                continue;
+            }
+            $this->skip('core', 'Users.' . $inner);
+        }
     }
 
     /**
@@ -83,43 +330,32 @@ final class ModuleJsonStager
             }
         }
         $conf = $configs['voicemailConf'] ?? null;
-        if (is_array($conf)) {
-            foreach ($conf as $context => $boxes) {
-                if (!is_array($boxes) || $context === 'general') {
+        if (!is_array($conf)) {
+            return;
+        }
+        foreach ($conf as $context => $boxes) {
+            if (!is_array($boxes) || $context === 'general') {
+                continue;
+            }
+            foreach ($boxes as $ext => $line) {
+                if (is_array($line)) {
+                    $this->staging->insert($pdo, 'voicemail_mailboxes', [
+                        'mailbox' => (string) ($line['mailbox'] ?? $ext),
+                        'context' => (string) $context,
+                        'pin' => (string) ($line['pwd'] ?? $line['password'] ?? $line['pin'] ?? ''),
+                        'name' => (string) ($line['name'] ?? ''),
+                        'email' => (string) ($line['email'] ?? ''),
+                    ]);
                     continue;
                 }
-                foreach ($boxes as $ext => $line) {
-                    if (is_array($line)) {
-                        $this->staging->insert($pdo, 'voicemail_mailboxes', [
-                            'mailbox' => (string) ($line['mailbox'] ?? $ext),
-                            'context' => (string) $context,
-                            'pin' => (string) ($line['pwd'] ?? $line['password'] ?? $line['pin'] ?? ''),
-                            'name' => (string) ($line['name'] ?? ''),
-                            'email' => (string) ($line['email'] ?? ''),
-                        ]);
-                        continue;
-                    }
-                    if (!is_string($line) && !is_numeric($line)) {
-                        continue;
-                    }
-                    $parsed = $this->parseVmLine((string) $ext, (string) $line);
-                    if ($parsed !== null) {
-                        $parsed['context'] = (string) $context;
-                        $this->staging->insert($pdo, 'voicemail_mailboxes', $parsed);
-                    }
+                if (!is_string($line) && !is_numeric($line)) {
+                    continue;
                 }
-            }
-        }
-    }
-
-    /**
-     * @param array<string, mixed> $configs
-     */
-    private function findme(\PDO $pdo, array $configs): void
-    {
-        foreach (['findmefollow', 'Findmefollow'] as $key) {
-            if (isset($configs[$key]) && is_array($configs[$key])) {
-                $this->rows($pdo, 'findmefollow', $configs[$key]);
+                $parsed = $this->parseVmLine((string) $ext, (string) $line);
+                if ($parsed !== null) {
+                    $parsed['context'] = (string) $context;
+                    $this->staging->insert($pdo, 'voicemail_mailboxes', $parsed);
+                }
             }
         }
     }
@@ -167,7 +403,7 @@ final class ModuleJsonStager
      */
     private function parseVmLine(string $ext, string $line): ?array
     {
-        if ($ext === '' || !preg_match('/^[0-9]+$/', $ext)) {
+        if ($ext === '' || preg_match('/^[0-9]+$/', $ext) !== 1) {
             return null;
         }
         $parts = explode(',', $line);
@@ -178,6 +414,83 @@ final class ModuleJsonStager
             'name' => $parts[1] ?? '',
             'email' => $parts[2] ?? '',
         ];
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private function callforwardRows(\PDO $pdo, mixed $value): void
+    {
+        if (!is_array($value)) {
+            return;
+        }
+        foreach ($value as $id => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $numbers = is_array($row['numbers'] ?? null) ? $row['numbers'] : $row;
+            $this->staging->insert($pdo, 'callforward_data', [
+                'id' => (string) ($row['id'] ?? $id),
+                'CF' => (string) ($numbers['CF'] ?? $row['CF'] ?? ''),
+                'CFB' => (string) ($numbers['CFB'] ?? $row['CFB'] ?? ''),
+                'CFU' => (string) ($numbers['CFU'] ?? $row['CFU'] ?? ''),
+                'ringtimer' => (string) ($row['ringtimer'] ?? $numbers['ringtimer'] ?? ''),
+            ]);
+        }
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private function dndRows(\PDO $pdo, mixed $value): void
+    {
+        if (!is_array($value)) {
+            return;
+        }
+        foreach ($value as $key => $raw) {
+            if (is_array($raw) && (isset($raw['DND']) || array_is_list($raw) === false)) {
+                if (isset($raw['DND']) && is_array($raw['DND'])) {
+                    foreach ($raw['DND'] as $id => $val) {
+                        $this->staging->insert($pdo, 'dnd_astdb', [
+                            'id' => (string) $id,
+                            'value' => is_scalar($val) ? (string) $val : 'yes',
+                        ]);
+                    }
+                    continue;
+                }
+                if (isset($raw['id'])) {
+                    $this->staging->insert($pdo, 'dnd_astdb', [
+                        'id' => (string) $raw['id'],
+                        'value' => (string) ($raw['value'] ?? $raw['data'] ?? 'yes'),
+                    ]);
+                    continue;
+                }
+            }
+            $id = $this->dndId((string) $key);
+            if ($id === '' && is_array($raw)) {
+                continue;
+            }
+            if ($id === '') {
+                $id = $this->dndId(is_scalar($raw) ? (string) $raw : '');
+            }
+            $val = is_scalar($raw) ? (string) $raw : 'yes';
+            if ($id !== '') {
+                $this->staging->insert($pdo, 'dnd_astdb', ['id' => $id, 'value' => $val]);
+            }
+        }
+    }
+
+    private function dndId(string $key): string
+    {
+        $key = trim($key, '/');
+        if (preg_match('#(?:^|/)DND/([^/]+)$#i', $key, $m) === 1) {
+            return $m[1];
+        }
+        if (preg_match('#^DND/(.+)$#i', $key, $m) === 1) {
+            return $m[1];
+        }
+
+        return $key !== '' && !str_contains(strtolower($key), 'dnd') ? $key : '';
     }
 
     /**
@@ -207,26 +520,34 @@ final class ModuleJsonStager
         }
     }
 
-    private function tableName(string $key): ?string
+    /**
+     * @param array<string, mixed> $doc
+     */
+    private function moduleId(array $doc, string $entryName): string
     {
-        $direct = [
-            'userman_users' => 'userman_users',
-            'userman_users_settings' => 'userman_users_settings',
-            'userman_groups' => 'userman_groups',
-            'userman_groups_settings' => 'userman_groups_settings',
-            'userman_directories' => 'userman_directories',
-            'userman_users_groups' => 'userman_users_groups',
-            'userman_groups_users' => 'userman_users_groups',
-            'favorite' => 'favorite',
-            'findmefollow' => 'findmefollow',
-        ];
-        if (isset($direct[$key])) {
-            return $direct[$key];
+        $fromDoc = strtolower(trim((string) ($doc['module'] ?? '')));
+        if ($fromDoc !== '') {
+            return $fromDoc;
         }
-        if (in_array($key, StagingDatabase::TABLES, true)) {
-            return $key;
-        }
+        $base = basename(str_replace('\\', '/', $entryName));
+        $fromFile = strtolower((string) preg_replace('/\.json$/i', '', $base));
 
-        return null;
+        return $fromFile !== '' ? $fromFile : 'unknown';
+    }
+
+    private function allow(string $module, string $key): ?string
+    {
+        $map = self::ALLOW[$module] ?? [];
+        if (isset($map[$key])) {
+            return $map[$key];
+        }
+        $lower = strtolower($key);
+
+        return $map[$lower] ?? null;
+    }
+
+    private function skip(string $module, string $key): void
+    {
+        $this->skipped[$module][$key] = true;
     }
 }

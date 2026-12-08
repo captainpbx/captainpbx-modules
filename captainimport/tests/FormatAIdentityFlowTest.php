@@ -77,6 +77,7 @@ final class FormatAIdentityFlowTest extends ApiTestCase
         self::assertStringNotContainsString('sekrit', $blob);
         self::assertStringNotContainsString('1111', $blob);
         $kinds = [];
+        $extNumbers = [];
         foreach ($deskItems['items'] as $item) {
             $kinds[] = $item['kind'];
             if ($item['kind'] === 'device') {
@@ -87,32 +88,63 @@ final class FormatAIdentityFlowTest extends ApiTestCase
             }
             if ($item['kind'] === 'extension') {
                 self::assertArrayNotHasKey('vm_pin', $item['payload']);
+                $extNumbers[] = (string) ($item['payload']['number'] ?? '');
+                if ((string) ($item['payload']['number'] ?? '') === '1001') {
+                    self::assertSame('yes', $item['payload']['record_inbound'] ?? null);
+                    self::assertSame('no', $item['payload']['record_outbound'] ?? null);
+                    self::assertSame(25, $item['payload']['ring_timeout'] ?? null);
+                    self::assertTrue($item['payload']['dnd'] ?? false);
+                    self::assertSame('2000', $item['payload']['fwd_always'] ?? null);
+                    self::assertSame('2001', $item['payload']['fwd_busy'] ?? null);
+                    self::assertSame('2002', $item['payload']['fwd_noanswer'] ?? null);
+                    self::assertSame('', $item['payload']['outbound_cid'] ?? null);
+                    self::assertArrayNotHasKey('not_in_backup', $item['payload'] ?? []);
+                }
+                if ((string) ($item['payload']['number'] ?? '') === '2002') {
+                    self::assertSame('15550001', $item['payload']['outbound_cid'] ?? null);
+                    self::assertSame('18005550100', $item['payload']['fwd_always'] ?? null);
+                    self::assertFalse($item['payload']['dnd'] ?? true);
+                }
             }
         }
+        self::assertEqualsCanonicalizing(['1001', '12', '2002'], $extNumbers);
+        self::assertNotContains('1', $extNumbers);
+        self::assertNotContains('2', $extNumbers);
         self::assertContains('extension', $kinds);
         self::assertContains('device', $kinds);
         self::assertContains('vm_mailbox', $kinds);
         self::assertContains('person', $kinds);
+        self::assertContains('person_extension_link', $kinds);
 
         $peopleItems = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/items?step=people&per_page=100');
         $pk = array_column($peopleItems['items'], 'kind');
-        self::assertContains('person_extension_link', $pk);
+        self::assertNotContains('person_extension_link', $pk);
         self::assertContains('team_member', $pk);
+        $members = array_values(array_filter(
+            $peopleItems['items'],
+            static fn (array $row): bool => ($row['kind'] ?? '') === 'team_member',
+        ));
+        self::assertCount(1, $members);
         self::assertStringNotContainsString('$2y$', json_encode($peopleItems) ?: '');
     }
 
     private function drain(MemoryJobQueue $queue): void
     {
         $executor = static::getContainer()->get(JobExecutor::class);
+        $last = null;
         for ($i = 0; $i < 6; $i++) {
             foreach ($queue->all() as $job) {
                 if (in_array((string) ($job['type_id'] ?? ''), ['captainimport.scan', 'captainimport.stage'], true)) {
                     try {
                         $executor->execute((string) $job['run_id']);
-                    } catch (\Throwable) {
+                    } catch (\Throwable $e) {
+                        $last = $e;
                     }
                 }
             }
+        }
+        if ($last !== null) {
+            throw $last;
         }
     }
 
@@ -145,10 +177,12 @@ final class FormatAIdentityFlowTest extends ApiTestCase
 
     private function archive(): string
     {
-        $sql = "INSERT INTO `devices` (`id`,`tech`,`user`,`description`) VALUES ('1001','pjsip','1001','Poly');\n"
+        $sql = "INSERT INTO `devices` (`id`,`tech`,`user`,`description`) VALUES "
+            . "('1001','pjsip','1001','Poly'),('POLY2002','pjsip','2002','Other');\n"
             . "INSERT INTO `sip` (`id`,`keyword`,`data`) VALUES "
             . "('1001','secret','sekrit'),('1001','transport','0.0.0.0-udp'),"
-            . "('1001','dtmfmode','rfc2833'),('1001','allow','ulaw,alaw'),('1001','disallow','gsm');\n";
+            . "('1001','dtmfmode','rfc2833'),('1001','allow','ulaw,alaw'),('1001','disallow','gsm'),"
+            . "('POLY2002','secret','sekrit2'),('POLY2002','transport','0.0.0.0-udp');\n";
         $files = [
             'metadata.json' => '{"date":1,"version":"17.0.28"}',
             'modulejson/Core.json' => json_encode([
@@ -158,8 +192,25 @@ final class FormatAIdentityFlowTest extends ApiTestCase
                         'users' => [
                             ['extension' => '1001', 'name' => 'Front', 'outboundcid' => '"Front" <1001>', 'email' => 'front@example.com'],
                             ['extension' => '12', 'name' => 'Short'],
+                            ['extension' => '2002', 'name' => 'Two'],
                         ],
-                        'astdbConfigs' => ['1001' => ['dnd' => 'yes', 'callwaiting' => 'ENABLED']],
+                        'astdbConfigs' => [
+                            '1001' => [
+                                'callwaiting' => 'ENABLED',
+                                'recording_in_external' => 'force',
+                                'recording_in_internal' => 'yes',
+                                'recording_out_external' => 'dontcare',
+                                'recording_out_internal' => 'never',
+                                'recording_ondemand' => 'disabled',
+                                'recording_priority' => '10',
+                                'ringtimer' => '45',
+                                'cid_masquerade' => '1001',
+                                'cfringtimer' => '0',
+                            ],
+                            '2002' => [
+                                'cid_masquerade' => '15550001',
+                            ],
+                        ],
                     ],
                 ],
             ], JSON_THROW_ON_ERROR),
@@ -175,15 +226,12 @@ final class FormatAIdentityFlowTest extends ApiTestCase
                             ['uid' => '12', 'key' => 'pbx_admin', 'val' => '1'],
                         ],
                         'userman_groups' => [
-                            ['id' => '1', 'groupname' => 'Sales'],
+                            ['id' => '1', 'groupname' => 'Sales', 'users' => ['10']],
                             ['id' => '2', 'groupname' => 'All Users'],
-                            ['id' => '3', 'groupname' => 'Office'],
+                            ['id' => '3', 'groupname' => 'Office', 'users' => json_encode(['12'])],
                         ],
                         'userman_groups_settings' => [
                             ['gid' => '3', 'key' => 'pbx_admin', 'val' => '1'],
-                        ],
-                        'userman_users_groups' => [
-                            ['uid' => '10', 'gid' => '1'],
                         ],
                     ],
                 ],
@@ -201,6 +249,37 @@ final class FormatAIdentityFlowTest extends ApiTestCase
                             '1001' => ['pwd' => '1111', 'name' => 'Front', 'email' => 'a@example.com'],
                         ],
                     ],
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'modulejson/Fax.json' => json_encode([
+                'module' => 'fax',
+                'configs' => [
+                    'users' => [
+                        ['id' => '1', 'user' => '1', 'faxnum' => '100'],
+                        ['id' => '2', 'user' => '2', 'faxnum' => '101'],
+                    ],
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'modulejson/Queues.json' => json_encode([
+                'module' => 'queues',
+                'configs' => [
+                    'astdb' => ['QPENALTY' => ['500/agents/1001' => '0']],
+                    'queues_config' => [['extension' => '500', 'descr' => 'Support']],
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'modulejson/Callforward.json' => json_encode([
+                'module' => 'callforward',
+                'configs' => [
+                    'data' => [
+                        '1001' => ['numbers' => ['CF' => '2000', 'CFB' => '2001', 'CFU' => '2002'], 'ringtimer' => '25'],
+                        'POLY2002' => ['numbers' => ['CF' => '18005550100']],
+                    ],
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'modulejson/Donotdisturb.json' => json_encode([
+                'module' => 'donotdisturb',
+                'configs' => [
+                    'astdb' => ['/DND/1001' => 'YES'],
                 ],
             ], JSON_THROW_ON_ERROR),
             'files/tmp/Devices_dump/Devices.sql' => $sql,

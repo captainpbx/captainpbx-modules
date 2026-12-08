@@ -10,9 +10,17 @@ final class PeopleMapper
      * @param list<array<string, mixed>> $users
      * @param array<string, array<string, mixed>> $settingsByUser
      * @param list<array<string, mixed>> $directories
+     * @param list<array<string, mixed>> $memberships
+     * @param array<string, array<string, mixed>> $settingsByGroup
      * @return list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}>
      */
-    public function map(array $users, array $settingsByUser = [], array $directories = []): array
+    public function map(
+        array $users,
+        array $settingsByUser = [],
+        array $directories = [],
+        array $memberships = [],
+        array $settingsByGroup = [],
+    ): array
     {
         $out = [];
         $remoteDirs = [];
@@ -21,6 +29,14 @@ final class PeopleMapper
             $driver = strtolower((string) ($dir['driver'] ?? $dir['type'] ?? ''));
             if ($id !== '' && ($driver === 'ad' || $driver === 'ldap' || $driver === 'openldap')) {
                 $remoteDirs[$id] = true;
+            }
+        }
+        $gidsByUser = [];
+        foreach ($memberships as $row) {
+            $uid = (string) ($row['uid'] ?? $row['user_id'] ?? '');
+            $gid = (string) ($row['gid'] ?? $row['group_id'] ?? '');
+            if ($uid !== '' && $gid !== '') {
+                $gidsByUser[$uid][] = $gid;
             }
         }
         foreach ($users as $user) {
@@ -63,6 +79,14 @@ final class PeopleMapper
                 $issues[] = ['severity' => 'warning', 'code' => 'remote_directory'];
             }
             $admin = $this->isAdmin($settings);
+            if (!$admin) {
+                foreach ($gidsByUser[$uid] ?? [] as $gid) {
+                    if ($this->isAdmin($settingsByGroup[$gid] ?? [])) {
+                        $admin = true;
+                        break;
+                    }
+                }
+            }
             $role = 'tenant_user';
             if ($admin) {
                 $issues[] = [

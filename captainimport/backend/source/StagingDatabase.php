@@ -9,6 +9,14 @@ final class StagingDatabase
     /** @var list<string> */
     public const TABLES = [
         'users',
+        'core_users',
+        'fax_users',
+        'callforward_data',
+        'dnd_astdb',
+        'staged_modules',
+        'core_incoming',
+        'fax_incoming',
+        'core_trunks',
         'devices',
         'sip',
         'findmefollow',
@@ -112,6 +120,23 @@ final class StagingDatabase
                 $out[] = $decoded;
             }
         }
+
+        return $out;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function counts(\PDO $pdo): array
+    {
+        $out = [];
+        foreach (self::TABLES as $table) {
+            $n = (int) $pdo->query('SELECT COUNT(*) FROM "' . $table . '"')->fetchColumn();
+            if ($n > 0) {
+                $out[$table] = $n;
+            }
+        }
+        ksort($out);
 
         return $out;
     }

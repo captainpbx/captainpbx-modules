@@ -94,7 +94,7 @@ final class DeviceImportTarget implements ImportTarget
                 return new ImportOutcome(ImportOutcome::UNCHANGED, $existing->id);
             }
             $patch = [];
-            foreach (['label', 'transport', 'dtmf_mode', 'codecs', 'max_contacts'] as $field) {
+            foreach (['label', 'transport', 'dtmf_mode', 'codecs', 'type', 'max_contacts'] as $field) {
                 if (!array_key_exists($field, $record)) {
                     continue;
                 }
@@ -103,6 +103,16 @@ final class DeviceImportTarget implements ImportTarget
                     continue;
                 }
                 $patch[$field] = $record[$field];
+            }
+            foreach (['force_rport', 'rewrite_contact', 'rtp_symmetric', 'direct_media'] as $flag) {
+                if (!array_key_exists($flag, $record)) {
+                    continue;
+                }
+                $cur = $existing->values[$flag] ?? null;
+                if ($mode === ImportMode::MergeEmpty && $cur !== null && $cur !== '') {
+                    continue;
+                }
+                $patch[$flag] = $record[$flag];
             }
             if ($patch !== []) {
                 $this->devices->update($existing->id, $patch, false);
@@ -122,12 +132,18 @@ final class DeviceImportTarget implements ImportTarget
     public function restore(TenantContext $tenant, string $id, array $snapshot): void
     {
         $this->tenants->run($tenant, function () use ($tenant, $id, $snapshot): void {
-            $this->devices->update($id, [
-                'label' => $snapshot['label'] ?? '',
-                'transport' => $snapshot['transport'] ?? 'udp',
-                'dtmf_mode' => $snapshot['dtmf_mode'] ?? 'rfc4733',
-                'codecs' => $snapshot['codecs'] ?? 'ulaw,alaw,g722',
-            ], false);
+            $owned = [];
+            foreach ([
+                'label', 'transport', 'dtmf_mode', 'codecs', 'type', 'max_contacts',
+                'force_rport', 'rewrite_contact', 'rtp_symmetric', 'direct_media',
+            ] as $field) {
+                if (array_key_exists($field, $snapshot)) {
+                    $owned[$field] = $snapshot[$field];
+                }
+            }
+            if ($owned !== []) {
+                $this->devices->update($id, $owned, false);
+            }
         });
     }
 

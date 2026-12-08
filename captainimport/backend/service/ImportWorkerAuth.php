@@ -37,8 +37,8 @@ final class ImportWorkerAuth
             throw new AuthenticationException('This step has not been approved');
         }
         $identity = $this->auth->identityForUser($approvedBy, $ctx->tenantId());
-        $this->session->establishRequest($identity, $ctx->tenantId());
         $this->authorizer->authorize($identity, 'captainimport.write');
+        $this->session->establishRequest($identity, $ctx->tenantId());
 
         return $ctx;
     }

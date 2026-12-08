@@ -13,6 +13,7 @@ use CaptainPbx\CaptainCore\Importing\ImportOutcome;
 use CaptainPbx\CaptainCore\Importing\ImportRefs;
 use CaptainPbx\CaptainCore\Importing\ImportTarget;
 use CaptainPbx\CaptainCore\Importing\TenantWork;
+use CaptainPbx\CaptainCore\Security\AccountDirectory;
 use CaptainPbx\Modules\Users\Rbac\RoleCatalog;
 use CaptainPbx\Modules\Users\Service\UserService;
 
@@ -22,6 +23,7 @@ final class PersonImportTarget implements ImportTarget
         private readonly UserService $users,
         private readonly RecordsFactory $factory,
         private readonly TenantWork $tenants,
+        private readonly AccountDirectory $accounts,
     ) {
     }
 
@@ -47,71 +49,125 @@ final class PersonImportTarget implements ImportTarget
             if ($login === '') {
                 return null;
             }
-            try {
-                $found = $this->users->lookupByUsername($login);
-            } catch (\Throwable) {
+            $userId = $this->userIdForLoginInTenant($tenant, $login);
+            if ($userId === '') {
                 return null;
             }
-            $id = (string) ($found['id'] ?? '');
-            if ($id === '') {
-                return null;
-            }
-            $links = $this->factory->tenant('users_user_tenants', $tenant)->where(['user_id' => $id]);
-            if ($links === []) {
-                return null;
-            }
-            $user = $this->users->get($id);
+            $user = $this->users->get($userId);
 
-            return new ImportExisting($id, $user);
+            return new ImportExisting($userId, $user);
         });
     }
 
     public function validate(TenantContext $tenant, array $record, ImportRefs $refs): array
     {
-        $issues = [];
-        $username = strtolower(trim((string) ($record['username'] ?? '')));
-        if ($username === '' || preg_match('/^[a-z0-9._-]+$/', $username) !== 1) {
-            $clean = strtolower(trim((string) preg_replace('/[^a-z0-9._-]+/', '.', (string) ($record['username'] ?? '')), '.'));
-            $issues[] = new ImportIssue(
-                ImportIssue::BLOCKER,
-                'invalid_login',
-                'username',
-                [],
-                ['username' => $clean !== '' ? $clean : 'user'],
-            );
-        }
-        $hash = (string) ($record['password_hash'] ?? '');
-        $keepHash = (bool) preg_match('/^\$2[ayb]\$/', $hash);
-        $password = trim((string) ($record['password'] ?? ''));
-        if ($password === '' && !$keepHash && $this->findExisting($tenant, $this->naturalKey($record)) === null) {
-            $issues[] = new ImportIssue(ImportIssue::BLOCKER, 'missing_password', 'password');
-        }
-        if (trim((string) ($record['email'] ?? '')) === '') {
-            $issues[] = new ImportIssue(ImportIssue::WARNING, 'missing_email', 'email');
-        }
+        return $this->tenants->run($tenant, function () use ($tenant, $record): array {
+            $issues = [];
+            $username = strtolower(trim((string) ($record['username'] ?? '')));
+            if ($username === '' || preg_match('/^[a-z0-9._-]+$/', $username) !== 1) {
+                $clean = strtolower(trim((string) preg_replace('/[^a-z0-9._-]+/', '.', (string) ($record['username'] ?? '')), '.'));
+                $issues[] = new ImportIssue(
+                    ImportIssue::BLOCKER,
+                    'invalid_login',
+                    'username',
+                    [],
+                    ['username' => $clean !== '' ? $clean : 'user'],
+                );
+            }
+            $hash = (string) ($record['password_hash'] ?? '');
+            $keepHash = (bool) preg_match('/^\$2[ayb]\$/', $hash);
+            $password = trim((string) ($record['password'] ?? ''));
+            $existing = $this->findExisting($tenant, $this->naturalKey($record));
+            if ($password === '' && !$keepHash && $existing === null) {
+                $issues[] = new ImportIssue(ImportIssue::WARNING, 'invite_password', 'password');
+            }
+            $dropEmail = !empty($record['drop_email']);
+            $linkLogin = strtolower(trim((string) ($record['link_login'] ?? '')));
+            if ($linkLogin !== '') {
+                if ($this->userIdForLoginInTenant($tenant, $linkLogin) === '') {
+                    $issues[] = new ImportIssue(ImportIssue::BLOCKER, 'link_login_missing', 'link_login');
+                }
 
-        return $issues;
+                return $issues;
+            }
+            if ($username !== '' && preg_match('/^[a-z0-9._-]+$/', $username) === 1 && $existing === null) {
+                if ($this->userIdForLoginInTenant($tenant, $username) !== '') {
+                    $suggest = $this->freeUsername($tenant, $username);
+                    $issues[] = new ImportIssue(
+                        ImportIssue::BLOCKER,
+                        'login_taken',
+                        'username',
+                        ['username' => $suggest],
+                        ['username' => $suggest],
+                    );
+                }
+            }
+            $email = $dropEmail ? '' : strtolower(trim((string) ($record['email'] ?? '')));
+            if ($email === '') {
+                if (!$dropEmail) {
+                    $issues[] = new ImportIssue(ImportIssue::WARNING, 'missing_email', 'email');
+                }
+
+                return $issues;
+            }
+            $holder = $this->accounts->findByLogin($email);
+            $holderId = is_array($holder) ? (string) ($holder['id'] ?? '') : '';
+            $selfId = is_array($existing?->values) ? (string) ($existing->values['identity_id'] ?? '') : '';
+            if ($holderId !== '' && $holderId !== $selfId) {
+                $inOrg = $this->userIdForIdentityInTenant($tenant, $holderId);
+                $choices = ['drop_email', 'change_email'];
+                $suggestion = ['choices' => $choices];
+                if ($inOrg !== '') {
+                    $local = $this->usernameForIdentity($tenant, $holderId);
+                    $choices[] = 'link_login';
+                    $suggestion = [
+                        'choices' => $choices,
+                        'link_login' => $local !== '' ? $local : (string) ($holder['username'] ?? ''),
+                    ];
+                }
+                $issues[] = new ImportIssue(ImportIssue::BLOCKER, 'email_taken', 'email', [], $suggestion);
+            }
+
+            return $issues;
+        });
     }
 
     public function upsert(TenantContext $tenant, array $record, ImportMode $mode, ImportRefs $refs): ImportOutcome
     {
         return $this->tenants->run($tenant, function () use ($tenant, $record, $mode): ImportOutcome {
+            $linkLogin = strtolower(trim((string) ($record['link_login'] ?? '')));
+            if ($linkLogin !== '') {
+                $userId = $this->userIdForLoginInTenant($tenant, $linkLogin);
+                if ($userId === '') {
+                    throw new \RuntimeException('link_login_missing');
+                }
+
+                return new ImportOutcome(ImportOutcome::UNCHANGED, $userId);
+            }
             if ($mode === ImportMode::Skip) {
                 $existing = $this->findExisting($tenant, $this->naturalKey($record));
 
                 return new ImportOutcome(ImportOutcome::SKIPPED, $existing->id ?? '');
             }
             $existing = $this->findExisting($tenant, $this->naturalKey($record));
+            $email = !empty($record['drop_email']) ? null : ($record['email'] ?? null);
+            if (is_string($email) && trim($email) === '') {
+                $email = null;
+            }
             $payload = [
                 'username' => strtolower(trim((string) $record['username'])),
                 'display_name' => trim((string) ($record['display_name'] ?? $record['username'] ?? '')),
-                'email' => $record['email'] ?? null,
+                'email' => $email,
                 'password' => (string) ($record['password'] ?? ''),
                 'role' => (string) ($record['role'] ?? RoleCatalog::TENANT_USER),
                 'status' => (string) ($record['status'] ?? 'active'),
             ];
+            if ($payload['password'] === '') {
+                $payload['password'] = bin2hex(random_bytes(8)) . 'Aa1!';
+            }
             if ($existing === null) {
                 $created = $this->users->create($payload);
+                $this->keepHash((string) $created['id'], $record);
 
                 return new ImportOutcome(ImportOutcome::CREATED, (string) $created['id']);
             }
@@ -166,5 +222,101 @@ final class PersonImportTarget implements ImportTarget
 
     public function finish(TenantContext $tenant): void
     {
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     */
+    private function keepHash(string $userId, array $record): void
+    {
+        $hash = (string) ($record['password_hash'] ?? '');
+        if (preg_match('/^\$2[ayb]\$/', $hash) !== 1) {
+            return;
+        }
+        $user = $this->users->get($userId);
+        $aid = (string) ($user['identity_id'] ?? '');
+        if ($aid === '') {
+            return;
+        }
+        $this->factory->global('auth_accounts')->update($aid, ['password_hash' => $hash]);
+    }
+
+    private function userIdForLoginInTenant(TenantContext $tenant, string $login): string
+    {
+        $login = strtolower(trim($login));
+        if ($login === '') {
+            return '';
+        }
+        try {
+            foreach ($this->factory->tenant('auth_tenant_logins', $tenant)->where(['username' => $login]) as $row) {
+                $uid = $this->userIdForIdentityInTenant($tenant, (string) ($row['identity_id'] ?? ''));
+                if ($uid !== '') {
+                    return $uid;
+                }
+            }
+        } catch (\Throwable) {
+        }
+        try {
+            $found = $this->users->lookupByUsername($login);
+        } catch (\Throwable) {
+            return '';
+        }
+        $id = (string) ($found['id'] ?? '');
+        if ($id === '') {
+            return '';
+        }
+        $links = $this->factory->tenant('users_user_tenants', $tenant)->where(['user_id' => $id]);
+
+        return $links === [] ? '' : $id;
+    }
+
+    private function userIdForIdentityInTenant(TenantContext $tenant, string $identityId): string
+    {
+        if ($identityId === '') {
+            return '';
+        }
+        $userId = '';
+        foreach ($this->factory->global('users_user_identities')->where(['identity_id' => $identityId]) as $row) {
+            $userId = (string) ($row['user_id'] ?? '');
+            break;
+        }
+        if ($userId === '') {
+            return '';
+        }
+        $links = $this->factory->tenant('users_user_tenants', $tenant)->where(['user_id' => $userId]);
+
+        return $links === [] ? '' : $userId;
+    }
+
+    private function usernameForIdentity(TenantContext $tenant, string $identityId): string
+    {
+        try {
+            foreach ($this->factory->tenant('auth_tenant_logins', $tenant)->where(['identity_id' => $identityId]) as $row) {
+                $name = strtolower(trim((string) ($row['username'] ?? '')));
+                if ($name !== '') {
+                    return $name;
+                }
+            }
+        } catch (\Throwable) {
+        }
+        $account = $this->accounts->find($identityId);
+
+        return strtolower(trim((string) ($account['username'] ?? '')));
+    }
+
+    private function freeUsername(TenantContext $tenant, string $base): string
+    {
+        $base = strtolower(trim($base));
+        if ($base === '') {
+            $base = 'user';
+        }
+        for ($i = 2; $i < 80; $i++) {
+            $try = $base . '.' . (string) $i;
+            if ($this->userIdForLoginInTenant($tenant, $try) === '') {
+                return $try;
+            }
+        }
+
+        return $base . '.' . bin2hex(random_bytes(2));
     }
 }

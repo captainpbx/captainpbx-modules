@@ -111,11 +111,18 @@ export function CaptainImportPage() {
                 </li>
               ))}
             </ul>
-            {job.current_step === 'found' ? <IdentityStep job={job} step="teams" onMapped={reload} /> : null}
-            {job.current_step === 'teams' ? <IdentityStep job={job} step="people" onMapped={reload} /> : null}
-            {job.current_step === 'people' || job.current_step === 'desks' ? (
-              <IdentityStep job={job} step="desks" onMapped={reload} />
-            ) : null}
+            {(['teams', 'people', 'desks'] as const).map((key) => {
+              const st = job.steps?.find((s) => s.key === key)?.status ?? 'locked';
+              const ready =
+                st !== 'locked' ||
+                (key === 'teams' && ['found', 'stage', 'teams'].includes(job.current_step ?? '')) ||
+                (key === 'people' && ['teams', 'people'].includes(job.current_step ?? '')) ||
+                (key === 'desks' && ['people', 'desks'].includes(job.current_step ?? ''));
+              if (!ready) {
+                return null;
+              }
+              return <IdentityStep key={key} job={job} step={key} onMapped={reload} />;
+            })}
           </>
         ) : (
           <EmptyState

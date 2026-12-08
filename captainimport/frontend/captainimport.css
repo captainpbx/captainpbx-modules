@@ -61,3 +61,38 @@
   margin: 0;
   color: var(--captain-color-muted);
 }
+
+.captainimport-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.captainimport-blockers {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--captain-color-danger, var(--captain-color-muted));
+}
+
+.captainimport-text-btn {
+  display: inline;
+  margin-left: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--captain-color-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.captainimport-preview select,
+.captainimport-preview input {
+  width: 100%;
+  max-width: 12rem;
+  background: var(--captain-color-surface);
+  color: var(--captain-color-text);
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+  padding: 0.25rem 0.4rem;
+}

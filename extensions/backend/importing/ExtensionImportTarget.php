@@ -141,7 +141,19 @@ final class ExtensionImportTarget implements ImportTarget
     public function restore(TenantContext $tenant, string $id, array $snapshot): void
     {
         $this->tenants->run($tenant, function () use ($id, $snapshot): void {
-            $this->extensions->update($id, $snapshot, false);
+            $owned = [];
+            foreach ([
+                'display_name', 'email', 'outbound_cid', 'emergency_cid', 'language',
+                'timezone', 'mobile', 'department', 'ring_timeout', 'call_waiting', 'dnd',
+                'fwd_always', 'fwd_busy', 'fwd_noanswer', 'record_inbound', 'record_outbound',
+                'call_group', 'pickup_group', 'account_code', 'fmfm_enabled', 'fmfm_strategy',
+                'fmfm_list', 'team_id', 'notes',
+            ] as $field) {
+                if (array_key_exists($field, $snapshot)) {
+                    $owned[$field] = $snapshot[$field];
+                }
+            }
+            $this->extensions->update($id, $owned, false);
         });
     }
 
