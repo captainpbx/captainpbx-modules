@@ -268,6 +268,7 @@ final class PromptService implements PromptLookup
             @unlink($tmp);
             throw new ValidationException(['file' => ['Could not store the audio file']]);
         }
+        $this->paths->dropPlaybackSidecars($target);
         $this->paths->allowAsteriskPlayback($target);
         $bytes = (int) ($meta['bytes'] ?? (filesize($target) ?: 0));
         $this->factory->tenant('prompts', $ctx)->update($id, [
@@ -423,6 +424,7 @@ final class PromptService implements PromptLookup
             @unlink($tmp);
             throw new ValidationException(['tts' => ['Speech could not be made. Try again or record it.']]);
         }
+        $this->paths->dropPlaybackSidecars($target);
         $this->paths->allowAsteriskPlayback($target);
         $bytes = filesize($target) ?: 0;
         $this->factory->tenant('prompts', $ctx)->update($id, [
