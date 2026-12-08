@@ -1,0 +1,8 @@
+{
+  "action.create_sip_endpoint": "יצירת נקודת SIP",
+  "page.lede": "נקודת PJSIP אחת לכל מכשיר, בשם שנגזר מהשלוחה (לדוגמה acme-1001-1). ההחלה כותבת את תצורת Asterisk. הסיסמה מוצגת פעם אחת.",
+  "page.title": "מכשירים",
+  "toast.apply_failed": "ההחלה נכשלה",
+  "toast.pjsip_applied": "PJSIP הוחל",
+  "toast.sip_endpoint_created": "נקודת SIP נוצרה"
+}

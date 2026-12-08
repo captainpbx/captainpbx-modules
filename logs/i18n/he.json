@@ -1,0 +1,14 @@
+{
+  "body.call_tracer_and_activity_require_a_tenant_contex": "היומנים זמינים בתצוגת המערכת בלבד. פירוט שיחות נמצא בדוחות השיחות.",
+  "body.try_another_source_or_clear_the_filter": "נסו מקור אחר או נקו את הסינון.",
+  "label.filter": "סינון",
+  "label.lines": "שורות",
+  "label.source": "מקור",
+  "nav.logs": "יומנים",
+  "page.title": "יומנים",
+  "page.title_2": "אין שורות",
+  "page.title_5": "תצוגת מערכת בלבד",
+  "page.lede_platform": "יומני התשתית דרך סוכן המערכת (Asterisk, אתר, משימות, מסד נתונים). ארגונים משתמשים ברשומות השיחה לפירוט.",
+  "placeholder.substring": "מחרוזת…",
+  "toast.download_started": "ההורדה החלה"
+}

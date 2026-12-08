@@ -1,0 +1,21 @@
+{
+  "action.add_class": "הוספת מחלקה",
+  "body.create_a_class_and_add_hold_tracks_in_the_same_e": "צרו מחלקה והוסיפו קטעי המתנה באותו עורך.",
+  "help.disabled_classes_are_not_written_into_asterisk_m": "מחלקות כבויות לא נכתבות למוזיקת ההמתנה של Asterisk ואי אפשר לבחור אותן לשיוך חדש.",
+  "help.friendly_label_shown_when_picking_hold_music_on_": "תווית שמוצגת בבחירת מוזיקת המתנה בשלוחה, בנתיב נכנס או בתור.",
+  "help.optional_operator_notes_not_heard_by_callers": "הערות למפעיל. המתקשרים לא שומעים אותן.",
+  "help.short_lowercase_id_letters_numbers_hyphens_leave": "מזהה קצר באותיות קטנות (אותיות, מספרים, מקפים). השאירו ריק כדי לגזור מהשם.",
+  "help.when_an_extension_or_route_does_not_pick_a_class": "כששלוחה או נתיב לא בוחרים מחלקה, משתמשים בזו. ברירת מחדל אחת לכל ארגון.",
+  "label.enabled": "פעיל",
+  "label.key": "מפתח",
+  "label.name": "שם",
+  "label.notes": "הערות",
+  "label.tenant_default": "ברירת מחדל לארגון",
+  "nav.moh": "מוזיקת המתנה",
+  "page.lede": "מחלקות מוזיקת המתנה לארגון הזה. הגדירו את המחלקה והוסיפו קטעים (העלאה או הקלטה) במקום אחד.",
+  "page.title": "מוזיקת המתנה",
+  "page.title_2": "אין מחלקות מוזיקה",
+  "placeholder.auto_from_name": "אוטומטי מהשם",
+  "toast.deleted": "נמחק",
+  "toast.track_removed": "הקטע הוסר"
+}

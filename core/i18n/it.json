@@ -8,6 +8,8 @@
   "nav.category.platform": "Piattaforma",
   "nav.category.system": "Sistema",
   "nav.category.voice": "Voce",
+  "nav.category.queues": "Code",
+  "nav.category.people": "Persone",
   "dash.kicker": "Operazioni",
   "dash.title": "Dashboard",
   "dash.lede": "Stato del sistema in tempo reale, impulso della telefonia e avvisi operativi.",
@@ -24,7 +26,5 @@
   "dash.servicesHint": "Connettività che blocca o degrada le chiamate.",
   "dash.processes": "Processi",
   "dash.processesHint": "Presenza dei processi host (best-effort).",
-  "nav.category.queues": "Queue",
-  "nav.category.people": "People",
   "nav.category.integrations": "Integrazioni"
 }

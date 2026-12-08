@@ -1,5 +1,5 @@
 {
-  "nav.category.audio": "Audio",
+  "nav.category.audio": "Ton",
   "nav.category.media": "Medien",
   "nav.category.routes": "Routen",
   "nav.category.directory": "Verzeichnis",
@@ -8,6 +8,8 @@
   "nav.category.platform": "Plattform",
   "nav.category.system": "System",
   "nav.category.voice": "Sprache",
+  "nav.category.queues": "Warteschlangen",
+  "nav.category.people": "Personen",
   "dash.kicker": "Betrieb",
   "dash.title": "Dashboard",
   "dash.lede": "Live-Systemzustand, Telefonie-Puls und handlungsrelevante Hinweise.",
@@ -24,7 +26,5 @@
   "dash.servicesHint": "Konnektivität, die Anrufe blockiert oder beeinträchtigt.",
   "dash.processes": "Prozesse",
   "dash.processesHint": "Präsenz von Host-Prozessen (bestmöglich).",
-  "nav.category.queues": "Queue",
-  "nav.category.people": "People",
   "nav.category.integrations": "Integrationen"
 }

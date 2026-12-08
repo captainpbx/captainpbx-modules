@@ -8,6 +8,8 @@
   "nav.category.platform": "Plataforma",
   "nav.category.system": "Sistema",
   "nav.category.voice": "Voz",
+  "nav.category.queues": "Filas",
+  "nav.category.people": "Pessoas",
   "dash.kicker": "Operações",
   "dash.title": "Painel",
   "dash.lede": "Saúde do sistema ao vivo, pulso de telefonia e alertas acionáveis.",
@@ -24,7 +26,5 @@
   "dash.servicesHint": "Conectividade que bloqueia ou degrada as chamadas.",
   "dash.processes": "Processos",
   "dash.processesHint": "Presença de processos no host (melhor esforço).",
-  "nav.category.queues": "Queue",
-  "nav.category.people": "People",
   "nav.category.integrations": "Integrações"
 }

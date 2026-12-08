@@ -120,8 +120,8 @@
   "label.port_sip_tls": "SIP TLS",
   "label.port_sip_udp": "SIP UDP",
   "label.port_ssh": "SSH",
-  "page.title_extra_ports": "Extra ports",
-  "page.title_ports": "Listen ports",
+  "page.title_extra_ports": "Portas extras",
+  "page.title_ports": "Portas de escuta",
   "placeholder.custom": "Custom service",
   "placeholder.provisioning": "Provisioning",
   "toast.ports_saved": "Ports saved — firewall, SSH, and nginx updated"

@@ -1,0 +1,23 @@
+{
+  "action.save_route": "שמירת נתיב",
+  "help.called_number_as_delivered_by_the_trunk_leave_em": "ספרות להתאמה: ה-DID מהטראנק, או אותן ספרות שחויגו מטלפון (לדוגמה 7778 לבדיקת הנתיב). השאירו ריק רק כהתאמת גיבוי אחרי נתיבים מדויקים יותר — זה גם תופס ספרות שנשארו מטלפון, אז השתמשו בזה במשורה.",
+  "help.disabled_routes_are_ignored_until_you_enable_the": "נתיבים כבויים מתעלמים מהם עד שמפעילים אותם שוב.",
+  "help.lower_numbers_are_preferred_when_several_routes_": "מספר נמוך יותר מועדף כשכמה נתיבים יכולים להתאים לאותו DID. השתמשו בעדיפות זיהוי מתקשר למתקשרים חשובים.",
+  "help.optional_label_in_the_inbound_list_e_g_main_supp": "תווית ברשימת הנכנסות (לדוגמה ראשי, תמיכה).",
+  "help.optional_only_match_calls_from_this_caller_id_le": "רשות. התאמה רק לשיחות מזיהוי המתקשר הזה. השאירו ריק כדי לקבל כל מתקשר ב-DID הזה.",
+  "help.override_call_recording_for_this_did_inherit_kee": "דריסת הקלטת השיחה ל-DID הזה. ירושה שומרת את ברירת המחדל של השלוחה או של המערכת.",
+  "help.when_enabled_this_route_is_preferred_when_the_ca": "כשפעיל, הנתיב הזה מועדף כשזיהוי המתקשר תואם, גם אם קיים נתיב אחר לפי DID בלבד.",
+  "label.caller_id_match": "התאמת זיהוי מתקשר",
+  "label.cid_priority": "עדיפות זיהוי מתקשר",
+  "label.did_match": "התאמת DID",
+  "label.name": "שם",
+  "label.priority": "עדיפות",
+  "label.recording": "הקלטה",
+  "label.status": "מצב",
+  "nav.inbound": "נכנס",
+  "page.lede": "התאימו מספר שחויג (DID של טראנק או ספרות מטלפון) ושלחו את השיחה ליעד. הקטגוריות גדלות כשמותקנים מודולים כמו IVR או תורים.",
+  "page.title": "נכנס",
+  "page.title_2": "אין נתיבים נכנסים",
+  "placeholder.e_g_14155550100": "לדוגמה +14155550100",
+  "toast.inbound_route_deleted": "הנתיב הנכנס נמחק"
+}

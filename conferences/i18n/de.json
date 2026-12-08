@@ -1,5 +1,5 @@
 {
-  "page.title": "Conferences",
+  "page.title": "Konferenzen",
   "page.lede": "Numbered rooms people dial or transfer into. A directory number can ask for the room. Sync & Apply after you save.",
   "page.analytics_title": "Conference Analytics",
   "page.analytics_lede": "Click a report template, pick a date range, then Apply. Sessions are stored per room and join the CDR as a conference step.",

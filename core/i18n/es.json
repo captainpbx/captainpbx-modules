@@ -1,5 +1,5 @@
 {
-  "nav.category.audio": "Audio",
+  "nav.category.audio": "Sonido",
   "nav.category.media": "Medios",
   "nav.category.routes": "Rutas",
   "nav.category.directory": "Directorio",
@@ -8,6 +8,8 @@
   "nav.category.platform": "Plataforma",
   "nav.category.system": "Sistema",
   "nav.category.voice": "Voz",
+  "nav.category.queues": "Colas",
+  "nav.category.people": "Personas",
   "dash.kicker": "Operaciones",
   "dash.title": "Panel",
   "dash.lede": "Salud del sistema en vivo, pulso de telefonía y alertas accionables.",
@@ -24,7 +26,5 @@
   "dash.servicesHint": "Conectividad que bloquea o degrada las llamadas.",
   "dash.processes": "Procesos",
   "dash.processesHint": "Presencia de procesos en el host (mejor esfuerzo).",
-  "nav.category.queues": "Queue",
-  "nav.category.people": "People",
   "nav.category.integrations": "Integraciones"
 }
