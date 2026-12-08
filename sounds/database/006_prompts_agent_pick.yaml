@@ -1,0 +1,7 @@
+module: sounds
+version: "006"
+name: prompts_agent_pick
+alter:
+  - table: prompts
+    add:
+      agent_pick: { type: boolean, default: false }

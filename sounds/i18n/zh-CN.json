@@ -35,6 +35,8 @@
   "label.do_not_answer": "不接听来电",
   "label.enabled": "已启用",
   "label.name": "名称",
+  "label.agent_pick": "允许座席选择此音频",
+  "help.agent_pick": "座席可在电话页面看到此音频，并在接通前播放给对方。请保持在 15 秒以内。更改后请运行 Sync & Apply。",
   "label.prompt": "提示音",
   "label.return_to_ivr_when_set": "返回 IVR",
   "label.tenant_default_language": "租户默认语言",

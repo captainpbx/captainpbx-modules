@@ -4,6 +4,7 @@ import { api } from '@captaincore/api';
 import { playRingback, playRingtone, stopRingtone, unlockRingtone } from './ringtone';
 import { partyLabel } from './format';
 import { applyPhoneLoad, jitterMs } from './portalLoadTune';
+import { inviteDialOptions } from './portalGreet';
 
 function sessionInt(session: Record<string, unknown>, key: string): number {
   const n = Number(session[key]);
@@ -21,6 +22,7 @@ export type LiveCall = {
   held: boolean;
   consulting: string | null;
   dialing: boolean;
+  played: string | null;
 };
 
 export type PhoneLine = {
@@ -32,6 +34,7 @@ export type PhoneLine = {
   waiting: boolean;
   consulting: string | null;
   dialing: boolean;
+  played: string | null;
 };
 
 type InternalLeg = PhoneLine & { session: Session };
@@ -47,7 +50,7 @@ type PhoneApi = {
   otherTab: boolean;
   enable: () => Promise<void>;
   errorDetail: string;
-  dial: (number: string) => Promise<void>;
+  dial: (number: string, opts?: { greetId?: string; greetLabel?: string }) => Promise<void>;
   answer: () => Promise<void>;
   decline: () => Promise<void>;
   ignoreRing: () => void;
@@ -155,6 +158,7 @@ function toLive(leg: InternalLeg): LiveCall {
     held: leg.held,
     consulting: leg.consulting,
     dialing: leg.dialing,
+    played: leg.played,
   };
 }
 
@@ -278,7 +282,7 @@ export function PortalPhoneProvider({ children, dnd = false }: { children: React
     });
   };
 
-  const addLeg = (session: Session, peer: string, waiting: boolean, dialing = false): InternalLeg => {
+  const addLeg = (session: Session, peer: string, waiting: boolean, dialing = false, played: string | null = null): InternalLeg => {
     const id = `leg-${++seqRef.current}`;
     const leg: InternalLeg = {
       id,
@@ -290,6 +294,7 @@ export function PortalPhoneProvider({ children, dnd = false }: { children: React
       waiting,
       consulting: null,
       dialing,
+      played,
     };
     legsRef.current.set(id, leg);
     watchSession(leg);
@@ -541,7 +546,7 @@ export function PortalPhoneProvider({ children, dnd = false }: { children: React
   );
 
   const dial = useCallback(
-    async (number: string) => {
+    async (number: string, opts?: { greetId?: string; greetLabel?: string }) => {
       const ua = uaRef.current;
       const digits = number.replace(/[^\d*#+]/g, '');
       if (!ua || digits === '') {
@@ -556,14 +561,14 @@ export function PortalPhoneProvider({ children, dnd = false }: { children: React
         await holdLeg(current);
       }
       const inviter = new Inviter(ua, target, { earlyMedia: false });
-      const leg = addLeg(inviter, digits, false, true);
+      const headers = inviteDialOptions(opts?.greetId, iceTimeoutRef.current);
+      const played = headers.extraHeaders ? (opts?.greetLabel ?? '').trim() || null : null;
+      const leg = addLeg(inviter, digits, false, true, played);
       activeIdRef.current = leg.id;
       publish();
       void playRingback();
       try {
-        await inviter.invite({
-          sessionDescriptionHandlerOptions: { iceGatheringTimeout: iceTimeoutRef.current },
-        });
+        await inviter.invite(headers);
       } catch {
         /* CANCEL or far-end reject while still ringing */
       }

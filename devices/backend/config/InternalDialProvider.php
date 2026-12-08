@@ -199,6 +199,9 @@ final class InternalDialProvider implements DialplanProvider
         $out .= " same => n,Set(__CAPTAIN_GREET_OUT=)\n";
         $out .= " same => n,Set(__CAPTAIN_GREET_IN=)\n";
         $out .= ' same => n,GosubIf($[${DIALPLAN_EXISTS(' . EndpointName::answerGreetPick($slug) . ',${CAPTAIN_EXTEN},1)}]?'. EndpointName::answerGreetPick($slug) . ',${CAPTAIN_EXTEN},1)' . "\n";
+        $agent = EndpointName::answerGreetAgent($slug);
+        $out .= ' same => n,ExecIf($["${CHANNEL(channeltype)}" = "PJSIP"]?Set(LOCAL(gp)=${FILTER(0123456789ABCDEFGHJKMNPQRSTVWXYZ,${PJSIP_HEADER(read,X-Captain-Greet)})}))' . "\n";
+        $out .= ' same => n,GosubIf($["${gp}" != "" & ${DIALPLAN_EXISTS(' . $agent . ',${gp},1)}]?'. $agent . ',${gp},1)' . "\n";
         $out .= ' same => n(nogreet),GotoIf($["${CAPTAIN_EXTEN}" = ""]?nocalblf)' . "\n";
         $out .= ' same => n,Set(CHANNEL(hangup_handler_push)=' . EndpointName::callClearContext($slug) . ",s,1)\n";
         $out .= ' same => n,Set(DEVICE_STATE(' . EndpointName::callStateDevice($slug, '${CAPTAIN_EXTEN}') . ")=INUSE)\n";

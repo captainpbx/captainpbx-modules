@@ -1,13 +1,15 @@
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, AudioPlayer, Badge, Button, EmptyState, Page, useToast, useViewOnly } from '@captaincore/ui';
+import { Alert, AudioPlayer, Badge, Button, EmptyState, Field, Page, useToast, useViewOnly } from '@captaincore/ui';
 import { IconHeadset } from '@captaincore/icons';
 import { LimitsHelp, capsFromApi, DEFAULT_DIR_CAPS, fillLimits, type DirCaps } from '@modules/directory/frontend/LimitsHelp';
 import '@modules/directory/frontend/directory.css';
 import { formatWhen } from './format';
 import { PortalCallTable } from './PortalCallTable';
 import { usePortalPhone } from './PortalPhone';
+import { useAnnouncements } from './useAnnouncements';
+import { formatAnnounceDuration, type PhoneAnnounce } from './portalGreet';
 import { pickupParkedCall } from './pickupParked';
 import { notifyVoicemailChanged, VOICEMAIL_CHANGED } from './voicemailEvents';
 import { ParkedCallsPanel } from '@modules/parking/frontend/ParkedCallsPanel';
@@ -69,6 +71,7 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
   const toast = useToast();
   const phone = usePortalPhone();
   const parked = usePortalParkedCalls();
+  const announces = useAnnouncements();
   const [pickupBusy, setPickupBusy] = useState(false);
   const [digits, setDigits] = useState(prefill);
   const [favorites, setFavorites] = useState<FavItem[]>([]);
@@ -80,6 +83,12 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
   const gridRef = useRef<HTMLDivElement | null>(null);
   layoutRef.current = layout;
   const ext = home.extension;
+  const inCallForPreview = phone.call !== null;
+  useEffect(() => {
+    if (inCallForPreview) {
+      announces.stopPreview();
+    }
+  }, [inCallForPreview, announces.stopPreview]);
 
   useEffect(() => {
     if (prefill !== '') {
@@ -249,13 +258,17 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
           ? t('status.registered')
           : t('status.offline');
 
+  function callOut(num: string): void {
+    void phone.dial(num, announces.pick ? { greetId: announces.pick.id, greetLabel: announces.pick.name } : undefined);
+  }
+
   function pickNumber(num: string): void {
     if (!num || inCall) {
       return;
     }
     setDigits(num);
     if (live) {
-      void phone.dial(num);
+      callOut(num);
     }
   }
 
@@ -342,10 +355,14 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
                 live={live}
                 onDigits={setDigits}
                 onDtmf={(tone) => void phone.sendDtmf(tone)}
-                onDial={(num) => void phone.dial(num)}
+                onDial={callOut}
                 onHangup={() => void phone.hangup()}
                 onHold={() => void phone.setHeld(!phone.call?.held)}
                 held={Boolean(phone.call?.held)}
+                announces={announces.items}
+                greet={announces.pick}
+                onGreet={(id) => announces.setPickId(id)}
+                onPreview={() => announces.preview()}
                 onMove={(e) => onMovePointerDown(e, tile.id)}
               />
             ) : null}
@@ -491,6 +508,10 @@ function PadTile({
   onHangup,
   onHold,
   onMove,
+  announces = [],
+  greet = null,
+  onGreet,
+  onPreview,
 }: {
   display: string;
   digits: string;
@@ -506,6 +527,10 @@ function PadTile({
   onHangup: () => void;
   onHold: () => void;
   onMove: (e: ReactPointerEvent<HTMLElement>) => void;
+  announces?: PhoneAnnounce[];
+  greet?: PhoneAnnounce | null;
+  onGreet?: (id: string | null) => void;
+  onPreview?: () => void;
 }) {
   const t = useT('portal');
   const viewOnly = useViewOnly();
@@ -760,6 +785,43 @@ function PadTile({
             ))}
           </div>
         </div>
+        {announces.length > 0 && idle ? (
+          <div className="portal-phone-greet">
+            <Field name="play_before" label={t('phone.play_before')} help={t('phone.play_help')}>
+              <div className="portal-phone-greet-row">
+                <select
+                  value={greet?.id ?? ''}
+                  aria-label={t('phone.play_before')}
+                  onChange={(e) => onGreet?.(e.target.value === '' ? null : e.target.value)}
+                >
+                  <option value="">{t('phone.play_none')}</option>
+                  {announces.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.name} ({formatAnnounceDuration(row.duration_ms)})
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={!greet}
+                  aria-label={t('phone.preview')}
+                  onClick={() => onPreview?.()}
+                >
+                  ▶
+                </Button>
+              </div>
+            </Field>
+            {greet ? (
+              <div className="portal-phone-greet-chip">
+                <Badge>{t('phone.plays_chip', { name: greet.name })}</Badge>
+                <Button type="button" variant="ghost" aria-label={t('phone.play_none')} onClick={() => onGreet?.(null)}>
+                  ×
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         <div className="portal-phone-cta">
           {connected ? (
             <>
@@ -776,7 +838,7 @@ function PadTile({
             </button>
           ) : (
             <button type="button" className="portal-phone-call" disabled={!canCall || viewOnly} onClick={() => dialNow()}>
-              {t('phone.call')}
+              {greet ? t('phone.call_play') : t('phone.call')}
             </button>
           )}
           <Button variant="ghost" disabled={digits === '' || inCall} onClick={() => onDigits('')}>

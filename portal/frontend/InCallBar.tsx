@@ -642,6 +642,9 @@ export function InCallBar({ parkedBoardVisible = false }: { parkedBoardVisible?:
                 <span className={`portal-dock-chip is-${heroTone}`}>{statusLabel}</span>
                 {phone.call.muted ? <span className="portal-dock-chip is-muted">{t('phone.mute')}</span> : null}
                 {consulting ? <span className="portal-dock-chip is-consult">{consulting}</span> : null}
+                {phone.call.played ? (
+                  <span className="portal-dock-chip">{t('phone.played', { name: phone.call.played })}</span>
+                ) : null}
               </div>
             </div>
           ) : (

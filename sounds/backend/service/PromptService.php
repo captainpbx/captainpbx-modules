@@ -85,6 +85,7 @@ final class PromptService implements PromptLookup
             if ($file !== null) {
                 $this->storeUpload($ctx, $id, $file, $fields['source']);
             }
+            $this->applyAgentPickFromPayload($ctx, $id, $payload);
         } catch (\Throwable $e) {
             $this->factory->tenant('prompts', $ctx)->delete($id);
             $this->removeDir($this->paths->promptsDir($ctx->tenantId(), $id));
@@ -118,6 +119,7 @@ final class PromptService implements PromptLookup
         if ($file !== null) {
             $this->storeUpload($ctx, $id, $file, $this->resolveSource($payload, true));
         }
+        $this->applyAgentPickFromPayload($ctx, $id, $payload);
         $this->apply->markPending();
 
         return $this->hydrate($this->require($ctx, $id));
@@ -127,7 +129,10 @@ final class PromptService implements PromptLookup
     {
         $this->auth('sounds.write');
         $ctx = $this->current->requireTenant();
-        $this->require($ctx, $id);
+        $row = $this->require($ctx, $id);
+        if (!empty($row['agent_pick'])) {
+            throw new ValidationException(['prompt' => ['Agents can pick this audio. Turn that off first.']]);
+        }
         foreach ($this->factory->tenant('announcements', $ctx)->where(['prompt_id' => $id]) as $_) {
             throw new ValidationException(['prompt' => ['in_use_by_announcement']]);
         }
@@ -327,6 +332,11 @@ final class PromptService implements PromptLookup
             }
             throw new ValidationException(['tts' => ['Speech could not be made. Try again or record it.']]);
         }
+        if (array_key_exists('agent_pick', $payload) && $this->asBool($payload['agent_pick'])) {
+            $fresh = $this->require($ctx, $id);
+            $this->assertAgentPickAllowed($fresh);
+            $this->factory->tenant('prompts', $ctx)->update($id, ['agent_pick' => true]);
+        }
         $this->apply->markPending();
 
         return $this->hydrate($this->require($ctx, $id));
@@ -352,10 +362,18 @@ final class PromptService implements PromptLookup
             }
             throw new ValidationException(['tts' => ['Speech could not be made. Try again or record it.']]);
         }
-        $this->factory->tenant('prompts', $ctx)->update($id, [
+        $ttsFields = [
             'tts_text' => $text,
             'source' => 'tts',
-        ]);
+        ];
+        if (array_key_exists('agent_pick', $payload)) {
+            $want = $this->asBool($payload['agent_pick']);
+            if ($want) {
+                $this->assertAgentPickAllowed($this->require($ctx, $id));
+            }
+            $ttsFields['agent_pick'] = $want;
+        }
+        $this->factory->tenant('prompts', $ctx)->update($id, $ttsFields);
         $this->apply->markPending();
 
         return $this->hydrate($this->require($ctx, $id));
@@ -439,6 +457,7 @@ final class PromptService implements PromptLookup
         $row['formats_json'] = is_array($formats) ? $formats : null;
         $row['stream_url'] = '/api/v1/prompts/' . $row['id'] . '/stream';
         $row['has_audio'] = !empty($row['filename']);
+        $row['agent_pick'] = !empty($row['agent_pick']);
 
         return $row;
     }
@@ -485,13 +504,136 @@ final class PromptService implements PromptLookup
             return;
         }
         $name = $this->greetingUsingPrompt($ctx, $promptId);
-        if ($name === null) {
+        if ($name !== null) {
+            throw new ValidationException([
+                'prompt' => ['Used by answer greeting ' . $name . '; keep it under 15 seconds'],
+            ]);
+        }
+        $row = $this->factory->tenant('prompts', $ctx)->find($promptId);
+        if ($row !== null && !empty($row['agent_pick'])) {
+            throw new ValidationException(['prompt' => ['Keep it under 15 seconds so agents can pick it']]);
+        }
+    }
+
+    /** @param array<string, mixed> $row */
+    private function assertAgentPickAllowed(array $row): void
+    {
+        $status = (string) ($row['status'] ?? '');
+        $ms = isset($row['duration_ms']) && $row['duration_ms'] !== null && $row['duration_ms'] !== ''
+            ? (int) $row['duration_ms']
+            : 0;
+        if ($status !== 'ready' || $ms <= 0 || $ms > AnswerGreetingMatcher::MAX_DURATION_MS) {
+            throw new ValidationException(['agent_pick' => ['Keep it under 15 seconds so agents can pick it']]);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function applyAgentPickFromPayload(TenantContext $ctx, string $id, array $payload): void
+    {
+        if (!array_key_exists('agent_pick', $payload)) {
             return;
         }
+        $want = $this->asBool($payload['agent_pick']);
+        if ($want) {
+            $this->assertAgentPickAllowed($this->require($ctx, $id));
+        }
+        $this->factory->tenant('prompts', $ctx)->update($id, ['agent_pick' => $want]);
+    }
 
-        throw new ValidationException([
-            'prompt' => ['Used by answer greeting ' . $name . '; keep it under 15 seconds'],
-        ]);
+    /** @param array<string, mixed> $row */
+    private function promptFileExists(TenantContext $ctx, array $row): bool
+    {
+        $id = (string) ($row['id'] ?? '');
+        $filename = (string) ($row['filename'] ?? 'prompt.wav');
+        if ($id === '' || $filename === '') {
+            return false;
+        }
+        $dir = $this->paths->promptsDir($ctx->tenantId(), $id);
+        $path = $dir . '/' . basename($filename);
+
+        return is_file($path);
+    }
+
+    private function asBool(mixed $value): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+        if (is_int($value) || is_float($value)) {
+            return (int) $value === 1;
+        }
+        $s = strtolower(trim((string) $value));
+
+        return in_array($s, ['1', 'true', 'on', 'yes'], true);
+    }
+
+    /**
+     * Portal Phone list. Logged-in tenant user; no sounds.* permission.
+     *
+     * @return list<array{id: string, name: string, duration_ms: int}>
+     */
+    public function portalAnnouncements(): array
+    {
+        $this->session->requireIdentity();
+        $ctx = $this->current->requireTenant();
+
+        return $this->agentPickItems($ctx);
+    }
+
+    /** @return array{path: string, mime: string, filename: string} */
+    public function portalAnnouncementAudio(string $id): array
+    {
+        $this->session->requireIdentity();
+        $ctx = $this->current->requireTenant();
+        foreach ($this->agentPickItems($ctx) as $item) {
+            if ($item['id'] === $id) {
+                $row = $this->require($ctx, $id);
+                $filename = (string) ($row['filename'] ?? 'prompt.wav');
+                $dir = $this->paths->promptsDir($ctx->tenantId(), $id);
+                $path = $this->paths->assertUnder($dir, $dir . '/' . basename($filename));
+                if (!is_file($path)) {
+                    throw new NotFoundException('Prompt audio not found');
+                }
+
+                return [
+                    'path' => $path,
+                    'mime' => 'audio/wav',
+                    'filename' => $filename,
+                ];
+            }
+        }
+
+        throw new NotFoundException('Prompt not found');
+    }
+
+    /**
+     * @return list<array{id: string, name: string, duration_ms: int}>
+     */
+    public function agentPickItems(TenantContext $ctx): array
+    {
+        $out = [];
+        foreach ($this->factory->tenant('prompts', $ctx)->filter([['status', '=', 'ready']], 'name') as $row) {
+            if (empty($row['agent_pick'])) {
+                continue;
+            }
+            $ms = (int) ($row['duration_ms'] ?? 0);
+            if ($ms <= 0 || $ms > AnswerGreetingMatcher::MAX_DURATION_MS) {
+                continue;
+            }
+            $id = (string) ($row['id'] ?? '');
+            if ($id === '' || !$this->promptFileExists($ctx, $row)) {
+                continue;
+            }
+            $out[] = [
+                'id' => $id,
+                'name' => (string) ($row['name'] ?? ''),
+                'duration_ms' => $ms,
+            ];
+        }
+
+        return $out;
     }
 
     private function assertTtsText(string $text): void

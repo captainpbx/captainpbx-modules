@@ -980,6 +980,30 @@
   cursor: default;
 }
 
+.portal-phone-greet {
+  width: 100%;
+  margin-top: 0.35rem;
+  flex-shrink: 0;
+}
+
+.portal-phone-greet-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.portal-phone-greet-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.portal-phone-greet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
 .portal-phone-cta {
   display: flex;
   flex-direction: column;

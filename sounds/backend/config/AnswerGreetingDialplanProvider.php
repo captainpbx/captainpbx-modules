@@ -27,6 +27,10 @@ final class AnswerGreetingDialplanProvider implements DialplanProvider
             $out[] = new DialplanFragment($pick, $this->compilePick($pick, $set['desks']), 'sounds');
             $out[] = new DialplanFragment($greet, $this->compileGreet($greet, (string) $set['tenant_id']), 'sounds');
         }
+        foreach ($this->service->compileAgentPicks() as $set) {
+            $ctx = EndpointName::answerGreetAgent((string) $set['tenant_slug']);
+            $out[] = new DialplanFragment($ctx, $this->compileAgent($ctx, $set['prompts']), 'sounds');
+        }
 
         return $out;
     }
@@ -66,6 +70,23 @@ final class AnswerGreetingDialplanProvider implements DialplanProvider
         $body .= ' same => n,GotoIf($["${PLAYBACKSTATUS}" != "FAILED"]?out)' . "\n";
         $body .= ' same => n,UserEvent(CaptainGreeting,Tenant: ' . $this->safe($tenantId) . ',State: FAILED,Kind: ${ARG1},Linkedid: ${CHANNEL(linkedid)})' . "\n";
         $body .= " same => n(out),Return()\n";
+
+        return $body;
+    }
+
+    /** @param array<string, string> $prompts */
+    private function compileAgent(string $ctx, array $prompts): string
+    {
+        $body = '[' . $ctx . "]\n";
+        foreach ($prompts as $id => $path) {
+            $safeId = $this->safe((string) $id);
+            $safePath = $this->safePath($path);
+            $body .= 'exten => ' . $safeId . ',1,Set(__CAPTAIN_GREET_OUT=' . $safePath . ")\n";
+            $body .= ' same => n,Set(__CAPTAIN_GREET_IN=' . $safePath . ")\n";
+            $body .= " same => n,Set(__CAPTAIN_GREET_PAUSE_OUT=0.5)\n";
+            $body .= " same => n,Set(__CAPTAIN_GREET_PAUSE_IN=0.5)\n";
+            $body .= " same => n,Return()\n";
+        }
 
         return $body;
     }

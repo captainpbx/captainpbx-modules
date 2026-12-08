@@ -23,6 +23,8 @@
   "help.optional_notes_for_operators_not_heard_by_caller": "Optional notes for operators. Not heard by callers.",
   "label.description": "Description",
   "label.name": "Name",
+  "label.agent_pick": "Let agents pick this",
+  "help.agent_pick": "Agents see this audio on the phone page and can choose to play it to the person they call, before they are connected. Keep it under 15 seconds. Run Sync & Apply after changing this.",
   "page.prompts_title": "Prompts",
   "page.prompts_empty": "No prompts yet",
   "toast.prompt_deleted": "Prompt deleted",

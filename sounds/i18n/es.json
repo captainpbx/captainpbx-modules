@@ -35,6 +35,8 @@
   "label.do_not_answer": "No contestar la llamada",
   "label.enabled": "Habilitado",
   "label.name": "Nombre",
+  "label.agent_pick": "Permitir que los agentes lo elijan",
+  "help.agent_pick": "Los agentes ven este audio en la página del teléfono y pueden reproducirlo a quien llaman, antes de conectar. Manténgalo bajo 15 segundos. Ejecute Sync & Apply después de cambiarlo.",
   "label.prompt": "Aviso",
   "label.return_to_ivr_when_set": "Volver al IVR",
   "label.tenant_default_language": "Idioma predeterminado del inquilino",

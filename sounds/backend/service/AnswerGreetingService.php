@@ -201,6 +201,43 @@ final class AnswerGreetingService
         return $out;
     }
 
+    /**
+     * @return list<array{tenant_slug: string, prompts: array<string, string>}>
+     */
+    public function compileAgentPicks(): array
+    {
+        $out = [];
+        foreach ($this->tenants->activeTenants() as $tenant) {
+            $tenantId = (string) $tenant['id'];
+            $ctx = TenantContext::forTenant($tenantId);
+            $prompts = [];
+            foreach ($this->factory->tenant('prompts', $ctx)->filter([['status', '=', 'ready']], 'name') as $row) {
+                if (empty($row['agent_pick'])) {
+                    continue;
+                }
+                $promptId = (string) ($row['id'] ?? '');
+                if ($promptId === '' || !preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/', $promptId)) {
+                    continue;
+                }
+                $path = $this->prompts->playbackPath($ctx, $promptId);
+                $ms = $this->prompts->durationMs($ctx, $promptId);
+                if ($path === null || $ms === null || $ms > AnswerGreetingMatcher::MAX_DURATION_MS) {
+                    $this->log->warning('sounds', 'agent_pick.skip', 'Agent pick skipped; prompt missing or longer than 15 seconds', [
+                        'prompt_id' => $promptId,
+                    ]);
+                    continue;
+                }
+                $prompts[$promptId] = $path;
+            }
+            $out[] = [
+                'tenant_slug' => (string) $tenant['slug'],
+                'prompts' => $prompts,
+            ];
+        }
+
+        return $out;
+    }
+
     /** @return list<array<string, mixed>> */
     private function listIn(TenantContext $ctx): array
     {

@@ -30,6 +30,28 @@ components:
     Ulid:
       type: string
       pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    Prompt:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/Ulid'
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+        duration_ms:
+          type: integer
+          nullable: true
+        agent_pick:
+          type: boolean
+          description: When true, portal Phone users can play this audio before connect (ready, ≤15 s). Sync & Apply after changing.
+        has_audio:
+          type: boolean
+        stream_url:
+          type: string
 
 paths:
 
@@ -50,7 +72,11 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: true
+                properties:
+                  prompts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Prompt'
         '401':
           description: Unauthorized
           content:
@@ -94,6 +120,14 @@ paths:
               type: object
               additionalProperties: true
               description: Request payload
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                agent_pick:
+                  type: boolean
+                  description: Let portal Phone agents pick this audio before connect.
 
       responses:
         '201':
@@ -206,6 +240,14 @@ paths:
               type: object
               additionalProperties: true
               description: Request payload
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                agent_pick:
+                  type: boolean
+                  description: Let portal Phone agents pick this audio before connect.
 
       responses:
         '200':

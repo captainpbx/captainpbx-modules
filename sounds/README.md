@@ -2,17 +2,19 @@
 
 Module id: `sounds` · version 1.1.0
 
-Prompts, announcements, answer greetings, and system phrase languages for an organization. Prompts are a WAV library, announcements play a prompt then route the call, answer greetings play a short message to the person who answers (outside or desk-to-desk) before the two sides are connected, and the tenant default language picks which built-in phrases Asterisk uses.
+Prompts, announcements, answer greetings, call announcements (agent pick on the portal Phone page), and system phrase languages for an organization. Prompts are a WAV library, announcements play a prompt then route the call, answer greetings play a short message to the person who answers (outside or desk-to-desk) before the two sides are connected, administrators can mark a prompt **Let agents pick this** so portal Phone users can play it before connect, and the tenant default language picks which built-in phrases Asterisk uses.
 
 ## Good to know
 
 - Uploads are converted with the system agent's `media.convert` verb.
 - Announcements register as a destination type.
-- APIs are served under `/api/v1/prompts`, `/api/v1/announcements`, `/api/v1/answer-greetings` and `/api/v1/sounds`.
+- APIs are served under `/api/v1/prompts`, `/api/v1/announcements`, `/api/v1/answer-greetings`, `/api/v1/portal/phone/announcements` and `/api/v1/sounds`.
 
 ## Answer greetings
 
 When a desk places a call, the person who answers can hear a short prompt (for example a recording notice), then the conversation starts. Rules live on Sounds → Answer greetings. They are ordered; for each desk and each call type (outside vs other desks), the first matching rule wins. Audience is everyone or selected teams (the desk team is set on Extensions). Emergency routes never play a greeting. The greeting is not in the call recording file (MixMonitor starts at the bridge). Type to speech for prompts is `GET`/`POST /api/v1/prompts/tts`. After deploy, restart `captain-events` so the greeting alert consumer loads. A failed playback raises an in-app alert; saving a greeting or replacing a prompt it uses clears it. A successful play does not write notifications. The answered leg's billsec includes the message.
+
+Prompts can be marked **Let agents pick this**. Portal Phone users then see **Play before connect** on the dial pad and may send `X-Captain-Greet` on the INVITE. That pick overrides the desk answer greeting for that call. Portal list and audio are `GET /api/v1/portal/phone/announcements` (no `sounds.*` permission). The admin stream URL is unchanged.
 
 ## Where it shows up
 
@@ -45,6 +47,8 @@ The full contract is in [`docs/openapi.yaml`](docs/openapi.yaml), and a running 
 | GET | `/api/v1/prompts/{id}` |
 | PATCH, POST | `/api/v1/prompts/{id}` |
 | GET | `/api/v1/prompts/{id}/stream` |
+| GET | `/api/v1/portal/phone/announcements` |
+| GET | `/api/v1/portal/phone/announcements/{id}/audio` |
 | GET | `/api/v1/sounds` |
 | PUT, POST | `/api/v1/sounds/default-language` |
 
@@ -52,7 +56,7 @@ The full contract is in [`docs/openapi.yaml`](docs/openapi.yaml), and a running 
 
 Tables: `announcements`, `answer_greetings`, `prompts`, `sounds_tenant_settings`.
 
-Migrations are YAML files in [`database/`](database/) (5 so far), applied in order by `captain db migrate`. Tenant tables carry `tenant_id` and Core adds the tenant filter to every query.
+Migrations are YAML files in [`database/`](database/) (6 so far), applied in order by `captain db migrate`. Tenant tables carry `tenant_id` and Core adds the tenant filter to every query.
 
 ## Asterisk configuration
 

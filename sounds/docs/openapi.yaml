@@ -30,6 +30,24 @@ components:
     Ulid:
       type: string
       pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    Prompt:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/Ulid'
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+        duration_ms:
+          type: integer
+          nullable: true
+        agent_pick:
+          type: boolean
+          description: When true, portal Phone users can play this audio before connect (ready, ≤15 s). Sync & Apply after changing.
 
 paths:
 
@@ -200,6 +218,36 @@ paths:
       responses:
         '200':
           description: OK
+
+  /api/v1/portal/phone/announcements:
+    get:
+      summary: List agent-pick prompts for the portal phone
+      tags: [sounds]
+      x-captain-permission: portal.read
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+
+  /api/v1/portal/phone/announcements/{id}/audio:
+    get:
+      summary: Stream a portal phone announcement
+      tags: [sounds]
+      x-captain-permission: portal.read
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+      responses:
+        '200':
+          description: WAV audio
+        '404':
+          description: Not found
 
   /api/v1/prompts/tts:
     get:

@@ -35,6 +35,8 @@
   "label.do_not_answer": "Anruf nicht annehmen",
   "label.enabled": "Aktiviert",
   "label.name": "Name",
+  "label.agent_pick": "Agenten dürfen dies wählen",
+  "help.agent_pick": "Agenten sehen dieses Audio auf der Telefonseite und können es der angerufenen Person vorspielen, bevor sie verbunden werden. Unter 15 Sekunden halten. Danach Sync & Apply ausführen.",
   "label.prompt": "Ansage",
   "label.return_to_ivr_when_set": "Zum IVR zurückkehren",
   "label.tenant_default_language": "Standardprache des Mandanten",

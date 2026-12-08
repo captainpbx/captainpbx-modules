@@ -14,6 +14,7 @@ import {
   MediaAuthorStudio,
   Modal,
   Table,
+  Toggle,
   useToast,
   type MediaAuthorSaveResult,
 } from '@captaincore/ui';
@@ -26,6 +27,8 @@ type Prompt = {
   status: string;
   source: string;
   bytes: number | null;
+  duration_ms: number | null;
+  agent_pick: boolean;
   has_audio: boolean;
   stream_url: string;
 };
@@ -51,6 +54,7 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
   const [voices, setVoices] = useState<{ id: string; label: string; language: string }[]>([]);
   const [ttsText, setTtsText] = useState('');
   const [voice, setVoice] = useState('');
+  const [agentPick, setAgentPick] = useState(false);
 
   async function reload(): Promise<void> {
     const res = await api('GET', '/api/v1/prompts');
@@ -89,6 +93,7 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
     setProgress(null);
     setError('');
     setTtsText('');
+    setAgentPick(false);
   }
 
   function openEdit(row: Prompt): void {
@@ -97,6 +102,7 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
     setDescription(row.description ?? '');
     setProgress(null);
     setError('');
+    setAgentPick(!!row.agent_pick);
   }
 
   async function saveMedia(result: MediaAuthorSaveResult): Promise<void> {
@@ -114,6 +120,7 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
       const fd = new FormData();
       fd.set('name', trimmed);
       fd.set('description', description);
+      fd.set('agent_pick', agentPick ? '1' : '0');
       fd.set('source', result.file ? result.source : 'upload');
       if (result.file) fd.set('file', result.file);
       const url = edit ? `/api/v1/prompts/${edit.id}` : '/api/v1/prompts';
@@ -148,7 +155,13 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
     try {
       const url = edit ? `/api/v1/prompts/${edit.id}/tts` : '/api/v1/prompts/tts';
       const method = edit ? 'PATCH' : 'POST';
-      const res = await api(method, url, { name: trimmed, text: ttsText, voice, description });
+      const res = await api(method, url, {
+        name: trimmed,
+        text: ttsText,
+        voice,
+        description,
+        agent_pick: agentPick,
+      });
       if (!res.ok) {
         throw new Error(formatApiError(res.data, t('body.tts_failed')));
       }
@@ -289,6 +302,9 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
                 </Field>
                 <Field name="description" label={t('label.description')} help={t('help.optional_notes_for_operators_not_heard_by_caller')}>
                   <input value={description} onChange={(e) => setDescription(e.target.value)} disabled={busy} />
+                </Field>
+                <Field name="agent_pick" label={t('label.agent_pick')} help={t('help.agent_pick')}>
+                  <Toggle checked={agentPick} onChange={setAgentPick} />
                 </Field>
               </Fields>
             }

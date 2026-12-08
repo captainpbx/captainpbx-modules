@@ -6,7 +6,7 @@ import { InCallBar } from './InCallBar';
 
 const phoneApi = {
   status: 'registered',
-  call: { peer: '1002', startedAt: Date.now() - 12_000, muted: false, held: false, consulting: null, dialing: false },
+  call: { peer: '1002', startedAt: Date.now() - 12_000, muted: false, held: false, consulting: null, dialing: false, played: 'Spanish notice' },
   calls: [
     {
       id: 'leg-1',
@@ -17,6 +17,7 @@ const phoneApi = {
       waiting: false,
       consulting: null,
       dialing: false,
+      played: 'Spanish notice',
     },
   ],
   waitingCount: 0,
@@ -90,6 +91,7 @@ describe('In-call widget', () => {
     expect(dock.style.height).toBe('320px');
     expect(screen.getByRole('separator', { name: 'Resize call panel' })).toBeInTheDocument();
     expect(screen.getByText('1002')).toBeInTheDocument();
+    expect(screen.getByText(/Spanish notice/)).toBeInTheDocument();
     expect(dock.querySelector('.portal-dock-hang')).not.toBeNull();
     expect(dock.querySelector('.portal-dock-hero')).not.toBeNull();
     expect(dock.querySelector('.portal-dock-pad')).not.toBeNull();
