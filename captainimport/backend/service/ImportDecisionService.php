@@ -147,6 +147,9 @@ final class ImportDecisionService
         if (array_key_exists('link_login', $patch)) {
             $out['link_login'] = strtolower(trim((string) $patch['link_login']));
         }
+        if (array_key_exists('owner_ref', $patch)) {
+            $out['owner_ref'] = trim((string) $patch['owner_ref']);
+        }
 
         return $out;
     }

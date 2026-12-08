@@ -126,6 +126,52 @@ final class FormatAIdentityFlowTest extends ApiTestCase
         ));
         self::assertCount(1, $members);
         self::assertStringNotContainsString('$2y$', json_encode($peopleItems) ?: '');
+
+        $contacts = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/contacts/map', [], [], $csrf);
+        self::assertResponseIsSuccessful();
+        self::assertGreaterThan(0, $contacts['mapped']['count'] ?? 0);
+        self::assertGreaterThanOrEqual(1, $contacts['mapped']['staff_rows'] ?? 0);
+        $contactItems = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/items?step=contacts&per_page=100');
+        $ck = array_column($contactItems['items'], 'kind');
+        self::assertContains('contact', $ck);
+        self::assertContains('contact_list', $ck);
+        $codes = [];
+        $privateNew = 0;
+        $ownerSuggested = false;
+        foreach ($contactItems['items'] as $item) {
+            foreach ($item['issues'] ?? [] as $issue) {
+                $codes[] = $issue['code'];
+                if (($issue['code'] ?? '') === 'owner_name_match') {
+                    $ownerSuggested = true;
+                }
+            }
+            if (($item['kind'] ?? '') === 'contact' && ($item['payload']['kind'] ?? '') === 'private' && ($item['status'] ?? '') === 'new') {
+                $privateNew++;
+            }
+        }
+        self::assertContains('internal_group_skipped', $codes);
+        self::assertContains('staff_duplicate', $codes);
+        self::assertContains('merge', $codes);
+        self::assertContains('owner_not_imported', $codes);
+        self::assertContains('owner_name_match', $codes);
+        self::assertTrue($ownerSuggested);
+        self::assertGreaterThanOrEqual(2, $privateNew);
+        $fav = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/favorites/map', [], [], $csrf);
+        self::assertResponseIsSuccessful();
+        self::assertGreaterThan(0, $fav['mapped']['count'] ?? 0);
+        $favItems = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/items?step=favorites&per_page=100');
+        $favCodes = [];
+        $extRefs = 0;
+        foreach ($favItems['items'] as $item) {
+            foreach ($item['issues'] ?? [] as $issue) {
+                $favCodes[] = $issue['code'];
+            }
+            if (($item['kind'] ?? '') === 'favorite' && ($item['status'] ?? '') === 'new' && ($item['payload']['ref_kind'] ?? '') === 'extension') {
+                $extRefs++;
+            }
+        }
+        self::assertNotContains('starter_office', $favCodes);
+        self::assertGreaterThanOrEqual(1, $extRefs);
     }
 
     private function drain(MemoryJobQueue $queue): void
@@ -221,6 +267,7 @@ final class FormatAIdentityFlowTest extends ApiTestCase
                         'userman_users' => [
                             ['id' => '10', 'username' => 'jane.doe', 'displayname' => 'Jane', 'email' => 'jane@example.com', 'password' => '$2y$10$abcdefghijklmnopqrstuv', 'default_extension' => '1001'],
                             ['id' => '12', 'username' => 'office.admin', 'displayname' => 'Office', 'email' => 'a@example.com', 'password' => '$2a$10$abcdefghijklmnopqrstuv'],
+                            ['id' => '13', 'username' => 'jane.dup', 'displayname' => 'Jane Dup', 'email' => 'jane@example.com', 'password' => '$2y$10$abcdefghijklmnopqrstuv'],
                         ],
                         'userman_users_settings' => [
                             ['uid' => '12', 'key' => 'pbx_admin', 'val' => '1'],
@@ -248,6 +295,38 @@ final class FormatAIdentityFlowTest extends ApiTestCase
                         'default' => [
                             '1001' => ['pwd' => '1111', 'name' => 'Front', 'email' => 'a@example.com'],
                         ],
+                    ],
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'modulejson/Contactmanager.json' => json_encode([
+                'module' => 'contactmanager',
+                'configs' => [
+                    'groups' => [
+                        ['id' => '10', 'name' => 'Internal Staff', 'type' => 'internal'],
+                        ['id' => '20', 'name' => 'Vendors', 'type' => 'external'],
+                        ['id' => '30', 'name' => 'Jane book', 'type' => 'private', 'owner' => '10'],
+                        ['id' => '40', 'name' => 'Orphan book', 'type' => 'private', 'owner' => '99'],
+                    ],
+                    'data' => [
+                        ['id' => '100', 'groupid' => '10', 'displayname' => 'Front staff', 'phone_1_number' => '1001', 'phone_1_type' => 'work', 'phone_2_number' => '15550009999', 'phone_2_type' => 'mobile'],
+                        ['id' => '200', 'groupid' => '20', 'displayname' => 'Vendor Co', 'company' => 'Vendor Co', 'title' => 'Buyer', 'email' => 'vendor@example.com', 'image' => 'x', 'xmpp' => 'a@x',
+                            'phone_1_number' => '15551110001', 'phone_1_type' => 'work',
+                            'phone_2_number' => '15551110002', 'phone_2_type' => 'mobile',
+                            'phone_3_number' => '15551110003', 'phone_3_type' => 'home',
+                            'phone_4_number' => '15551110004', 'phone_4_type' => 'other',
+                            'phone_1_speeddial' => '1',
+                        ],
+                        ['id' => '201', 'groupid' => '20', 'displayname' => 'Vendor Co', 'phone_1_number' => '15551110001', 'phone_1_type' => 'work'],
+                        ['id' => '202', 'groupid' => '20', 'displayname' => 'Desk twin', 'phone_1_number' => '1001', 'phone_1_type' => 'work'],
+                        ['id' => '300', 'groupid' => '30', 'fname' => 'Pat', 'lname' => 'Lee', 'phone_1_number' => '15552220001', 'phone_1_type' => 'mobile'],
+                        ['id' => '400', 'groupid' => '40', 'displayname' => 'Orphan friend', 'phone_1_number' => '15553330001', 'phone_1_type' => 'work'],
+                        ['id' => '101', 'groupid' => '10', 'user' => '10', 'displayname' => 'Jane desk', 'phone_1_number' => '1001', 'phone_1_type' => 'work'],
+                        ['id' => '501', 'groupname' => 'Contacts for jane.doe', 'grouptype' => 'private', 'displayname' => 'Neighbor', 'phone_1_number' => '15556660001', 'phone_1_type' => 'mobile'],
+                        ['id' => '502', 'groupname' => 'Partners', 'grouptype' => 'external', 'displayname' => 'Partner Co', 'phone_1_number' => '15557770001', 'phone_1_type' => 'work'],
+                    ],
+                    'favorite' => [
+                        ['id' => '1', 'list_name' => 'Jane', 'user' => '10', 'contact_ids' => json_encode(['200'])],
+                        ['id' => '10', 'list_name' => 'Desks', 'contact_ids' => json_encode(['101'])],
                     ],
                 ],
             ], JSON_THROW_ON_ERROR),

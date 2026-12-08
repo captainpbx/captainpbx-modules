@@ -59,7 +59,6 @@ final class ModuleJsonStager
             'contactmanager_entry_emails' => 'contactmanager_entry_emails',
             'contactmanager_entry_speeddials' => 'contactmanager_entry_speeddials',
             'groups' => 'contactmanager_groups',
-            'data' => 'contactmanager_group_entries',
             'favorite' => 'favorite',
         ],
         'recordings' => [
@@ -265,6 +264,11 @@ final class ModuleJsonStager
         }
         if ($module === 'callforward' && strcasecmp($key, 'data') === 0) {
             $this->callforwardRows($pdo, $value);
+
+            return;
+        }
+        if ($module === 'contactmanager' && strcasecmp($key, 'data') === 0) {
+            $this->rows($pdo, 'contactmanager_flat', $value);
 
             return;
         }

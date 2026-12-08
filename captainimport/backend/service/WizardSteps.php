@@ -40,7 +40,7 @@ final class WizardSteps
             'teams' => ['stage'],
             'people' => ['teams'],
             'desks' => ['people'],
-            'contacts' => ['people', 'desks'],
+            'contacts' => ['people', 'teams'],
             'favorites' => ['desks', 'contacts'],
             'sounds' => ['found'],
             'trunks' => ['found'],

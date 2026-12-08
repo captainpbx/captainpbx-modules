@@ -11,7 +11,9 @@ use CaptainPbx\CaptainCore\Http\ConflictException;
 use CaptainPbx\CaptainCore\Http\NotFoundException;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
 use CaptainPbx\Modules\CaptainImport\Ingest\ImportPaths;
+use CaptainPbx\Modules\CaptainImport\Map\ContactsMapper;
 use CaptainPbx\Modules\CaptainImport\Map\DesksMapper;
+use CaptainPbx\Modules\CaptainImport\Map\FavoritesMapper;
 use CaptainPbx\Modules\CaptainImport\Map\IdentityLinks;
 use CaptainPbx\Modules\CaptainImport\Map\PeopleMapper;
 use CaptainPbx\Modules\CaptainImport\Map\TeamsMapper;
@@ -27,6 +29,8 @@ final class ImportMapService
         private readonly TeamsMapper $teams,
         private readonly PeopleMapper $people,
         private readonly DesksMapper $desks,
+        private readonly ContactsMapper $contacts,
+        private readonly FavoritesMapper $favorites,
         private readonly IdentityLinks $links,
         private readonly ImportItemSecrets $secrets,
     ) {
@@ -57,7 +61,7 @@ final class ImportMapService
         if ((string) $job['status'] === 'cancelled') {
             throw new ConflictException('This import cannot be mapped');
         }
-        if (!in_array($stepKey, ['teams', 'people', 'desks'], true)) {
+        if (!in_array($stepKey, ['teams', 'people', 'desks', 'contacts', 'favorites'], true)) {
             throw new ValidationException(['step' => ['unsupported']]);
         }
         if (!$this->stageDone($ctx, $jobId)) {
@@ -85,18 +89,37 @@ final class ImportMapService
             ]);
             $n++;
         }
+        $staffRows = 0;
+        if ($stepKey === 'contacts') {
+            foreach ($items as $item) {
+                foreach ($item['issues'] as $issue) {
+                    if (($issue['code'] ?? '') === 'internal_group_skipped') {
+                        $staffRows += (int) ($issue['message_params']['n'] ?? 0);
+                    }
+                }
+            }
+        }
         $steps = $this->factory->tenant('captainimport_steps', $ctx);
         foreach ($steps->where(['job_id' => $jobId, 'step_key' => $stepKey]) as $step) {
+            $counts = ['items' => $n];
+            if ($stepKey === 'contacts') {
+                $counts['staff_rows'] = $staffRows;
+            }
             $steps->update((string) $step['id'], [
                 'status' => 'review',
-                'counts_json' => json_encode(['items' => $n], JSON_THROW_ON_ERROR),
+                'counts_json' => json_encode($counts, JSON_THROW_ON_ERROR),
             ]);
         }
         $this->factory->tenant('captainimport_jobs', $ctx)->update($jobId, [
             'current_step' => $stepKey,
         ]);
 
-        return ['step' => $stepKey, 'count' => $n];
+        $out = ['step' => $stepKey, 'count' => $n];
+        if ($stepKey === 'contacts') {
+            $out['staff_rows'] = $staffRows;
+        }
+
+        return $out;
     }
 
     private function stageDone(TenantContext $ctx, string $jobId): bool
@@ -191,8 +214,44 @@ final class ImportMapService
                 $deskExtra[] = $item;
             }
         }
+        $seated = $this->seatDesks($desks, $linked);
+        if ($stepKey === 'desks') {
+            return array_merge($seated, $deskExtra);
+        }
+        $settings = is_array($settingsJson) ? $settingsJson : [];
+        $extraMode = (string) ($settings['contacts_extra_numbers'] ?? ContactsMapper::MODE_NOTES);
+        if (!in_array($extraMode, [ContactsMapper::MODE_NOTES, ContactsMapper::MODE_SPLIT, ContactsMapper::MODE_ROW], true)) {
+            $extraMode = ContactsMapper::MODE_NOTES;
+        }
+        $flat = $this->staging->all($pdo, 'contactmanager_flat');
+        $tableEntries = $this->staging->all($pdo, 'contactmanager_group_entries');
+        $contactItems = $this->contacts->map(
+            $this->staging->all($pdo, 'contactmanager_groups'),
+            $tableEntries,
+            $this->staging->all($pdo, 'contactmanager_entry_numbers'),
+            $this->staging->all($pdo, 'contactmanager_entry_emails'),
+            $userSettings,
+            $groupSettings,
+            $people,
+            $teams,
+            $seated,
+            $extraMode,
+            !empty($settings['flatten_private_lists']),
+            $flat,
+        );
+        if ($stepKey === 'contacts') {
+            return $contactItems;
+        }
 
-        return array_merge($this->seatDesks($desks, $linked), $deskExtra);
+        return $this->favorites->map(
+            $this->staging->all($pdo, 'favorite'),
+            $this->staging->all($pdo, 'contactmanager_entry_speeddials'),
+            array_merge($tableEntries, $flat),
+            array_merge($people, $deskExtra),
+            $seated,
+            $contactItems,
+            $teams,
+        );
     }
 
     /**

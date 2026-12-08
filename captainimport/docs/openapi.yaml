@@ -160,7 +160,7 @@ paths:
         - in: path
           name: step
           required: true
-          schema: { type: string, enum: [teams, people, desks] }
+          schema: { type: string, enum: [teams, people, desks, contacts, favorites] }
       responses:
         '200':
           description: Items written

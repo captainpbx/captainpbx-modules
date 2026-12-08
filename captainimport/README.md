@@ -35,9 +35,9 @@ Base path `/api/v1/captainimport`. Session cookie plus CSRF on writes; API token
 | POST | `/api/v1/captainimport/uploads/{id}/complete` |
 | GET | `/api/v1/captainimport/inbox` (platform admin) |
 | POST | `/api/v1/captainimport/jobs/{id}/scan` `{source: upload\|inbox, file?}` |
-| POST | `/api/v1/captainimport/jobs/{id}/steps/{step}/map` `teams\|people\|desks` |
+| POST | `/api/v1/captainimport/jobs/{id}/steps/{step}/map` `teams\|people\|desks\|contacts\|favorites` |
 | GET | `/api/v1/captainimport/jobs/{id}/items?step=&page=&per_page=&status=&q=` |
-| POST | `/api/v1/captainimport/jobs/{id}/decisions` `{source_key, include?, mode?, number?, person_ref?, tenant_admin?, drop_email?, email?, username?, link_login?}` |
+| POST | `/api/v1/captainimport/jobs/{id}/decisions` `{source_key, include?, mode?, number?, person_ref?, owner_ref?, tenant_admin?, drop_email?, email?, username?, link_login?}` |
 | POST | `/api/v1/captainimport/jobs/{id}/steps/{step}/validate` |
 | POST | `/api/v1/captainimport/jobs/{id}/steps/{step}/approve` |
 | POST | `/api/v1/captainimport/jobs/{id}/steps/{step}/retry` |
@@ -49,10 +49,12 @@ Tables: `captainimport_jobs`, `captainimport_uploads`, `captainimport_upload_chu
 
 Working files live under `/var/lib/captainpbx/import/<jobId>/` and are not part of Captain Vault.
 
+Staging SQLite: Contact Manager `configs.data` is `contactmanager_flat` (group by `groupname`+`grouptype`). `configs.favorite.id` is the owner uid when `user` is absent. Contacts map `counts_json` includes `staff_rows`.
+
 ## Hooks into Captain Core
 
 - Implements Core `JobTypeProvider` / `JobHandler`
-- Owns wizard mapping; writes go through Core `ImportTarget` in groups, users, extensions, devices, voicemail
+- Owns wizard mapping; writes go through Core `ImportTarget` in groups, users, extensions, devices, voicemail, directory
 - Contributes job metadata to Captain Vault (`DataPackContributor`) — not staging archives
 
 ## Requirements

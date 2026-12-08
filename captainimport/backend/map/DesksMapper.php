@@ -81,11 +81,12 @@ final class DesksMapper
                 continue;
             }
             if (preg_match('/^[0-9]{3,8}$/', $number) !== 1) {
+                $suggest = $this->suggestNumber($number);
                 $issues[] = [
                     'severity' => 'blocker',
                     'code' => 'invalid_number',
                     'field' => 'number',
-                    'suggestion' => ['renumber' => substr(preg_replace('/\D+/', '', $number) ?? '', 0, 8)],
+                    'suggestion' => ['number' => $suggest, 'renumber' => $suggest],
                 ];
             }
             $name = trim((string) ($user['name'] ?? $number));
@@ -534,6 +535,29 @@ final class DesksMapper
         $ddial = strtolower((string) ($fm['ddial'] ?? ''));
 
         return $ddial === '' || $ddial === 'no' || $ddial === 'disabled';
+    }
+
+    private function suggestNumber(string $raw): string
+    {
+        $digits = preg_replace('/\D+/', '', $raw) ?? '';
+        if (strlen($digits) >= 3 && strlen($digits) <= 8) {
+            return $digits;
+        }
+        if ($digits === '') {
+            return '1000';
+        }
+        $padded = $digits . str_repeat('0', max(0, 3 - strlen($digits)));
+        if ($padded === $digits) {
+            $padded = $digits . '00';
+        }
+        if (strlen($padded) > 8) {
+            $padded = substr($padded, 0, 8);
+        }
+        if ($padded === $digits) {
+            $padded = '1' . $digits;
+        }
+
+        return $padded;
     }
 
     /**

@@ -111,13 +111,15 @@ export function CaptainImportPage() {
                 </li>
               ))}
             </ul>
-            {(['teams', 'people', 'desks'] as const).map((key) => {
+            {(['teams', 'people', 'desks', 'contacts', 'favorites'] as const).map((key) => {
               const st = job.steps?.find((s) => s.key === key)?.status ?? 'locked';
               const ready =
                 st !== 'locked' ||
                 (key === 'teams' && ['found', 'stage', 'teams'].includes(job.current_step ?? '')) ||
                 (key === 'people' && ['teams', 'people'].includes(job.current_step ?? '')) ||
-                (key === 'desks' && ['people', 'desks'].includes(job.current_step ?? ''));
+                (key === 'desks' && ['people', 'desks'].includes(job.current_step ?? '')) ||
+                (key === 'contacts' && ['desks', 'contacts'].includes(job.current_step ?? '')) ||
+                (key === 'favorites' && ['contacts', 'favorites'].includes(job.current_step ?? ''));
               if (!ready) {
                 return null;
               }

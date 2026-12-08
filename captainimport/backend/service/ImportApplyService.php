@@ -68,12 +68,29 @@ final class ImportApplyService
         }
         $blockers = 0;
         $out = [];
+        $seenEmails = [];
         foreach ($this->includedItems($ctx, $jobId, $stepKey) as $row) {
             $record = $this->record($row);
             $target = $this->targets->get((string) $row['kind']);
             $issues = [];
             if ($target !== null) {
                 $issues = $target->validate($ctx, $record, $refs);
+            }
+            if ($stepKey === 'people' && (string) $row['kind'] === 'person') {
+                $email = strtolower(trim((string) ($record['email'] ?? '')));
+                if ($email !== '' && empty($record['drop_email'])) {
+                    if (isset($seenEmails[$email])) {
+                        $issues[] = new ImportIssue(
+                            ImportIssue::BLOCKER,
+                            'email_duplicate_in_import',
+                            'email',
+                            [],
+                            ['choices' => ['drop_email', 'change_email']],
+                        );
+                    } else {
+                        $seenEmails[$email] = true;
+                    }
+                }
             }
             $merged = $this->mergeIssues($this->decodeList($row['issues_json'] ?? null), $issues);
             foreach ($merged as $issue) {
@@ -341,6 +358,9 @@ final class ImportApplyService
                 $payload['link_login'] = (string) $decision['link_login'];
             }
         }
+        if (($decision['owner_ref'] ?? '') !== '') {
+            $payload['owner_ref'] = (string) $decision['owner_ref'];
+        }
         unset($payload['not_in_backup']);
 
         return $payload;
@@ -495,7 +515,7 @@ final class ImportApplyService
             if (isset($replace[$code . "\0" . $field])) {
                 continue;
             }
-            if (in_array($code, ['email_taken', 'login_taken', 'seat_limit', 'apply_failed', 'waiting_on_person', 'taken', 'link_login_missing'], true)) {
+            if (in_array($code, ['email_taken', 'email_duplicate_in_import', 'login_taken', 'seat_limit', 'apply_failed', 'waiting_on_person', 'taken', 'link_login_missing'], true)) {
                 continue;
             }
             $out[] = $issue;

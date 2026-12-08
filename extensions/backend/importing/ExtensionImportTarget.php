@@ -63,7 +63,14 @@ final class ExtensionImportTarget implements ImportTarget
         $issues = [];
         $number = trim((string) ($record['number'] ?? ''));
         if (preg_match('/^[0-9]{3,8}$/', $number) !== 1) {
-            $issues[] = new ImportIssue(ImportIssue::BLOCKER, 'invalid_number', 'number');
+            $suggest = $this->freeNumber($tenant, $number);
+            $issues[] = new ImportIssue(
+                ImportIssue::BLOCKER,
+                'invalid_number',
+                'number',
+                [],
+                ['number' => $suggest, 'renumber' => $suggest],
+            );
         }
         $owner = $this->reserved->ownerOf($tenant, $number);
         if ($owner !== null) {
@@ -167,5 +174,51 @@ final class ExtensionImportTarget implements ImportTarget
     public function finish(TenantContext $tenant): void
     {
         $this->apply->markPending();
+    }
+
+    private function freeNumber(TenantContext $tenant, string $raw): string
+    {
+        $digits = preg_replace('/\D+/', '', $raw) ?? '';
+        if ($digits === '') {
+            $digits = '100';
+        }
+        $try = $digits;
+        if (strlen($try) < 3) {
+            $try = $digits . str_repeat('0', 3 - strlen($digits));
+        }
+        if ($try === $digits && strlen($try) < 3) {
+            $try = str_pad($try, 3, '0');
+        }
+        if ($try === $digits) {
+            $try = $digits . '00';
+        }
+        if (strlen($try) > 8) {
+            $try = substr($try, 0, 8);
+        }
+        if ($try === $digits) {
+            $try = '1' . $digits;
+        }
+        for ($i = 0; $i < 400; $i++) {
+            $n = (string) ((int) $try + $i);
+            if (strlen($n) < 3) {
+                $n = str_pad($n, 3, '0', STR_PAD_LEFT);
+            }
+            if (strlen($n) > 8) {
+                break;
+            }
+            if ($n === $digits) {
+                continue;
+            }
+            if ($this->reserved->ownerOf($tenant, $n) !== null) {
+                continue;
+            }
+            if ($this->findExisting($tenant, 'number:' . $n) !== null) {
+                continue;
+            }
+
+            return $n;
+        }
+
+        return '1000';
     }
 }

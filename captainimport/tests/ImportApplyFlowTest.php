@@ -60,6 +60,11 @@ final class ImportApplyFlowTest extends ApiTestCase
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/teams/map', [], [], $csrf);
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/people/map', [], [], $csrf);
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/desks/map', [], [], $csrf);
+        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/decisions', [
+            'source_key' => '13',
+            'drop_email' => true,
+        ], [], $csrf);
+        $csrf = (string) json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
 
         $beforeUsers = count($this->api('GET', '/api/v1/users?per_page=50')['users'] ?? []);
         $beforeExt = count($this->api('GET', '/api/v1/extensions?per_page=100')['extensions'] ?? []);
@@ -73,6 +78,15 @@ final class ImportApplyFlowTest extends ApiTestCase
         $csrf = $this->approve($id, 'teams', $csrf, $queue);
         $csrf = $this->approve($id, 'people', $csrf, $queue);
         $csrf = $this->approve($id, 'desks', $csrf, $queue);
+        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/contacts/map', [], [], $csrf);
+        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/favorites/map', [], [], $csrf);
+        $beforeContacts = count($this->api('GET', '/api/v1/directory/contacts?kind=external&limit=100')['items'] ?? []);
+        $csrf = $this->approve($id, 'contacts', $csrf, $queue);
+        $csrf = $this->approve($id, 'favorites', $csrf, $queue);
+        $afterContacts = $this->api('GET', '/api/v1/directory/contacts?kind=external&limit=100')['items'] ?? [];
+        self::assertGreaterThan($beforeContacts, count($afterContacts));
+        $kinds = array_column($afterContacts, 'kind');
+        self::assertContains('external', $kinds);
 
         $users = $this->api('GET', '/api/v1/users?per_page=50')['users'] ?? [];
         $ext = $this->api('GET', '/api/v1/extensions?per_page=100')['extensions'] ?? [];
@@ -105,7 +119,7 @@ final class ImportApplyFlowTest extends ApiTestCase
         $this->drain($queue);
         self::assertSame($afterDev, count($this->api('GET', '/api/v1/devices')['devices'] ?? []));
 
-        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/people/undo', [], [], $csrf);
+        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/contacts/undo', [], [], $csrf);
         self::assertSame(409, $this->client->getResponse()->getStatusCode());
 
         $other = $this->api('POST', '/api/v1/tenants', ['name' => 'Import Apply B', 'slug' => 'imp-apply-b'], [], $csrf);
@@ -117,6 +131,10 @@ final class ImportApplyFlowTest extends ApiTestCase
 
         $selected = $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $tenantId], [], $csrf);
         $csrf = (string) $selected['csrf'];
+        $csrf = $this->undo($id, 'favorites', $csrf, $queue);
+        $csrf = $this->undo($id, 'contacts', $csrf, $queue);
+        $afterUndoContacts = $this->api('GET', '/api/v1/directory/contacts?kind=external&limit=100')['items'] ?? [];
+        self::assertSame($beforeContacts, count($afterUndoContacts));
         $csrf = $this->undo($id, 'desks', $csrf, $queue);
         $csrf = $this->undo($id, 'people', $csrf, $queue);
         $this->undo($id, 'teams', $csrf, $queue);
@@ -164,6 +182,11 @@ final class ImportApplyFlowTest extends ApiTestCase
         $csrf = (string) json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
 
         [$id, $csrf, $queue] = $this->mappedJob($csrf);
+        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/decisions', [
+            'source_key' => '13',
+            'drop_email' => true,
+        ], [], $csrf);
+        $csrf = (string) json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
         $checked = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/people/validate', [], [], $csrf);
         $codes = [];
         foreach ($checked['items'] ?? [] as $item) {
@@ -197,6 +220,25 @@ final class ImportApplyFlowTest extends ApiTestCase
         );
         self::assertContains('seat_limit', $stepCodes);
         self::assertGreaterThan(0, (int) ($checked['blockers'] ?? 0));
+        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/people/approve', [], [], (string) ($checked['csrf'] ?? $csrf));
+        self::assertSame(409, $this->client->getResponse()->getStatusCode());
+        unset($queue);
+    }
+
+    public function testDuplicateEmailInSameImportIsBlocked(): void
+    {
+        $this->createPlatformAdmin();
+        $login = $this->login('admin', 'correct-horse-battery');
+        $csrf = (string) ($login['csrf'] ?? $this->csrfToken());
+        [$id, $csrf, $queue] = $this->mappedJob($csrf);
+        $checked = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/people/validate', [], [], $csrf);
+        $codes = [];
+        foreach ($checked['items'] ?? [] as $item) {
+            foreach ($item['issues'] ?? [] as $issue) {
+                $codes[] = (string) ($issue['code'] ?? '');
+            }
+        }
+        self::assertContains('email_duplicate_in_import', $codes);
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/people/approve', [], [], (string) ($checked['csrf'] ?? $csrf));
         self::assertSame(409, $this->client->getResponse()->getStatusCode());
         unset($queue);
@@ -345,6 +387,7 @@ final class ImportApplyFlowTest extends ApiTestCase
                         'userman_users' => [
                             ['id' => '10', 'username' => 'jane.doe', 'displayname' => 'Jane', 'email' => 'jane@example.com', 'password' => '$2y$10$abcdefghijklmnopqrstuv', 'default_extension' => '1001'],
                             ['id' => '12', 'username' => 'office.admin', 'displayname' => 'Office', 'email' => 'a@example.com', 'password' => '$2a$10$abcdefghijklmnopqrstuv'],
+                            ['id' => '13', 'username' => 'jane.dup', 'displayname' => 'Jane Dup', 'email' => 'jane@example.com', 'password' => '$2y$10$abcdefghijklmnopqrstuv'],
                         ],
                         'userman_users_settings' => [
                             ['uid' => '12', 'key' => 'pbx_admin', 'val' => '1'],
@@ -372,6 +415,38 @@ final class ImportApplyFlowTest extends ApiTestCase
                         'default' => [
                             '1001' => ['pwd' => '1111', 'name' => 'Front', 'email' => 'a@example.com'],
                         ],
+                    ],
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'modulejson/Contactmanager.json' => json_encode([
+                'module' => 'contactmanager',
+                'configs' => [
+                    'groups' => [
+                        ['id' => '10', 'name' => 'Internal Staff', 'type' => 'internal'],
+                        ['id' => '20', 'name' => 'Vendors', 'type' => 'external'],
+                        ['id' => '30', 'name' => 'Jane book', 'type' => 'private', 'owner' => '10'],
+                        ['id' => '40', 'name' => 'Orphan book', 'type' => 'private', 'owner' => '99'],
+                    ],
+                    'data' => [
+                        ['id' => '100', 'groupid' => '10', 'displayname' => 'Front staff', 'phone_1_number' => '1001', 'phone_1_type' => 'work', 'phone_2_number' => '15550009999', 'phone_2_type' => 'mobile'],
+                        ['id' => '200', 'groupid' => '20', 'displayname' => 'Vendor Co', 'company' => 'Vendor Co', 'title' => 'Buyer', 'email' => 'vendor@example.com', 'image' => 'x', 'xmpp' => 'a@x',
+                            'phone_1_number' => '15551110001', 'phone_1_type' => 'work',
+                            'phone_2_number' => '15551110002', 'phone_2_type' => 'mobile',
+                            'phone_3_number' => '15551110003', 'phone_3_type' => 'home',
+                            'phone_4_number' => '15551110004', 'phone_4_type' => 'other',
+                            'phone_1_speeddial' => '1',
+                        ],
+                        ['id' => '201', 'groupid' => '20', 'displayname' => 'Vendor Co', 'phone_1_number' => '15551110001', 'phone_1_type' => 'work'],
+                        ['id' => '202', 'groupid' => '20', 'displayname' => 'Desk twin', 'phone_1_number' => '1001', 'phone_1_type' => 'work'],
+                        ['id' => '300', 'groupid' => '30', 'fname' => 'Pat', 'lname' => 'Lee', 'phone_1_number' => '15552220001', 'phone_1_type' => 'mobile'],
+                        ['id' => '400', 'groupid' => '40', 'displayname' => 'Orphan friend', 'phone_1_number' => '15553330001', 'phone_1_type' => 'work'],
+                        ['id' => '101', 'groupid' => '10', 'user' => '10', 'displayname' => 'Jane desk', 'phone_1_number' => '1001', 'phone_1_type' => 'work'],
+                        ['id' => '501', 'groupname' => 'Contacts for jane.doe', 'grouptype' => 'private', 'displayname' => 'Neighbor', 'phone_1_number' => '15556660001', 'phone_1_type' => 'mobile'],
+                        ['id' => '502', 'groupname' => 'Partners', 'grouptype' => 'external', 'displayname' => 'Partner Co', 'phone_1_number' => '15557770001', 'phone_1_type' => 'work'],
+                    ],
+                    'favorite' => [
+                        ['id' => '1', 'list_name' => 'Jane', 'user' => '10', 'contact_ids' => json_encode(['200'])],
+                        ['id' => '10', 'list_name' => 'Desks', 'contact_ids' => json_encode(['101'])],
                     ],
                 ],
             ], JSON_THROW_ON_ERROR),

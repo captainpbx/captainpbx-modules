@@ -154,7 +154,7 @@ final class ImportJobController
         ], 202);
     }
 
-    #[Route('/api/v1/captainimport/jobs/{id}/steps/{step}/map', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}', 'step' => 'teams|people|desks'])]
+    #[Route('/api/v1/captainimport/jobs/{id}/steps/{step}/map', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}', 'step' => 'teams|people|desks|contacts|favorites'])]
     public function mapStep(string $id, string $step): JsonResponse
     {
         $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');

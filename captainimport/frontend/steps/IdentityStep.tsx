@@ -10,7 +10,11 @@ type StepRow = {
   progress_done?: number;
   progress_total?: number;
   error?: string | null;
-  counts?: { step_issues?: { code: string; message_params?: Record<string, string | number> }[] };
+  counts?: {
+    step_issues?: { code: string; message_params?: Record<string, string | number> }[];
+    items?: number;
+    staff_rows?: number;
+  };
 };
 
 type Job = {
@@ -25,7 +29,7 @@ export function IdentityStep({
   onMapped,
 }: {
   job: Job;
-  step: 'teams' | 'people' | 'desks';
+  step: 'teams' | 'people' | 'desks' | 'contacts' | 'favorites';
   onMapped: () => Promise<void>;
 }) {
   const t = useT('captainimport');
@@ -156,6 +160,9 @@ export function IdentityStep({
     <section className="captainimport-identity">
       <h2>{t(`step.${step}`)}</h2>
       <p className="captainimport-lede">{t(`map.lede.${step}`)}</p>
+      {step === 'contacts' && (row?.counts?.staff_rows ?? 0) > 0 ? (
+        <p className="captainimport-lede">{t('map.staff_rows', { n: String(row?.counts?.staff_rows ?? 0) })}</p>
+      ) : null}
       {progress ? <p className="captainimport-lede">{progress}</p> : null}
       {row?.error ? <Alert kind="danger">{row.error}</Alert> : null}
       {blockers > 0 || stepIssues.length > 0 ? (

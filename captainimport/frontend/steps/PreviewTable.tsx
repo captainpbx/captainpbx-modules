@@ -24,6 +24,7 @@ export type Item = {
     mode?: string;
     number?: string;
     person_ref?: string;
+    owner_ref?: string;
     tenant_admin?: boolean;
     drop_email?: boolean;
     email?: string;
@@ -37,6 +38,7 @@ type Patch = {
   mode?: string;
   number?: string;
   person_ref?: string;
+  owner_ref?: string;
   tenant_admin?: boolean;
   drop_email?: boolean;
   email?: string;
@@ -99,7 +101,9 @@ export function PreviewTable({
           const shown = (item.issues ?? []).filter(
             (issue) => issue.severity === 'blocker' || item.status === 'failed',
           );
-          const emailTaken = (item.issues ?? []).find((issue) => issue.code === 'email_taken');
+          const emailTaken = (item.issues ?? []).find(
+            (issue) => issue.code === 'email_taken' || issue.code === 'email_duplicate_in_import',
+          );
           const loginTaken = (item.issues ?? []).find((issue) => issue.code === 'login_taken');
           const linkChoice =
             emailTaken &&
@@ -232,6 +236,15 @@ export function PreviewTable({
                       value={String(decision.username ?? loginTaken.suggestion?.username ?? '')}
                       disabled={viewOnly}
                       onChange={(e) => onPatch(item.source_key, { username: e.target.value })}
+                    />
+                  </Field>
+                ) : null}
+                {item.kind === 'contact' || item.kind === 'contact_list' ? (
+                  <Field name={`owner-${item.id}`} label={t('field.owner')} help={t('help.owner')}>
+                    <input
+                      value={String(decision.owner_ref ?? item.payload?.owner_ref ?? '')}
+                      disabled={viewOnly}
+                      onChange={(e) => onPatch(item.source_key, { owner_ref: e.target.value })}
                     />
                   </Field>
                 ) : null}

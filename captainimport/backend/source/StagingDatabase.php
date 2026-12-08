@@ -31,6 +31,7 @@ final class StagingDatabase
         'contactmanager_entry_numbers',
         'contactmanager_entry_emails',
         'contactmanager_entry_speeddials',
+        'contactmanager_flat',
         'favorite',
         'trunks',
         'pjsip',

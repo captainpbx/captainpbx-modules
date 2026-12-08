@@ -107,6 +107,9 @@ final class IdentityMapperTest extends TestCase
         self::assertNotNull($ext);
         self::assertSame('blocked', $ext['status']);
         self::assertSame('invalid_number', $ext['issues'][0]['code'] ?? null);
+        $suggest = (string) ($ext['issues'][0]['suggestion']['number'] ?? '');
+        self::assertMatchesRegularExpression('/^[0-9]{3,8}$/', $suggest);
+        self::assertNotSame('12', $suggest);
     }
 
     public function testDesksRecordingAndMissingForward(): void

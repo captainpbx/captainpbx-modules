@@ -57,6 +57,7 @@ Migrations are YAML files in [`database/`](database/) (5 so far), applied in ord
 
 - Contributes Captain Bulk import/export sheets (`BulkSheetProvider`)
 - Contributes its data to Captain Vault backups (`DataPackContributor`)
+- Implements Core `ImportTarget` for contacts, lists, list ACL, and favorites (`backend/importing/`)
 
 ## Requirements
 
@@ -68,7 +69,7 @@ Migrations are YAML files in [`database/`](database/) (5 so far), applied in ord
 ```
 directory/
   module.json        manifest: id, version, dependencies, permissions, menu
-  backend/           PHP: bulk, datapack, http, service
+  backend/           PHP: bulk, datapack, http, service, importing (Captain Import targets)
   frontend/          React pages and styles
   database/          YAML migrations
   i18n/              UI strings (de, en, es, fr, it, pt-BR, zh-CN)

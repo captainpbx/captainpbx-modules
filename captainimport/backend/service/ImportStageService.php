@@ -8,6 +8,7 @@ use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
 use CaptainPbx\CaptainCore\Http\NotFoundException;
+use CaptainPbx\Modules\CaptainImport\Ingest\ArchiveClassifier;
 use CaptainPbx\Modules\CaptainImport\Ingest\ChunkedUploadStore;
 use CaptainPbx\Modules\CaptainImport\Ingest\ImportPaths;
 use CaptainPbx\Modules\CaptainImport\Ingest\StreamingTarReader;
@@ -23,6 +24,7 @@ final class ImportStageService
         private readonly ImportPaths $paths,
         private readonly ChunkedUploadStore $uploads,
         private readonly StreamingTarReader $tar,
+        private readonly ArchiveClassifier $classifier,
         private readonly StagingDatabase $staging,
         private readonly ModuleJsonStager $json,
         private readonly SqlDumpReader $sql,
@@ -79,6 +81,10 @@ final class ImportStageService
                 }
                 $name = str_replace('\\', '/', (string) $entry['name']);
                 $name = preg_replace('#^\./+#', '', $name) ?? $name;
+                $kind = $this->classifier->classify($name);
+                if ($kind === 'nested_backup' || $kind === 'custom_tree') {
+                    continue;
+                }
                 if (str_contains($name, '/modulejson/') || str_starts_with($name, 'modulejson/')) {
                     $doc = json_decode(($entry['read'])(), true);
                     if (is_array($doc)) {
