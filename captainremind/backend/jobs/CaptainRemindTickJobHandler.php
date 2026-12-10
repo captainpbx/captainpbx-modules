@@ -36,8 +36,12 @@ final class CaptainRemindTickJobHandler implements JobHandler
         for ($pass = 0; $pass < self::PASSES; $pass++) {
             $busy = false;
             foreach ($tenants as $tenant) {
+                $tenantId = (string) $tenant['id'];
+                if (!$this->tenants->exists($tenantId)) {
+                    continue;
+                }
                 try {
-                    $r = $this->runner->tick(TenantContext::forTenant((string) $tenant['id']), $pass === 0);
+                    $r = $this->runner->tick(TenantContext::forTenant($tenantId), $pass === 0);
                     foreach ($r as $k => $v) {
                         $totals[$k] += $v;
                     }

@@ -8,6 +8,7 @@ use CaptainPbx\CaptainCore\Database\Connection;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
+use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
 use CaptainPbx\Modules\Groups\Module;
 
 /**
@@ -19,12 +20,16 @@ final class GroupsTeamStore
         private readonly RecordsFactory $factory,
         private readonly CurrentTenant $current,
         private readonly Connection $connection,
+        private readonly TenantLookup $tenants,
     ) {
     }
 
     public function ensureSeeded(): void
     {
         $ctx = $this->current->requireTenant();
+        if (!$this->tenants->exists((string) $ctx->tenantId())) {
+            return;
+        }
         $records = $this->factory->tenant('groups_groups', $ctx);
         foreach (Module::SEED as $seed) {
             $existing = $records->where(['seed_key' => $seed['key']]);

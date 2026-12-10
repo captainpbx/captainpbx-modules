@@ -216,6 +216,9 @@ final class ParkingService implements TenantParkingLot
      */
     public function ensureDefault(TenantContext $ctx): bool
     {
+        if (!$this->tenants->exists((string) $ctx->tenantId())) {
+            return false;
+        }
         foreach ($this->factory->tenant('parking_lots', $ctx)->filter([]) as $_) {
             return false;
         }

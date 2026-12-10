@@ -1304,6 +1304,9 @@ final class QueueService implements QueueDirectory, QueueMembership, QueueFacts
 
     private function seedReasons(TenantContext $ctx): void
     {
+        if (!$this->tenants->exists((string) $ctx->tenantId())) {
+            return;
+        }
         $table = $this->factory->tenant('queue_pause_reasons', $ctx);
         if ($table->filter([], 'id', 'ASC', 1) !== []) {
             return;

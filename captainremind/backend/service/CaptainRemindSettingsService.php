@@ -10,7 +10,7 @@ use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
 use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
 use CaptainPbx\Modules\CaptainRemind\Engine\CallingGuard;
 
-/** One settings row per tenant, created with safe defaults on first read. */
+/** One settings row per tenant, created with safe defaults on first read of an organization that still exists. */
 final class CaptainRemindSettingsService
 {
     private const TABLE = 'captainremind_settings';
@@ -27,6 +27,9 @@ final class CaptainRemindSettingsService
         $rows = $this->factory->tenant(self::TABLE, $ctx);
         $row = $rows->all()[0] ?? null;
         if ($row === null) {
+            if (!$this->tenants->exists($ctx->tenantId())) {
+                return $this->publicRow($this->defaults($ctx));
+            }
             $id = $rows->insert($this->defaults($ctx));
             $row = $rows->find($id) ?? [];
         }
@@ -40,6 +43,9 @@ final class CaptainRemindSettingsService
      */
     public function save(TenantContext $ctx, array $payload): array
     {
+        if (!$this->tenants->exists($ctx->tenantId())) {
+            return $this->get($ctx);
+        }
         $current = $this->get($ctx);
         $errors = [];
         $patch = [];

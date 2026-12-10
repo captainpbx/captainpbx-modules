@@ -37,7 +37,11 @@ final class CaptainRemindPurgeJobHandler implements JobHandler
         $attempts = 0;
         $clips = 0;
         foreach ($this->tenants->activeTenants() as $tenant) {
-            $ctx = TenantContext::forTenant((string) $tenant['id']);
+            $tenantId = (string) $tenant['id'];
+            if (!$this->tenants->exists($tenantId)) {
+                continue;
+            }
+            $ctx = TenantContext::forTenant($tenantId);
             try {
                 $days = (int) $this->settings->get($ctx)['retention_days'];
                 $before = $this->clock->now()->modify('-' . max(7, $days) . ' days')->format('Y-m-d H:i:s');

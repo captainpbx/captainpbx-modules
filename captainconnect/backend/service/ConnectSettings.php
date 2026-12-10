@@ -7,12 +7,14 @@ namespace CaptainPbx\Modules\CaptainConnect\Service;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
+use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
 
 /** Organization settings: screen pop address and the key the phone system uses to reach Connect. */
 final class ConnectSettings
 {
     public function __construct(
         private readonly RecordsFactory $factory,
+        private readonly TenantLookup $tenants,
     ) {
     }
 
@@ -45,6 +47,9 @@ final class ConnectSettings
         $row = $state->filter([], 'id', 'ASC', 1)[0] ?? null;
         $key = (string) ($row['local_key'] ?? '');
         if ($key === '') {
+            if (!$this->tenants->exists((string) $ctx->tenantId())) {
+                return '';
+            }
             $key = bin2hex(random_bytes(24));
             if ($row === null) {
                 $state->insert(['cdr_cursor' => null, 'local_key' => $key]);
@@ -62,6 +67,9 @@ final class ConnectSettings
         $settings = $this->factory->tenant('captainconnect_settings', $ctx);
         $row = $settings->filter([], 'id', 'ASC', 1)[0] ?? null;
         if ($row === null) {
+            if (!$this->tenants->exists((string) $ctx->tenantId())) {
+                return ['id' => '', 'screen_pop_url' => null];
+            }
             $settings->insert(['screen_pop_url' => null]);
             $row = $settings->filter([], 'id', 'ASC', 1)[0];
         }

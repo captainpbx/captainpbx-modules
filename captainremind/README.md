@@ -83,7 +83,7 @@ curl -X PUT https://pbx.example.com/api/v1/captainremind/reminders/by/crm/BK-104
 
 Tables: `outreach_attempts`, `outreach_speech_cache`, `outreach_suppressions` (engine), `captainremind_settings`, `captainremind_types`, `captainremind_reminders`, `captainremind_touches`.
 
-Migrations are YAML files in [`database/`](database/) (2 so far), applied in order by `captain db migrate`. Tenant tables carry `tenant_id` and Core adds the tenant filter to every query. Reminders and call logs are deleted after the organization's retention period (90 days by default) by the `captainremind-purge` job.
+Migrations are YAML files in [`database/`](database/) (2 so far), applied in order by `captain db migrate`. Tenant tables carry `tenant_id` and Core adds the tenant filter to every query. Opening settings creates the default row only while the organization still exists. The tick and purge jobs skip an organization that has been deleted. Reminders and call logs are deleted after the organization's retention period (90 days by default) by the `captainremind-purge` job.
 
 ## Asterisk configuration
 
