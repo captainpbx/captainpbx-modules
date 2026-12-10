@@ -67,7 +67,7 @@ The full contract is in [`docs/openapi.yaml`](docs/openapi.yaml), and a running 
 
 Tables: `vm_email_templates`, `vm_greetings`, `vm_mailboxes`, `vm_messages`.
 
-Migrations are YAML files in [`database/`](database/) (2 so far), applied in order by `captain db migrate`. Tenant tables carry `tenant_id` and Core adds the tenant filter to every query.
+Migrations are YAML files in [`database/`](database/) (4 so far), applied in order by `captain db migrate`. `vm_mailboxes.max_storage_bytes` and `vm_mailboxes.bytes_used` are bigints so a large mailbox cap and its used bytes fit. Tenant tables carry `tenant_id` and Core adds the tenant filter to every query.
 
 ## Asterisk configuration
 

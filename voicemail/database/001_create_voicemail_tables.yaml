@@ -27,8 +27,8 @@ tables:
       template_id: { type: ulid, nullable: true }
       max_messages: { type: integer }
       max_message_secs: { type: integer }
-      max_storage_bytes: { type: integer }
-      bytes_used: { type: integer }
+      max_storage_bytes: { type: bigint }
+      bytes_used: { type: bigint }
       transcribe: { type: boolean }
       options_json: { type: text }
       timezone: { type: string, length: 64, nullable: true }

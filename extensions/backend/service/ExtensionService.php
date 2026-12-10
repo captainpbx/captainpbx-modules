@@ -233,11 +233,11 @@ final class ExtensionService implements ExtensionLookup, ExtensionDialHints
             if ($team !== []) {
                 $this->factory->tenant('extensions_extensions', $ctx)->update($id, $team);
             }
+            $this->syncVoicemail($id, $fields, $payload, false);
 
             return ['id' => $id, 'device' => $device, 'user' => $user];
         });
         $this->log->info('Extensions', 'extension.create', 'Created extension ' . $number . ($virtual ? ' (virtual)' : ''));
-        $this->syncVoicemail($created['id'], $fields, $payload, $touchApply);
         if ($touchApply) {
             $this->applyState->markPending();
             $out = $this->get($created['id']);

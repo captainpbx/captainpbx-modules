@@ -1,0 +1,7 @@
+module: voicemail
+version: "003"
+name: mailbox_storage_bigint
+alter:
+  - table: vm_mailboxes
+    change:
+      max_storage_bytes: { type: bigint }

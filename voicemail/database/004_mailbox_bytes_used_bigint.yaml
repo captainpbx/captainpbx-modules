@@ -1,0 +1,7 @@
+module: voicemail
+version: "004"
+name: mailbox_bytes_used_bigint
+alter:
+  - table: vm_mailboxes
+    change:
+      bytes_used: { type: bigint }
