@@ -476,7 +476,12 @@ final class AuthService implements AccountProvisioner, IdentityRefresher, Passwo
         $this->logins->assertTenantUsernameAvailable($tenantId, $username);
         $this->logins->assertEmailAvailable($email);
         $id = $this->accounts->createLocal($username, $email, $this->hasher->hash($password));
-        $this->logins->bindTenantLogin($tenantId, $id, $username, $email);
+        try {
+            $this->logins->bindTenantLogin($tenantId, $id, $username, $email);
+        } catch (\Throwable $e) {
+            $this->deleteAccount($id);
+            throw $e;
+        }
 
         return $id;
     }

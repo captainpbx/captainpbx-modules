@@ -209,23 +209,28 @@ final class UserService implements UserLookup
         $roleKey = (string) ($payload['role'] ?? RoleCatalog::TENANT_USER);
         $accountId = $this->provisioner->createAccount($username, $email === '' ? null : $email, (string) $payload['password'], $ctx->tenantId());
         $userId = Ulid::generate();
-        $this->tx->run(function () use ($userId, $accountId, $display, $ctx, $roleKey): void {
-            $this->profiles->insert([
-                'id' => $userId,
-                'auth_account_id' => $accountId,
-                'display_name' => $display,
-                'status' => 'active',
-            ]);
-            $this->factory->global('users_user_identities')->insert([
-                'user_id' => $userId,
-                'identity_id' => $accountId,
-                'is_primary' => 1,
-            ]);
-            $this->factory->tenant('users_user_tenants', $ctx)->insert([
-                'user_id' => $userId,
-            ]);
-            $this->assignRoleIn($userId, $roleKey, $ctx);
-        });
+        try {
+            $this->tx->run(function () use ($userId, $accountId, $display, $ctx, $roleKey): void {
+                $this->profiles->insert([
+                    'id' => $userId,
+                    'auth_account_id' => $accountId,
+                    'display_name' => $display,
+                    'status' => 'active',
+                ]);
+                $this->factory->global('users_user_identities')->insert([
+                    'user_id' => $userId,
+                    'identity_id' => $accountId,
+                    'is_primary' => 1,
+                ]);
+                $this->factory->tenant('users_user_tenants', $ctx)->insert([
+                    'user_id' => $userId,
+                ]);
+                $this->assignRoleIn($userId, $roleKey, $ctx);
+            });
+        } catch (\Throwable $e) {
+            $this->provisioner->deleteAccount($accountId);
+            throw $e;
+        }
 
         $user = $this->publicUser($userId, $ctx);
         if ($user === null) {
