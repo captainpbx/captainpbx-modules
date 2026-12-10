@@ -71,6 +71,14 @@ final class TenantController
         return new JsonResponse(['tenant' => $tenant, 'csrf' => $this->csrf->token()]);
     }
 
+    #[Route('/api/v1/tenants/{id}', name: 'captain_tenants_delete', methods: ['DELETE'])]
+    public function delete(string $id): JsonResponse
+    {
+        $this->tenants->delete($id);
+
+        return new JsonResponse(['ok' => true, 'csrf' => $this->csrf->token()]);
+    }
+
     #[Route('/api/v1/tenants/{id}/disable', name: 'captain_tenants_disable', methods: ['POST'])]
     public function disable(string $id): JsonResponse
     {

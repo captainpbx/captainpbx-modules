@@ -288,6 +288,26 @@ export function TenantsPage({ onChanged }: Props) {
     onChanged?.();
   }
 
+  async function remove(tenant: Tenant): Promise<void> {
+    if (viewOnly) {
+      return;
+    }
+    if (!window.confirm(t('confirm.delete_organization'))) {
+      return;
+    }
+    const res = await api('DELETE', '/api/v1/tenants/' + tenant.id);
+    if (!res.ok) {
+      setError(t('error.status_failed'));
+      return;
+    }
+    if (openId === tenant.id) {
+      setOpenId(null);
+    }
+    toast.success(t('toast.tenant_deleted'));
+    await reload();
+    onChanged?.();
+  }
+
   return (
     <Page
       title={t('page.title')}
@@ -340,6 +360,7 @@ export function TenantsPage({ onChanged }: Props) {
                 expanded={openId === tenant.id}
                 onToggleExpand={() => setOpenId((id) => (id === tenant.id ? null : tenant.id))}
                 onToggleStatus={() => void toggle(tenant)}
+                onDelete={() => void remove(tenant)}
                 onSaved={async () => {
                   await reload();
                   onChanged?.();
@@ -372,6 +393,7 @@ function TenantRow({
   expanded,
   onToggleExpand,
   onToggleStatus,
+  onDelete,
   onSaved,
   onError,
 }: {
@@ -380,6 +402,7 @@ function TenantRow({
   expanded: boolean;
   onToggleExpand: () => void;
   onToggleStatus: () => void;
+  onDelete: () => void;
   onSaved: () => Promise<void>;
   onError: (message: string | null) => void;
 }) {
@@ -493,6 +516,9 @@ function TenantRow({
                 </Button>
                 <Button variant="secondary" disabled={viewOnly} onClick={onToggleStatus}>
                   {tenant.status === 'active' ? t('action.disable') : t('action.enable')}
+                </Button>
+                <Button variant="secondary" disabled={viewOnly} onClick={onDelete}>
+                  {t('action.delete')}
                 </Button>
               </div>
             </form>

@@ -15,10 +15,12 @@ use CaptainPbx\CaptainCore\Security\AccessDeniedException;
 use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\CaptainCore\Security\IdentityRefresher;
+use CaptainPbx\CaptainCore\Security\LinkedUserDirectory;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
 use CaptainPbx\CaptainCore\Tenancy\TenantAccessList;
 use CaptainPbx\CaptainCore\Tenancy\TenantAuthorization;
 use CaptainPbx\CaptainCore\Tenancy\TenantNotFoundException;
+use CaptainPbx\CaptainCore\Tenancy\TenantDataPurge;
 use CaptainPbx\CaptainCore\Tenancy\TenantSelection;
 use CaptainPbx\CaptainCore\Tenancy\TenantSip;
 use CaptainPbx\CaptainCore\Config\ApplyState;
@@ -26,6 +28,7 @@ use CaptainPbx\CaptainCore\Telephony\SipIdentityRemap;
 use CaptainPbx\Modules\Tenants\Repository\TenantRepository;
 use DateTimeZone;
 use Exception;
+use Symfony\Component\HttpFoundation\Exception\SessionNotFoundException;
 
 final class TenantService
 {
@@ -54,6 +57,8 @@ final class TenantService
         private readonly TenantAccessList $accessList,
         private readonly SipIdentityRemap $sipIdentities,
         private readonly ApplyState $applyState,
+        private readonly LinkedUserDirectory $linkedUsers,
+        private readonly TenantDataPurge $tenantData,
     ) {
     }
 
@@ -188,6 +193,46 @@ final class TenantService
         $this->tenants->update($id, ['status' => $status]);
 
         return $this->publicRow($this->require($id));
+    }
+
+    public function delete(string $id): void
+    {
+        $identity = $this->session->requireIdentity();
+        $this->authorizer->authorize($identity, 'tenants.write');
+        $this->tenantAuthz->assertCanUseTenant($identity, $id);
+        $this->require($id);
+        $previous = $this->current->context()->tenantIdOrNull();
+        $this->session->establishRequest($identity, $id);
+        $ctx = TenantContext::forTenant($id);
+        $importJobs = $this->tenantData->importJobIds($id);
+        $this->tx->run(function () use ($id, $ctx): void {
+            $people = [];
+            foreach ($this->factory->tenant('users_user_tenants', $ctx)->all() as $row) {
+                $userId = trim((string) ($row['user_id'] ?? ''));
+                if ($userId === '') {
+                    continue;
+                }
+                if ($this->factory->global('users_user_platform_roles')->where(['user_id' => $userId]) !== []) {
+                    continue;
+                }
+                $people[] = $userId;
+            }
+            foreach ($people as $userId) {
+                $this->linkedUsers->purgeFromTenant($userId);
+            }
+            $this->tenantData->purge($id);
+            $this->factory->global('tenants_tenants')->delete($id);
+        });
+        $this->tenantData->removeMedia($id);
+        $this->tenantData->removeImportJobDirs($importJobs);
+        if ($previous === null || $previous === $id) {
+            try {
+                $this->selection->select(null);
+                $this->identity->refreshIdentity(null);
+            } catch (SessionNotFoundException) {
+                // A request-scoped identity has no browser session to clear.
+            }
+        }
     }
 
     /**

@@ -263,6 +263,47 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
 
+    delete:
+      summary: Delete an organization and people who belong only to it
+      tags: [tenants]
+      x-captain-permission: tenants.write
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+          description: Tenant ULID
+      responses:
+        '200':
+          description: Organization removed
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+
     patch:
       summary: Update tenant
       tags: [tenants]

@@ -88,6 +88,8 @@ final class TenantRepository implements TenantLookup
                 'max_concurrent_calls' => TenantSip::DEFAULT_MAX_CONCURRENT_CALLS,
                 'max_outbound_calls' => 0,
                 'voicemail_max_mb' => TenantSip::DEFAULT_VOICEMAIL_MAX_MB,
+                'cdr_records_days' => null,
+                'recordings_days' => null,
             ];
         }
 
@@ -105,6 +107,8 @@ final class TenantRepository implements TenantLookup
                 $row['voicemail_max_mb'] ?? null,
                 TenantSip::DEFAULT_VOICEMAIL_MAX_MB,
             ),
+            'cdr_records_days' => $this->nullableDays($row['cdr_records_days'] ?? null),
+            'recordings_days' => $this->nullableDays($row['recordings_days'] ?? null),
         ];
     }
 
@@ -245,6 +249,16 @@ final class TenantRepository implements TenantLookup
         $n = (int) ($value ?? 0);
 
         return $n > 0 ? $n : $default;
+    }
+
+    private function nullableDays(mixed $value): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $n = (int) $value;
+
+        return $n > 0 ? $n : null;
     }
 
     private function asFlag(mixed $value): bool

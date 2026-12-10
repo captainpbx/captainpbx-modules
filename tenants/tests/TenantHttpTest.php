@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\Tenants\Tests;
 
+use CaptainPbx\CaptainCore\Database\Connection;
+use CaptainPbx\CaptainCore\Jobs\JobRepository;
+use CaptainPbx\CaptainCore\Jobs\JobTypeCatalog;
+use CaptainPbx\Modules\CaptainRemind\Service\CaptainRemindSettingsService;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
+use CaptainPbx\CaptainCore\Media\TenantMediaPaths;
+use CaptainPbx\CaptainCore\Tenancy\TenantDataPurge;
 use CaptainPbx\CaptainCore\Database\Schema\Blueprint;
 use CaptainPbx\CaptainCore\Database\Schema\Schema;
 use CaptainPbx\CaptainCore\Database\TableKind;
@@ -20,6 +26,163 @@ final class TenantHttpTest extends ApiTestCase
     {
         parent::setUp();
         $this->createPlatformAdmin();
+    }
+
+    public function testDeleteOrganizationReleasesThePersonEmail(): void
+    {
+        $login = $this->login('admin', 'correct-horse-battery');
+        $csrf = (string) $login['csrf'];
+        $created = $this->api('POST', '/api/v1/tenants', [
+            'name' => 'Temp Org',
+            'slug' => 'temp-org',
+        ], [], $csrf);
+        self::assertResponseStatusCodeSame(201);
+        $id = (string) $created['tenant']['id'];
+        $csrf = (string) $created['csrf'];
+        $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $id], [], $csrf);
+        self::assertResponseIsSuccessful();
+        $this->api('POST', '/api/v1/users', [
+            'username' => 'pat',
+            'email' => 'pat@example.com',
+            'password' => 'pat-password-1',
+            'role' => 'tenant_user',
+        ], [], $this->csrfToken());
+        self::assertResponseStatusCodeSame(201);
+
+        $this->api('DELETE', '/api/v1/tenants/' . $id, [], [], $this->csrfToken());
+        self::assertResponseIsSuccessful();
+        $this->api('GET', '/api/v1/tenants/' . $id);
+        self::assertResponseStatusCodeSame(404);
+
+        $again = $this->api('POST', '/api/v1/tenants', [
+            'name' => 'Temp Org 2',
+            'slug' => 'temp-org-2',
+        ], [], $this->csrfToken());
+        self::assertResponseStatusCodeSame(201);
+        $id2 = (string) $again['tenant']['id'];
+        $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $id2], [], $this->csrfToken());
+        self::assertResponseIsSuccessful();
+        $this->api('POST', '/api/v1/users', [
+            'username' => 'pat',
+            'email' => 'pat@example.com',
+            'password' => 'pat-password-1',
+            'role' => 'tenant_user',
+        ], [], $this->csrfToken());
+        self::assertResponseStatusCodeSame(201);
+    }
+
+    public function testDeleteOrganizationRemovesEveryTenantTable(): void
+    {
+        $login = $this->login('admin', 'correct-horse-battery');
+        $csrf = (string) $login['csrf'];
+        $created = $this->api('POST', '/api/v1/tenants', [
+            'name' => 'Purge Org',
+            'slug' => 'purge-org',
+        ], [], $csrf);
+        self::assertResponseStatusCodeSame(201);
+        $id = (string) $created['tenant']['id'];
+        $csrf = (string) $created['csrf'];
+        $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $id], [], $csrf);
+        $this->api('POST', '/api/v1/users', [
+            'username' => 'leftover',
+            'email' => 'leftover@example.com',
+            'password' => 'leftover-password-1',
+            'role' => 'tenant_user',
+        ], [], $this->csrfToken());
+        self::assertResponseStatusCodeSame(201);
+        $ctx = TenantContext::forTenant($id);
+        static::getContainer()->get(RecordsFactory::class)->tenant('groups_groups', $ctx)->insert([
+            'name' => 'Left behind',
+            'description' => '',
+            'status' => 'active',
+        ]);
+        $root = static::getContainer()->get(TenantMediaPaths::class)->tenantRoot($id);
+        if (!is_dir($root) && !mkdir($root, 0750, true) && !is_dir($root)) {
+            self::fail('media dir');
+        }
+        file_put_contents($root . '/leftover.txt', 'x');
+        $jobs = static::getContainer()->get(JobRepository::class);
+        $scanType = static::getContainer()->get(JobTypeCatalog::class)->get('captainimport.scan');
+        self::assertNotNull($scanType);
+        $schedule = $jobs->ensureSchedule($scanType, $id . ':' . Ulid::generate());
+        $jobs->createRun($schedule);
+        $scheduleId = (string) $schedule['id'];
+
+        $this->api('DELETE', '/api/v1/tenants/' . $id, [], [], $this->csrfToken());
+        self::assertResponseIsSuccessful();
+        self::assertDirectoryDoesNotExist($root);
+
+        $purge = static::getContainer()->get(TenantDataPurge::class);
+        $connection = static::getContainer()->get(Connection::class);
+        $schema = static::getContainer()->get(Schema::class);
+        $tables = $purge->tenantTables();
+        self::assertNotSame([], $tables);
+        self::assertContains('groups_groups', $tables);
+        self::assertContains('auth_tenant_logins', $tables);
+        foreach ($tables as $table) {
+            if (!$schema->hasTable($table)) {
+                continue;
+            }
+            $row = $connection->selectOne(
+                'SELECT COUNT(*) AS n FROM ' . $connection->quoteIdentifier($table) . ' WHERE tenant_id = ?',
+                [$id],
+            );
+            self::assertSame(0, (int) ($row['n'] ?? 0), $table);
+        }
+        self::assertNull($jobs->schedules()->find($scheduleId));
+        $runs = $connection->selectOne('SELECT COUNT(*) AS n FROM captaincore_job_runs WHERE schedule_id = ?', [$scheduleId]);
+        self::assertSame(0, (int) ($runs['n'] ?? 0));
+    }
+
+    public function testDeleteOrganizationDoesNotFollowAMediaSymlink(): void
+    {
+        $login = $this->login('admin', 'correct-horse-battery');
+        $csrf = (string) $login['csrf'];
+        $created = $this->api('POST', '/api/v1/tenants', [
+            'name' => 'Link Org',
+            'slug' => 'link-org',
+        ], [], $csrf);
+        self::assertResponseStatusCodeSame(201);
+        $id = (string) $created['tenant']['id'];
+        $root = static::getContainer()->get(TenantMediaPaths::class)->tenantRoot($id);
+        $outside = sys_get_temp_dir() . '/captain-purge-outside-' . bin2hex(random_bytes(4));
+        $kept = $outside . '/keep.txt';
+        try {
+            if (!is_dir($root) && !mkdir($root, 0750, true) && !is_dir($root)) {
+                self::fail('media dir');
+            }
+            if (!mkdir($outside, 0750, true) && !is_dir($outside)) {
+                self::fail('outside dir');
+            }
+            file_put_contents($kept, 'kept');
+            self::assertTrue(symlink($outside, $root . '/linked'));
+
+            $this->api('DELETE', '/api/v1/tenants/' . $id, [], [], $this->csrfToken());
+            self::assertResponseIsSuccessful();
+            self::assertFileExists($kept);
+            self::assertSame('kept', (string) file_get_contents($kept));
+            self::assertDirectoryDoesNotExist($root);
+        } finally {
+            if (is_file($kept)) {
+                unlink($kept);
+            }
+            if (is_dir($outside)) {
+                rmdir($outside);
+            }
+        }
+    }
+
+    public function testSettingsAreNotCreatedForAMissingOrganization(): void
+    {
+        $id = Ulid::generate();
+        $row = static::getContainer()->get(CaptainRemindSettingsService::class)->get(TenantContext::forTenant($id));
+        self::assertSame('', $row['id']);
+        $connection = static::getContainer()->get(Connection::class);
+        $count = $connection->selectOne(
+            'SELECT COUNT(*) AS n FROM captainremind_settings WHERE tenant_id = ?',
+            [$id],
+        );
+        self::assertSame(0, (int) ($count['n'] ?? 0));
     }
 
     public function testAnonymousCannotListTenants(): void
