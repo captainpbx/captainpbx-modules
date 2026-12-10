@@ -1,0 +1,7 @@
+module: cdr
+version: "006"
+name: cdr_import_sequence
+alter:
+  - table: cdr_records
+    add:
+      sequence: { type: integer, nullable: true }
