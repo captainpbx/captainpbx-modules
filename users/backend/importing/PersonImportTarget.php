@@ -61,7 +61,7 @@ final class PersonImportTarget implements ImportTarget
 
     public function validate(TenantContext $tenant, array $record, ImportRefs $refs): array
     {
-        return $this->tenants->run($tenant, function () use ($tenant, $record): array {
+        return $this->tenants->run($tenant, function () use ($tenant, $record, $refs): array {
             $issues = [];
             $username = strtolower(trim((string) ($record['username'] ?? '')));
             if ($username === '' || preg_match('/^[a-z0-9._-]+$/', $username) !== 1) {
@@ -91,7 +91,8 @@ final class PersonImportTarget implements ImportTarget
                 return $issues;
             }
             if ($username !== '' && preg_match('/^[a-z0-9._-]+$/', $username) === 1 && $existing === null) {
-                if ($this->userIdForLoginInTenant($tenant, $username) !== '') {
+                $loginOwner = $this->userIdForLoginInTenant($tenant, $username);
+                if ($loginOwner !== '' && !$this->createdByThisImport($refs, $loginOwner)) {
                     $suggest = $this->freeUsername($tenant, $username);
                     $issues[] = new ImportIssue(
                         ImportIssue::BLOCKER,
@@ -113,7 +114,8 @@ final class PersonImportTarget implements ImportTarget
             $holder = $this->accounts->findByLogin($email);
             $holderId = is_array($holder) ? (string) ($holder['id'] ?? '') : '';
             $selfId = is_array($existing?->values) ? (string) ($existing->values['identity_id'] ?? '') : '';
-            if ($holderId !== '' && $holderId !== $selfId) {
+            $holderUser = $holderId !== '' ? $this->userIdForIdentityInTenant($tenant, $holderId) : '';
+            if ($holderId !== '' && $holderId !== $selfId && !$this->createdByThisImport($refs, $holderUser)) {
                 $inOrg = $this->userIdForIdentityInTenant($tenant, $holderId);
                 $choices = ['drop_email', 'change_email'];
                 $suggestion = ['choices' => $choices];
@@ -239,6 +241,15 @@ final class PersonImportTarget implements ImportTarget
             return;
         }
         $this->factory->global('auth_accounts')->update($aid, ['password_hash' => $hash]);
+    }
+
+    private function createdByThisImport(ImportRefs $refs, string $userId): bool
+    {
+        if ($userId === '' || $userId === 'pending') {
+            return false;
+        }
+
+        return in_array($userId, $refs->all(), true);
     }
 
     private function userIdForLoginInTenant(TenantContext $tenant, string $login): string
