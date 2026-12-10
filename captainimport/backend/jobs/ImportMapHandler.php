@@ -26,7 +26,11 @@ final class ImportMapHandler implements JobHandler
         if (count($parts) < 3) {
             return 'noop';
         }
-        $result = $this->map->map(TenantContext::forTenant($parts[0]), $parts[1], $parts[2]);
+        $ctx = TenantContext::forTenant($parts[0]);
+        if (!$this->map->claimStep($ctx, $parts[1], $parts[2])) {
+            return 'noop';
+        }
+        $result = $this->map->map($ctx, $parts[1], $parts[2]);
 
         return 'mapped=' . $result['count'];
     }

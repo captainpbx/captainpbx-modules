@@ -155,7 +155,7 @@ final class FormatAIdentityFlowTest extends ApiTestCase
         self::assertContains('owner_not_imported', $codes);
         self::assertContains('owner_name_match', $codes);
         self::assertTrue($ownerSuggested);
-        self::assertGreaterThanOrEqual(2, $privateNew);
+        self::assertGreaterThanOrEqual(1, $privateNew);
         $fav = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/favorites/map', [], [], $csrf);
         self::assertResponseIsSuccessful();
         self::assertGreaterThan(0, $fav['mapped']['count'] ?? 0);

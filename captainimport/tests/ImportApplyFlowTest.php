@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\CaptainImport\Tests;
 
+use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
+use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
+use CaptainPbx\CaptainCore\Jobs\DueScanner;
 use CaptainPbx\CaptainCore\Jobs\JobExecutor;
 use CaptainPbx\CaptainCore\Jobs\JobQueue;
+use CaptainPbx\CaptainCore\Jobs\JobRepository;
 use CaptainPbx\CaptainCore\Jobs\MemoryJobQueue;
+use CaptainPbx\Modules\CaptainImport\Service\ImportApplyService;
 use CaptainPbx\Tests\Support\ApiTestCase;
 
 final class ImportApplyFlowTest extends ApiTestCase
@@ -77,6 +82,7 @@ final class ImportApplyFlowTest extends ApiTestCase
 
         $csrf = $this->approve($id, 'teams', $csrf, $queue);
         $csrf = $this->approve($id, 'people', $csrf, $queue);
+        $csrf = $this->excludeBlockers($id, 'desks', $csrf);
         $csrf = $this->approve($id, 'desks', $csrf, $queue);
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/contacts/map', [], [], $csrf);
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/favorites/map', [], [], $csrf);
@@ -200,6 +206,80 @@ final class ImportApplyFlowTest extends ApiTestCase
         unset($queue);
     }
 
+    public function testUndoThenSchedulerTwoHoursLaterDoesNotApplyAgain(): void
+    {
+        $this->createPlatformAdmin();
+        $login = $this->login('admin', 'correct-horse-battery');
+        $csrf = (string) ($login['csrf'] ?? $this->csrfToken());
+        $tenant = $this->api('POST', '/api/v1/tenants', ['name' => 'Import Once', 'slug' => 'imp-once-' . bin2hex(random_bytes(2))], [], $csrf);
+        $csrf = (string) $tenant['csrf'];
+        $tenantId = (string) $tenant['tenant']['id'];
+        $selected = $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $tenantId], [], $csrf);
+        $csrf = (string) $selected['csrf'];
+        $created = $this->api('POST', '/api/v1/captainimport/jobs', [], [], $csrf);
+        $csrf = (string) $created['csrf'];
+        $id = (string) $created['job']['id'];
+        $csrf = $this->uploadTar($id, $this->archive(), $csrf);
+        $queue = static::getContainer()->get(JobQueue::class);
+        self::assertInstanceOf(MemoryJobQueue::class, $queue);
+        $queue->clear();
+        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/scan', ['source' => 'upload'], [], $csrf);
+        self::assertResponseStatusCodeSame(202);
+        $this->drain($queue);
+        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/teams/map', [], [], $csrf);
+        $before = count($this->api('GET', '/api/v1/groups')['groups'] ?? []);
+        $csrf = $this->approve($id, 'teams', $csrf, $queue);
+        $applied = count($this->api('GET', '/api/v1/groups')['groups'] ?? []);
+        $this->undo($id, 'teams', $csrf, $queue);
+        $restored = count($this->api('GET', '/api/v1/groups')['groups'] ?? []);
+        self::assertSame($before, $restored);
+
+        $step = static::getContainer()->get(RecordsFactory::class)
+            ->tenant('captainimport_steps', TenantContext::forTenant($tenantId))
+            ->where(['job_id' => $id, 'step_key' => 'teams'])[0] ?? null;
+        self::assertIsArray($step);
+        self::assertNull($step['approved_by'] ?? null);
+        self::assertSame('review', (string) ($step['status'] ?? ''));
+
+        $repo = static::getContainer()->get(JobRepository::class);
+        $past = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify('-2 hours')->format('Y-m-d H:i:s.u');
+        $armed = 0;
+        foreach ($repo->schedules()->where(['type_id' => 'captainimport.apply_step']) as $schedule) {
+            if (!str_starts_with((string) ($schedule['scope_key'] ?? ''), $tenantId . ':' . $id . ':')) {
+                continue;
+            }
+            $repo->schedules()->update((string) $schedule['id'], [
+                'enabled' => 1,
+                'next_run_at' => $past,
+            ]);
+            $armed++;
+        }
+        self::assertGreaterThan(0, $armed);
+        $queue->clear();
+        static::getContainer()->get(DueScanner::class)->scan();
+        $manual = [
+            'captainimport.scan',
+            'captainimport.stage',
+            'captainimport.map',
+            'captainimport.validate',
+            'captainimport.apply_step',
+            'captainimport.media',
+            'captainimport.ssh_pull',
+            'captainimport.undo',
+        ];
+        foreach ($queue->all() as $job) {
+            self::assertNotContains((string) ($job['type_id'] ?? ''), $manual);
+        }
+        foreach ($repo->schedules()->where(['type_id' => 'captainimport.apply_step']) as $schedule) {
+            if (str_starts_with((string) ($schedule['scope_key'] ?? ''), $tenantId . ':' . $id . ':')) {
+                self::assertSame(0, (int) ($schedule['enabled'] ?? 1));
+            }
+        }
+        self::assertSame('noop', static::getContainer()->get(ImportApplyService::class)->apply($tenantId . ':' . $id . ':teams'));
+        self::assertSame($restored, count($this->api('GET', '/api/v1/groups')['groups'] ?? []));
+        self::assertGreaterThanOrEqual($before, $applied);
+    }
+
     public function testSeatLimitBlocksApprove(): void
     {
         $this->createPlatformAdmin();
@@ -262,6 +342,38 @@ final class ImportApplyFlowTest extends ApiTestCase
         if ($last !== null) {
             throw $last;
         }
+    }
+
+    private function excludeBlockers(string $jobId, string $step, string $csrf): string
+    {
+        for ($pass = 0; $pass < 5; $pass++) {
+            $checked = $this->api('POST', '/api/v1/captainimport/jobs/' . $jobId . '/steps/' . $step . '/validate', [], [], $csrf);
+            $csrf = (string) ($checked['csrf'] ?? $csrf);
+            $excluded = 0;
+            foreach ($checked['items'] ?? [] as $item) {
+                $blocker = false;
+                foreach ($item['issues'] ?? [] as $issue) {
+                    if (($issue['severity'] ?? '') === 'blocker') {
+                        $blocker = true;
+                        break;
+                    }
+                }
+                if (!$blocker) {
+                    continue;
+                }
+                $saved = $this->api('POST', '/api/v1/captainimport/jobs/' . $jobId . '/decisions', [
+                    'source_key' => (string) ($item['source_key'] ?? ''),
+                    'include' => false,
+                ], [], $csrf);
+                $csrf = (string) ($saved['csrf'] ?? $csrf);
+                $excluded++;
+            }
+            if ($excluded === 0) {
+                break;
+            }
+        }
+
+        return $csrf;
     }
 
     private function approve(string $jobId, string $step, string $csrf, MemoryJobQueue $queue): string

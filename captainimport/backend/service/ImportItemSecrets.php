@@ -9,7 +9,7 @@ use CaptainPbx\CaptainCore\Security\SecretBox;
 final class ImportItemSecrets
 {
     /** @var list<string> */
-    private const SECRET_KEYS = ['secret', 'sip_secret', 'pin', 'vm_pin', 'password', 'password_hash'];
+    private const SECRET_KEYS = ['secret', 'sip_secret', 'pin', 'vm_pin', 'password', 'password_hash', 'user_pin', 'admin_pin'];
 
     public function __construct(
         private readonly SecretBox $box,

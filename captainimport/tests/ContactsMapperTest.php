@@ -238,17 +238,119 @@ final class ContactsMapperTest extends TestCase
             }
         }
         self::assertSame(1, $staffN);
-        self::assertContains('owner_name_match', $codes);
         self::assertContains('staff_duplicate', $codes);
-        self::assertCount(2, $private);
-        self::assertSame('login:jane.doe', $private[0]['payload']['owner_ref'] ?? null);
+        self::assertSame([], $private);
         self::assertCount(1, $external);
-        $lists = array_values(array_filter(
+        $suggestion = null;
+        foreach ($items as $item) {
+            self::assertNotSame('login:jane.doe', $item['payload']['owner_ref'] ?? null);
+            foreach ($item['issues'] as $issue) {
+                if (($issue['code'] ?? '') === 'owner_name_match') {
+                    $suggestion = $issue;
+                }
+            }
+        }
+        self::assertNotNull($suggestion);
+        self::assertSame('warning', $suggestion['severity']);
+        self::assertSame('login:jane.doe', $suggestion['suggestion']['owner_ref'] ?? null);
+        $newLists = array_values(array_filter(
             $items,
             static fn (array $row): bool => $row['kind'] === 'contact_list' && $row['status'] === 'new',
         ));
-        $names = array_map(static fn (array $row): string => (string) $row['payload']['name'], $lists);
-        self::assertContains('Contacts for jane.doe', $names);
-        self::assertContains('Partners', $names);
+        $newNames = array_map(static fn (array $row): string => (string) $row['payload']['name'], $newLists);
+        self::assertNotContains('Contacts for jane.doe', $newNames);
+        self::assertContains('Partners', $newNames);
+        $held = array_values(array_filter(
+            $items,
+            static fn (array $row): bool => $row['kind'] === 'contact_list' && $row['status'] === 'skip' && ($row['payload']['name'] ?? '') === 'Contacts for jane.doe',
+        ));
+        self::assertCount(1, $held);
+        self::assertEqualsCanonicalizing(['contact:501', 'contact:504'], $held[0]['payload']['member_keys']);
+        self::assertContains('number_matches_desk', $codes);
+    }
+
+    public function testSalesDoesNotMatchShortLogin(): void
+    {
+        $items = $this->privateFlat('Sales', [
+            ['kind' => 'person', 'natural_key' => 'login:al', 'payload' => ['username' => 'al', 'display_name' => 'Al'], 'status' => 'new', 'issues' => []],
+        ]);
+        self::assertNotContains('owner_name_match', $this->codes($items));
+        foreach ($items as $item) {
+            self::assertNotSame('login:al', $item['payload']['owner_ref'] ?? null);
+        }
+    }
+
+    public function testGroupNameSuggestsJaneDoeForConfirmation(): void
+    {
+        $items = $this->privateFlat('Contacts for jane.doe', [
+            ['kind' => 'person', 'natural_key' => 'login:jane.doe', 'payload' => ['username' => 'jane.doe', 'display_name' => 'Jane'], 'status' => 'new', 'issues' => []],
+        ]);
+        $suggestion = null;
+        foreach ($items as $item) {
+            self::assertNotSame('new', $item['status'] ?? null);
+            self::assertNotSame('login:jane.doe', $item['payload']['owner_ref'] ?? null);
+            foreach ($item['issues'] as $issue) {
+                if (($issue['code'] ?? '') === 'owner_name_match') {
+                    $suggestion = $issue;
+                }
+            }
+        }
+        self::assertNotNull($suggestion);
+        self::assertSame('warning', $suggestion['severity']);
+        self::assertSame('login:jane.doe', $suggestion['suggestion']['owner_ref'] ?? null);
+    }
+
+    public function testTwoOwnerNameMatchesSuggestNothing(): void
+    {
+        $items = $this->privateFlat('Contacts for jane.doe', [
+            ['kind' => 'person', 'natural_key' => 'login:jane.doe', 'payload' => ['username' => 'jane.doe', 'display_name' => 'Jane'], 'status' => 'new', 'issues' => []],
+            ['kind' => 'person', 'natural_key' => 'login:jane', 'payload' => ['username' => 'jane', 'display_name' => 'Janet'], 'status' => 'new', 'issues' => []],
+        ]);
+        self::assertNotContains('owner_name_match', $this->codes($items));
+    }
+
+    /**
+     * @param list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}> $people
+     * @return list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}>
+     */
+    private function privateFlat(string $groupName, array $people): array
+    {
+        return (new ContactsMapper())->map(
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            $people,
+            [],
+            [],
+            ContactsMapper::MODE_NOTES,
+            false,
+            [[
+                'id' => '1',
+                'groupname' => $groupName,
+                'grouptype' => 'private',
+                'displayname' => 'Neighbor',
+                'phone_1_number' => '15556660001',
+                'phone_1_type' => 'mobile',
+            ]],
+        );
+    }
+
+    /**
+     * @param list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}> $items
+     * @return list<string>
+     */
+    private function codes(array $items): array
+    {
+        $codes = [];
+        foreach ($items as $item) {
+            foreach ($item['issues'] as $issue) {
+                $codes[] = (string) $issue['code'];
+            }
+        }
+
+        return $codes;
     }
 }

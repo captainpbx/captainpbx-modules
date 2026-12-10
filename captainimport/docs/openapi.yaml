@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Captain Import
-  version: 1.2.0
+  version: 1.4.0
   description: Bring a legacy PBX backup into one organization through an approval wizard.
 paths:
   /api/v1/captainimport/jobs:
@@ -31,10 +31,22 @@ paths:
       responses:
         '200':
           description: Job
+    delete:
+      summary: Delete an import and its working files
+      operationId: deleteImportJob
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Deleted
   /api/v1/captainimport/jobs/{id}/cancel:
     post:
-      summary: Cancel an open import
+      summary: Cancel an open import and start the 30-day retention window
       operationId: cancelImportJob
+      description: Clears the SSH secret, deletes the staging database and the uploaded archive, and keeps the job folder until retention. Cleanup then removes item, ledger, and decision rows. The report stays.
       parameters:
         - in: path
           name: id
@@ -43,6 +55,69 @@ paths:
       responses:
         '200':
           description: Cancelled
+  /api/v1/captainimport/jobs/{id}/ssh:
+    post:
+      summary: Save an SSH password or private key for this job
+      operationId: saveImportSsh
+      description: The secret is stored encrypted and is not returned.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Public connection fields only
+  /api/v1/captainimport/jobs/{id}/ssh/test:
+    post:
+      summary: Read the server key and show its fingerprint. Does not log in.
+      operationId: testImportSsh
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Fingerprint, or a request to confirm a changed key
+  /api/v1/captainimport/jobs/{id}/ssh/confirm:
+    post:
+      summary: Confirm the offered server key, then log in with that key only
+      operationId: confirmImportSsh
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Server key confirmed
+  /api/v1/captainimport/jobs/{id}/ssh/pull:
+    post:
+      summary: Queue a pull of the allowlisted paths, one folder or database at a time
+      operationId: pullImportSsh
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Pull finished
+  /api/v1/captainimport/jobs/{id}/sync:
+    post:
+      summary: Copy voicemail, call history, and recordings newer than the last pull
+      operationId: syncImportSsh
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Delta finished
+        '422':
+          description: No confirmed pull yet
   /api/v1/captainimport/jobs/{id}/uploads:
     post:
       summary: Start a chunked upload for this job
@@ -160,7 +235,7 @@ paths:
         - in: path
           name: step
           required: true
-          schema: { type: string, enum: [teams, people, desks, contacts, favorites] }
+          schema: { type: string, enum: [teams, people, desks, contacts, favorites, sounds, trunks, outbound, handling, inbound, voicemail_messages, history] }
       responses:
         '200':
           description: Items written
@@ -168,7 +243,7 @@ paths:
           description: Job cancelled
   /api/v1/captainimport/jobs/{id}/steps/{step}/approve:
     post:
-      summary: Validate included rows, store the acting identity, and enqueue apply
+      summary: Validate included rows, store the acting identity, and enqueue apply. The apply job checks again and leaves the step in review when blockers remain.
       operationId: approveImportStep
       parameters:
         - in: path
@@ -218,7 +293,7 @@ paths:
           description: Queued
   /api/v1/captainimport/jobs/{id}/steps/{step}/undo:
     post:
-      summary: Undo an applied step from the ledger
+      summary: Undo an applied step from the ledger. A row whose type has no handler keeps its undo record and the step is marked done with errors.
       operationId: undoImportStep
       parameters:
         - in: path
@@ -236,7 +311,7 @@ paths:
           description: A later dependent step is still done
   /api/v1/captainimport/jobs/{id}/decisions:
     post:
-      summary: Save include, mode, number, person link, organization admin, email, or sign-in choices for a source key
+      summary: Save include, mode, number, destination, person link, organization admin, email, or sign-in choices for a source key
       operationId: saveImportDecision
       parameters:
         - in: path
@@ -258,6 +333,8 @@ paths:
                 person_ref: { type: string }
                 tenant_admin: { type: boolean }
                 drop_email: { type: boolean }
+                destination_type: { type: string }
+                destination_id: { type: string }
                 email: { type: string }
                 username: { type: string }
                 link_login: { type: string }
@@ -280,3 +357,95 @@ paths:
       responses:
         '200':
           description: Item list
+  /api/v1/captainimport/jobs/{id}/golive:
+    get:
+      summary: Counts and cutover checklist for go-live
+      operationId: getImportGolive
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Created, updated, skipped, warnings, and checklist
+        '404':
+          description: Job is not in this organization
+  /api/v1/captainimport/jobs/{id}/checklist:
+    post:
+      summary: Check or clear one go-live item stored on the job
+      operationId: saveImportChecklist
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, checked]
+              properties:
+                key:
+                  type: string
+                  enum: [phones, dids, inbound, outbound, portal, old_box, sync_apply]
+                checked: { type: boolean }
+      responses:
+        '200':
+          description: Checklist stored
+        '404':
+          description: Job is not in this organization
+  /api/v1/captainimport/jobs/{id}/report:
+    get:
+      summary: Import report as JSON, CSV, or PDF
+      operationId: getImportReport
+      description: Secrets are omitted. Custom dialplan files are listed by name. PDF and CSV use the same rows.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: format
+          schema: { type: string, enum: [json, csv, pdf] }
+      responses:
+        '200':
+          description: Report
+        '404':
+          description: Job is not in this organization
+  /api/v1/captainimport/jobs/{id}/finish:
+    post:
+      summary: Finish the import and start the 30-day undo window
+      operationId: finishImportJob
+      description: Deletes the staging database and the uploaded archive. Keeps the PDF report. Does not reload the phone system.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Finished
+        '404':
+          description: Job is not in this organization
+        '409':
+          description: Already finished or a step is still running
+  /api/v1/captainimport/jobs/{id}/undo:
+    post:
+      summary: Undo every finished step and any step still marked undoing, last to first
+      operationId: undoImportJob
+      description: After undo, Sync & Apply is still required before phones use the change. Undo remains until retention ends.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Undo queued, or nothing to undo
+        '404':
+          description: Job is not in this organization
+        '409':
+          description: A step is still running

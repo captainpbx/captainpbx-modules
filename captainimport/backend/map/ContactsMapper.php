@@ -80,11 +80,16 @@ final class ContactsMapper
                     $staff++;
                     $phones = $this->phones($entry, $numsByEntry);
                     $eid = $this->entryId($entry);
+                    $sawDesk = false;
                     foreach ($phones as $phone) {
                         if (!empty($phone['desk_linked']) || isset($extNumbers[$phone['number']])) {
+                            $sawDesk = true;
                             continue;
                         }
                         $extras[] = ['entry' => $entry, 'phone' => $phone, 'eid' => $eid];
+                    }
+                    if ($sawDesk) {
+                        $out[] = $this->staffDuplicate($entry, $eid);
                     }
                 }
                 if ($staff > 0 || $extras !== []) {
@@ -117,13 +122,15 @@ final class ContactsMapper
             }
             $ownerUid = (string) ($group['owner'] ?? $group['ownerid'] ?? $group['uid'] ?? '');
             $ownerRef = $personByUid[$ownerUid] ?? null;
+            $nameMatch = null;
             if ($gkind === 'private' && $ownerRef === null) {
+                $nameMatch = $this->ownerFromGroupName($gname, $people);
                 $out[] = $this->item(
                     'contact_list',
                     'list:private:' . $gid,
                     ['source_id' => 'group:' . $gid, 'name' => $gname, 'list_type' => 'private', 'owner_uid' => $ownerUid],
                     'skip',
-                    [['severity' => 'warning', 'code' => 'owner_not_imported', 'field' => 'owner_ref', 'suggestion' => ['choices' => ['reassign', 'skip']]]],
+                    $this->pickOwnerIssues($nameMatch),
                 );
             }
             $memberKeys = [];
@@ -132,7 +139,7 @@ final class ContactsMapper
                 if ((string) ($entry['groupid'] ?? $entry['group_id'] ?? '') !== $gid) {
                     continue;
                 }
-                $eid = $this->entryId($entry);
+                $eid = $this->stableEntryId($entry, $gname);
                 $phones = $this->phones($entry, $numsByEntry);
                 $usable = [];
                 $notesBits = $this->noteBits($entry);
@@ -191,7 +198,8 @@ final class ContactsMapper
                     $scope = ($gkind === 'private' ? 'p:' . ($ownerRef ?? $ownerUid) : 'e:' . $gid)
                         . '|' . mb_strtolower($slice['name']) . '|' . $slice['primary_number'];
                     $status = 'new';
-                    if (isset($seenScope[$scope])) {
+                    $merged = isset($seenScope[$scope]);
+                    if ($merged) {
                         $issues[] = ['severity' => 'info', 'code' => 'merge', 'field' => 'name'];
                         $status = 'skip';
                     } else {
@@ -215,12 +223,16 @@ final class ContactsMapper
                         $payload['team_ref'] = $teamKey;
                         $issues[] = ['severity' => 'info', 'code' => 'team_named_group', 'field' => 'team_ref', 'suggestion' => ['team_ref' => $teamKey]];
                     }
-                    if ($gkind === 'private' && $ownerRef === null) {
+                    $ownerWaiting = $gkind === 'private' && $ownerRef === null && !$merged;
+                    if ($ownerWaiting) {
                         $status = 'skip';
-                        $issues[] = ['severity' => 'warning', 'code' => 'owner_not_imported', 'field' => 'owner_ref', 'suggestion' => ['choices' => ['reassign', 'skip']]];
+                        $payload['book_ref'] = 'list:private:' . $gid;
+                        foreach ($this->pickOwnerIssues($nameMatch) as $ownerIssue) {
+                            $issues[] = $ownerIssue;
+                        }
                     }
                     $out[] = $this->item('contact', $nk, $payload, $status, $issues);
-                    if ($status !== 'skip') {
+                    if ($status !== 'skip' || $ownerWaiting) {
                         $memberKeys[] = $nk;
                         $groupContacts[] = $nk;
                     }
@@ -279,6 +291,14 @@ final class ContactsMapper
                     'new',
                     [],
                 );
+            }
+            if ($gkind === 'private' && $ownerRef === null && !$flattenPrivate) {
+                foreach ($out as $i => $item) {
+                    if ($item['natural_key'] === 'list:private:' . $gid) {
+                        $out[$i]['payload']['member_keys'] = $memberKeys;
+                        $out[$i]['payload']['member_kind'] = 'contact';
+                    }
+                }
             }
             if ($gkind === 'private' && $flattenPrivate && $ownerRef !== null && $groupContacts !== []) {
                 $flatKey = 'list:private-flat:' . $ownerRef;
@@ -417,11 +437,16 @@ final class ContactsMapper
                 $extras = [];
                 foreach ($groupEntries as $entry) {
                     $eid = $this->entryId($entry);
+                    $sawDesk = false;
                     foreach ($this->phones($entry, $numsByEntry) as $phone) {
                         if ($phone['desk_linked'] || isset($extNumbers[$phone['number']])) {
+                            $sawDesk = true;
                             continue;
                         }
                         $extras[] = ['entry' => $entry, 'phone' => $phone, 'eid' => $eid];
+                    }
+                    if ($sawDesk) {
+                        $out[] = $this->staffDuplicate($entry, $eid);
                     }
                 }
                 $out[] = $this->item(
@@ -452,20 +477,12 @@ final class ContactsMapper
             }
             $ownerUid = (string) $bucket['owner'];
             $ownerRef = $personByUid[$ownerUid] ?? null;
-            $nameMatch = $this->ownerFromGroupName($gname, $people);
+            $nameMatch = $gkind === 'private' && $ownerRef === null ? $this->ownerFromGroupName($gname, $people) : null;
             $issuesList = [];
-            if ($gkind === 'private' && $ownerRef === null && $nameMatch !== null) {
-                $ownerRef = $nameMatch;
-                $issuesList[] = [
-                    'severity' => 'info',
-                    'code' => 'owner_name_match',
-                    'field' => 'owner_ref',
-                    'suggestion' => ['owner_ref' => $nameMatch],
-                ];
-            }
             $memberKeys = [];
+            $listKey = 'list:flat:' . md5($gid . '|' . mb_strtolower($gname) . '|' . $gkind);
             foreach ($groupEntries as $entry) {
-                $eid = $this->entryId($entry);
+                $eid = $this->stableEntryId($entry, $gname);
                 $phones = $this->phones($entry, $numsByEntry);
                 $usable = [];
                 $notesBits = $this->noteBits($entry);
@@ -475,22 +492,20 @@ final class ContactsMapper
                         $notesBits[] = 'Fax: ' . $phone['number'];
                         continue;
                     }
-                    if ($phone['desk_linked']) {
+                    if ($phone['desk_linked'] || isset($extNumbers[$phone['number']])) {
                         $staffLinked = true;
+                        if ($gkind === 'private') {
+                            $usable[] = $phone;
+                        }
                         continue;
                     }
                     $usable[] = $phone;
                 }
+                if ($staffLinked && $gkind !== 'private') {
+                    $out[] = $this->staffDuplicate($entry, $eid);
+                    continue;
+                }
                 if ($usable === []) {
-                    if ($staffLinked) {
-                        $out[] = $this->item(
-                            'contact',
-                            'contact:' . $eid,
-                            ['source_id' => $eid, 'name' => $this->entryName($entry), 'kind' => $gkind === 'private' ? 'private' : 'external'],
-                            'skip',
-                            [['severity' => 'info', 'code' => 'staff_duplicate', 'field' => 'primary_number']],
-                        );
-                    }
                     continue;
                 }
                 $mail = $this->firstEmail($entry, $mailsByEntry[$eid] ?? []);
@@ -512,7 +527,8 @@ final class ContactsMapper
                     $scope = ($gkind === 'private' ? 'p:' . ($ownerRef ?? $ownerUid) : 'e:' . $gid)
                         . '|' . mb_strtolower($slice['name']) . '|' . $slice['primary_number'];
                     $status = 'new';
-                    if (isset($seenScope[$scope])) {
+                    $merged = isset($seenScope[$scope]);
+                    if ($merged) {
                         $issues[] = ['severity' => 'info', 'code' => 'merge', 'field' => 'name'];
                         $status = 'skip';
                     } else {
@@ -536,17 +552,23 @@ final class ContactsMapper
                         $payload['team_ref'] = $teamKey;
                         $issues[] = ['severity' => 'info', 'code' => 'team_named_group', 'field' => 'team_ref', 'suggestion' => ['team_ref' => $teamKey]];
                     }
-                    if ($gkind === 'private' && $ownerRef === null) {
+                    $ownerWaiting = $gkind === 'private' && $ownerRef === null && !$merged;
+                    if ($ownerWaiting) {
                         $status = 'skip';
-                        $issues[] = ['severity' => 'warning', 'code' => 'owner_not_imported', 'field' => 'owner_ref', 'suggestion' => ['choices' => ['reassign', 'skip']]];
+                        $payload['book_ref'] = $listKey;
+                        foreach ($this->pickOwnerIssues($nameMatch) as $ownerIssue) {
+                            $issues[] = $ownerIssue;
+                        }
+                    }
+                    if ($gkind === 'private' && $staffLinked) {
+                        $issues[] = ['severity' => 'info', 'code' => 'number_matches_desk', 'field' => 'primary_number'];
                     }
                     $out[] = $this->item('contact', $nk, $payload, $status, $issues);
-                    if ($status !== 'skip') {
+                    if ($status !== 'skip' || $ownerWaiting) {
                         $memberKeys[] = $nk;
                     }
                 }
             }
-            $listKey = 'list:flat:' . md5($gid . '|' . mb_strtolower($gname) . '|' . $gkind);
             if ($gkind === 'external') {
                 $out[] = $this->item(
                     'contact_list',
@@ -585,6 +607,21 @@ final class ContactsMapper
                     'new',
                     $issuesList,
                 );
+            } elseif ($gkind === 'private' && $ownerRef === null && !$flattenPrivate) {
+                $out[] = $this->item(
+                    'contact_list',
+                    $listKey,
+                    [
+                        'source_id' => 'flat-group:' . $gid . ':' . $gname,
+                        'name' => $gname,
+                        'list_type' => 'private',
+                        'owner_uid' => $ownerUid,
+                        'member_keys' => $memberKeys,
+                        'member_kind' => 'contact',
+                    ],
+                    'skip',
+                    $this->pickOwnerIssues($nameMatch),
+                );
             }
         }
 
@@ -609,8 +646,8 @@ final class ContactsMapper
      */
     private function ownerFromGroupName(string $groupName, array $people): ?string
     {
-        $hay = mb_strtolower($groupName);
-        if ($hay === '') {
+        $groupTokens = $this->nameTokens($groupName);
+        if ($groupTokens === []) {
             return null;
         }
         $hits = [];
@@ -618,13 +655,14 @@ final class ContactsMapper
             if (($item['kind'] ?? '') !== 'person') {
                 continue;
             }
-            $nk = (string) $item['natural_key'];
-            $user = mb_strtolower(trim((string) ($item['payload']['username'] ?? '')));
-            $display = mb_strtolower(trim((string) ($item['payload']['display_name'] ?? '')));
-            if ($user !== '' && mb_strlen($user) >= 2 && str_contains($hay, $user)) {
-                $hits[$nk] = true;
+            $nk = (string) ($item['natural_key'] ?? '');
+            if ($nk === '') {
+                continue;
             }
-            if ($display !== '' && mb_strlen($display) >= 2 && str_contains($hay, $display)) {
+            $payload = is_array($item['payload'] ?? null) ? $item['payload'] : [];
+            $user = trim((string) ($payload['username'] ?? ''));
+            $display = trim((string) ($payload['display_name'] ?? ''));
+            if ($this->phraseTokens($groupTokens, $user) || $this->phraseTokens($groupTokens, $display)) {
                 $hits[$nk] = true;
             }
         }
@@ -633,6 +671,90 @@ final class ContactsMapper
         }
 
         return array_key_first($hits);
+    }
+
+    /**
+     * @param list<string> $groupTokens
+     */
+    private function phraseTokens(array $groupTokens, string $value): bool
+    {
+        if (mb_strlen($value) < 3) {
+            return false;
+        }
+        $needle = $this->nameTokens($value);
+        $n = count($needle);
+        $h = count($groupTokens);
+        if ($n === 0 || $n > $h) {
+            return false;
+        }
+        for ($i = 0; $i <= $h - $n; $i++) {
+            if (array_slice($groupTokens, $i, $n) === $needle) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function nameTokens(string $value): array
+    {
+        $parts = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($value));
+        if ($parts === false) {
+            return [];
+        }
+        $out = [];
+        foreach ($parts as $part) {
+            if ($part !== '') {
+                $out[] = $part;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function pickOwnerIssues(?string $nameMatch): array
+    {
+        $issues = [[
+            'severity' => 'warning',
+            'code' => 'owner_not_imported',
+            'field' => 'owner_ref',
+            'suggestion' => ['choices' => ['reassign', 'skip']],
+        ]];
+        if ($nameMatch !== null) {
+            $issues[] = [
+                'severity' => 'warning',
+                'code' => 'owner_name_match',
+                'field' => 'owner_ref',
+                'suggestion' => ['owner_ref' => $nameMatch],
+            ];
+        }
+
+        return $issues;
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     * @return array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}
+     */
+    private function staffDuplicate(array $entry, string $eid): array
+    {
+        return $this->item(
+            'contact',
+            'contact:staff:' . $eid,
+            [
+                'source_id' => $eid,
+                'name' => $this->entryName($entry),
+                'kind' => 'external',
+            ],
+            'skip',
+            [['severity' => 'info', 'code' => 'staff_duplicate', 'field' => 'primary_number']],
+        );
     }
 
     /**
@@ -782,6 +904,23 @@ final class ContactsMapper
         }
 
         return 3;
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     */
+    /**
+     * @param array<string, mixed> $entry
+     */
+    private function stableEntryId(array $entry, string $group): string
+    {
+        $eid = $this->entryId($entry);
+        if ($eid !== '') {
+            return $eid;
+        }
+        $phone = (string) ($entry['phone_1_number'] ?? $entry['number'] ?? '');
+
+        return 'row-' . substr(sha1($group . '|' . $this->entryName($entry) . '|' . $phone), 0, 12);
     }
 
     /**

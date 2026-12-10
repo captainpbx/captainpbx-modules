@@ -25,11 +25,15 @@ use CaptainPbx\CaptainCore\Notification\NotificationCenter;
 use CaptainPbx\CaptainCore\Notification\NotificationSeverity;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
 use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
+use CaptainPbx\Modules\CaptainImport\Map\HistoryDisk;
+use CaptainPbx\Modules\CaptainImport\Map\HistoryRetention;
 use CaptainPbx\Modules\Users\Rbac\RoleCatalog;
 use Throwable;
 
 final class ImportApplyService
 {
+    use ClaimsStep;
+
     public function __construct(
         private readonly RecordsFactory $factory,
         private readonly CurrentTenant $current,
@@ -57,8 +61,11 @@ final class ImportApplyService
             throw new NotFoundException('Import job not found');
         }
         $ctx = TenantContext::forTenant((string) ($job['tenant_id'] ?? $ctx->tenantId()));
-        $refs = $this->refsFromLedger($ctx, $jobId, $stepKey);
-        foreach ($this->includedItems($ctx, $jobId, $stepKey) as $row) {
+        if ($stepKey === 'contacts') {
+            $this->inheritBookOwners($ctx, $jobId);
+        }
+        $refs = $this->refsFromLedger($ctx, $jobId, '');
+        foreach ($this->openItems($ctx, $jobId, $stepKey) as $row) {
             if ($refs->get((string) $row['natural_key']) === null) {
                 $refs->put((string) $row['natural_key'], 'pending');
             }
@@ -66,10 +73,11 @@ final class ImportApplyService
                 $refs->put((string) $row['source_key'], 'pending');
             }
         }
+        $this->blockUnresolved($ctx, $jobId, $stepKey, $refs);
         $blockers = 0;
         $out = [];
         $seenEmails = [];
-        foreach ($this->includedItems($ctx, $jobId, $stepKey) as $row) {
+        foreach ($this->openItems($ctx, $jobId, $stepKey) as $row) {
             $record = $this->record($row);
             $target = $this->targets->get((string) $row['kind']);
             $issues = [];
@@ -149,6 +157,11 @@ final class ImportApplyService
         }
         $scope = $ctx->tenantId() . ':' . $jobId . ':' . $stepKey;
         $schedule = $this->jobRepo->ensureSchedule($type, $scope);
+        foreach ($this->factory->tenant('captainimport_steps', $ctx)->where(['job_id' => $jobId, 'step_key' => $stepKey]) as $step) {
+            $this->factory->tenant('captainimport_steps', $ctx)->update((string) $step['id'], [
+                'status' => 'queued',
+            ]);
+        }
         $run = $this->jobRepo->createRun($schedule);
         $this->queue->push([
             'run_id' => (string) $run['id'],
@@ -157,13 +170,54 @@ final class ImportApplyService
             'scope_key' => $scope,
             'timeout_seconds' => $type->timeoutSeconds,
         ]);
-        foreach ($this->factory->tenant('captainimport_steps', $ctx)->where(['job_id' => $jobId, 'step_key' => $stepKey]) as $step) {
+
+        return ['run_id' => (string) $run['id']];
+    }
+
+    /**
+     * @return array{run_id: string|null, steps: int}
+     */
+    public function enqueueUndoAll(string $jobId): array
+    {
+        $ctx = $this->current->requireTenant();
+        $job = $this->factory->tenant('captainimport_jobs', $ctx)->find($jobId);
+        if ($job === null) {
+            throw new NotFoundException('Import job not found');
+        }
+        $targets = [];
+        foreach ($this->factory->tenant('captainimport_steps', $ctx)->where(['job_id' => $jobId]) as $step) {
+            $status = (string) $step['status'];
+            if (in_array($status, ['running', 'queued'], true)) {
+                throw new ConflictException('An apply is already running for this import');
+            }
+            if (in_array($status, ['done', 'done_with_errors', 'undoing'], true)) {
+                $targets[] = $step;
+            }
+        }
+        if ($targets === []) {
+            return ['run_id' => null, 'steps' => 0];
+        }
+        foreach ($targets as $step) {
             $this->factory->tenant('captainimport_steps', $ctx)->update((string) $step['id'], [
                 'status' => 'queued',
             ]);
         }
+        $type = $this->types->get('captainimport.undo');
+        if ($type === null) {
+            throw new \RuntimeException('undo_job_missing');
+        }
+        $scope = $ctx->tenantId() . ':' . $jobId . ':*';
+        $schedule = $this->jobRepo->ensureSchedule($type, $scope);
+        $run = $this->jobRepo->createRun($schedule);
+        $this->queue->push([
+            'run_id' => (string) $run['id'],
+            'schedule_id' => (string) $schedule['id'],
+            'type_id' => $type->id,
+            'scope_key' => $scope,
+            'timeout_seconds' => $type->timeoutSeconds,
+        ]);
 
-        return ['run_id' => (string) $run['id']];
+        return ['run_id' => (string) $run['id'], 'steps' => count($targets)];
     }
 
     public function apply(string $scopeKey): string
@@ -172,18 +226,39 @@ final class ImportApplyService
         if (count($parts) < 3) {
             return 'noop';
         }
-        $ctx = $this->auth->bindApproved(TenantContext::forTenant($parts[0]), $parts[1], $parts[2]);
         $jobId = $parts[1];
         $stepKey = $parts[2];
+        $ctx = TenantContext::forTenant($parts[0]);
+        if (!$this->claimStep($ctx, $jobId, $stepKey)) {
+            return 'noop';
+        }
+        $ctx = $this->auth->bindApproved($ctx, $jobId, $stepKey);
         if ($this->otherStepRunning($ctx, $jobId, $stepKey)) {
             throw new ConflictException('An apply is already running for this import');
         }
+        if ($stepKey === 'contacts') {
+            $this->inheritBookOwners($ctx, $jobId);
+        }
+        $check = $this->validateStep($jobId, $stepKey);
+        if ((int) ($check['blockers'] ?? 0) > 0) {
+            $this->markStep($ctx, $jobId, $stepKey, 'review', 0, (int) $check['blockers'], 'apply_blocked');
+
+            return 'blocked=' . (string) $check['blockers'];
+        }
         $items = $this->includedItems($ctx, $jobId, $stepKey);
+        if (WizardSteps::isHistory($stepKey) && $this->diskLow()) {
+            $this->pauseForDisk($ctx, $jobId, $stepKey, count($items));
+
+            return 'paused=0';
+        }
         $this->markStep($ctx, $jobId, $stepKey, 'running', 0, count($items));
         $refs = $this->refsFromLedger($ctx, $jobId, $stepKey);
         $errors = 0;
         $touched = [];
         $byKind = [];
+        $started = microtime(true);
+        $seen = 0;
+        $bytes = 0;
         foreach ($items as $row) {
             $byKind[(string) $row['kind']][] = $row;
         }
@@ -194,7 +269,13 @@ final class ImportApplyService
                     continue;
                 }
                 usort($byKind[$kind], static fn (array $a, array $b): int => strcmp((string) $a['order_key'], (string) $b['order_key']));
+                $batch = in_array($kind, ['vm_message', 'vm_greeting', 'recording_item'], true) ? 200 : 500;
                 foreach ($byKind[$kind] as $row) {
+                    if (WizardSteps::isHistory($stepKey) && $seen > 0 && $seen % $batch === 0 && $this->diskLow()) {
+                        $this->pauseForDisk($ctx, $jobId, $stepKey, count($items));
+
+                        return 'paused=' . $seen;
+                    }
                     $touched[$kind] = $target;
                     try {
                         if (!$this->applyItem($ctx, $jobId, $stepKey, $row, $target, $refs)) {
@@ -207,8 +288,13 @@ final class ImportApplyService
                             'issues_json' => json_encode($this->issuesFromThrowable($e), JSON_THROW_ON_ERROR),
                         ]);
                     }
-                    $this->bumpProgress($ctx, $jobId, $stepKey);
+                    $seen++;
+                    $bytes += (int) ($this->record($row)['bytes'] ?? 0);
+                    $this->bumpProgress($ctx, $jobId, $stepKey, $seen, count($items), $bytes, $started);
                 }
+            }
+            if (in_array($stepKey, ['handling', 'inbound'], true)) {
+                $errors += $this->linkPass($ctx, $jobId, $stepKey, $refs);
             }
             foreach ($touched as $target) {
                 $target->finish($ctx);
@@ -278,6 +364,8 @@ final class ImportApplyService
         $decision = $decisions[(string) $row['source_key']] ?? [];
         $mode = $this->decisions->mode($decision);
         $hash = (string) ($row['payload_hash'] ?? '');
+        $decisionChanges = ($decision['destination_type'] ?? '') !== '' || ($decision['number'] ?? '') !== '';
+        if (!$decisionChanges) {
         foreach ($this->factory->tenant('captainimport_ledger', $ctx)->where([
             'job_id' => $jobId,
             'step_key' => $stepKey,
@@ -287,11 +375,13 @@ final class ImportApplyService
                 $id = (string) ($ledger['captain_id'] ?? '');
                 if ($id !== '') {
                     $refs->put((string) $row['natural_key'], $id);
+                    $refs->put((string) $row['source_key'], $id);
                 }
                 $this->factory->tenant('captainimport_items', $ctx)->update((string) $row['id'], ['status' => 'done']);
 
                 return true;
             }
+        }
         }
         if ($mode === ImportMode::Skip) {
             $this->factory->tenant('captainimport_items', $ctx)->update((string) $row['id'], ['status' => 'skipped']);
@@ -309,6 +399,7 @@ final class ImportApplyService
         $outcome = $target->upsert($ctx, $record, $mode, $refs);
         if ($outcome->id !== '') {
             $refs->put((string) $row['natural_key'], $outcome->id);
+            $refs->put((string) $row['source_key'], $outcome->id);
         }
         $this->factory->tenant('captainimport_ledger', $ctx)->insert([
             'job_id' => $jobId,
@@ -324,6 +415,166 @@ final class ImportApplyService
         $this->factory->tenant('captainimport_items', $ctx)->update((string) $row['id'], ['status' => $status]);
 
         return true;
+    }
+
+    private function linkPass(TenantContext $ctx, string $jobId, string $stepKey, ImportRefs $refs): int
+    {
+        $errors = 0;
+        $rows = $this->includedItems($ctx, $jobId, $stepKey);
+        if ($stepKey === 'handling') {
+            foreach ($this->factory->tenant('captainimport_items', $ctx)->where(['job_id' => $jobId, 'step_key' => 'sounds']) as $row) {
+                if ((string) ($row['kind'] ?? '') === 'announcement' && (string) ($row['status'] ?? '') !== 'skip') {
+                    $rows[] = $row;
+                }
+            }
+        }
+        foreach ($rows as $row) {
+            $target = $this->targets->get((string) $row['kind']);
+            if ($target === null || !method_exists($target, 'linkDeferred')) {
+                continue;
+            }
+            $record = $this->record($row);
+            $id = (string) ($refs->get((string) $row['natural_key']) ?? '');
+            if ($id === '' || $id === 'pending') {
+                $id = (string) ($refs->get((string) $row['source_key']) ?? '');
+            }
+            $issue = $target->linkDeferred($ctx, $id, $record, $refs);
+            if ($issue instanceof ImportIssue) {
+                $coded = $issue->toArray();
+                $dest = in_array((string) ($coded['code'] ?? ''), ['dest_unresolved', 'dest_unmapped', 'missing_extension'], true);
+                if (!$dest) {
+                    $errors++;
+                }
+                $this->factory->tenant('captainimport_items', $ctx)->update((string) $row['id'], [
+                    'status' => $dest ? 'blocked' : 'failed',
+                    'issues_json' => json_encode([$coded], JSON_THROW_ON_ERROR),
+                ]);
+            }
+        }
+
+        return $errors;
+    }
+
+    private function inheritBookOwners(TenantContext $ctx, string $jobId): void
+    {
+        $decisions = $this->decisions->all($jobId);
+        $items = $this->factory->tenant('captainimport_items', $ctx)->where(['job_id' => $jobId, 'step_key' => 'contacts']);
+        $byNatural = [];
+        foreach ($items as $item) {
+            $byNatural[(string) $item['natural_key']] = $item;
+        }
+        foreach ($items as $item) {
+            if ((string) ($item['kind'] ?? '') !== 'contact_list') {
+                continue;
+            }
+            $decision = $decisions[(string) ($item['source_key'] ?? '')] ?? [];
+            $owner = trim((string) ($decision['owner_ref'] ?? ''));
+            if ($owner === '' || (array_key_exists('include', $decision) && !$decision['include'])) {
+                continue;
+            }
+            $payload = $this->secrets->decrypt(isset($item['payload_enc']) ? (string) $item['payload_enc'] : null);
+            foreach ((array) ($payload['member_keys'] ?? []) as $key) {
+                $member = $byNatural[(string) $key] ?? null;
+                if ($member === null || (string) ($member['kind'] ?? '') !== 'contact') {
+                    continue;
+                }
+                $source = trim((string) ($member['source_key'] ?? ''));
+                if ($source === '') {
+                    continue;
+                }
+                $existing = $decisions[$source] ?? [];
+                if (trim((string) ($existing['owner_ref'] ?? '')) !== '') {
+                    continue;
+                }
+                $patch = array_merge($existing, ['include' => true, 'owner_ref' => $owner]);
+                $this->decisions->save($jobId, $source, $patch);
+                $decisions[$source] = $patch;
+            }
+        }
+    }
+
+    private function blockUnresolved(TenantContext $ctx, string $jobId, string $stepKey, ImportRefs $refs): void
+    {
+        if (!in_array($stepKey, ['handling', 'inbound'], true)) {
+            return;
+        }
+        foreach ($this->openItems($ctx, $jobId, $stepKey) as $row) {
+            $record = $this->record($row);
+            $issues = array_values(array_filter(
+                $this->decodeList($row['issues_json'] ?? null),
+                static fn (array $issue): bool => !in_array((string) ($issue['code'] ?? ''), ['dest_unresolved', 'missing_extension'], true)
+                    || !in_array((string) ($issue['field'] ?? ''), ['destination', 'schedule_ref'], true),
+            ));
+            if (empty($record['operator_destination'])) {
+                $missing = $this->unresolvedRef($record, $refs);
+                if ($missing !== null) {
+                    $schedule = str_starts_with($missing, 'schedule:');
+                    $issues[] = [
+                        'severity' => 'blocker',
+                        'code' => $schedule ? 'missing_extension' : 'dest_unresolved',
+                        'field' => $schedule ? 'schedule_ref' : 'destination',
+                        'message_params' => [
+                            'kind' => (string) ($row['kind'] ?? ''),
+                            'code' => $schedule ? 'missing_extension' : 'dest_unresolved',
+                            'ref' => $missing,
+                        ],
+                        'suggestion' => ['picker' => true, 'choices' => ['skip']],
+                    ];
+                }
+            }
+            $blocked = false;
+            foreach ($issues as $issue) {
+                if (($issue['severity'] ?? '') === ImportIssue::BLOCKER) {
+                    $blocked = true;
+                    break;
+                }
+            }
+            $status = (string) ($row['status'] ?? '');
+            if ($blocked && in_array($status, ['new', 'blocked', ''], true)) {
+                $status = 'blocked';
+            } elseif (!$blocked && $status === 'blocked') {
+                $status = 'new';
+            }
+            $this->factory->tenant('captainimport_items', $ctx)->update((string) $row['id'], [
+                'status' => $status,
+                'issues_json' => json_encode($issues, JSON_THROW_ON_ERROR),
+            ]);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     */
+    private function unresolvedRef(array $record, ImportRefs $refs): ?string
+    {
+        $refsToCheck = [];
+        foreach (['dest_ref', 'dest_timeout_ref', 'dest_key_ref', 'open_destination_ref', 'closed_destination_ref', 'schedule_ref'] as $key) {
+            $ref = trim((string) ($record[$key] ?? ''));
+            if ($ref !== '') {
+                $refsToCheck[] = $ref;
+            }
+        }
+        $nodes = $record['nodes'] ?? [];
+        if (is_array($nodes)) {
+            foreach ($nodes as $node) {
+                if (!is_array($node)) {
+                    continue;
+                }
+                $config = is_array($node['config'] ?? null) ? $node['config'] : [];
+                $ref = trim((string) ($config['dest_ref'] ?? ''));
+                if ($ref !== '') {
+                    $refsToCheck[] = $ref;
+                }
+            }
+        }
+        foreach ($refsToCheck as $ref) {
+            $got = $refs->get($ref);
+            if ($got === null || $got === '') {
+                return $ref;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -361,9 +612,55 @@ final class ImportApplyService
         if (($decision['owner_ref'] ?? '') !== '') {
             $payload['owner_ref'] = (string) $decision['owner_ref'];
         }
+        if (($decision['destination_type'] ?? '') !== '') {
+            $payload['operator_destination'] = true;
+            $payload['destination_type'] = (string) $decision['destination_type'];
+            $payload['destination_id'] = (string) ($decision['destination_id'] ?? '');
+            $payload['dest_blocked'] = false;
+            $payload['dest_deferred'] = false;
+        }
+        if (($decision['number'] ?? '') !== '') {
+            $kind = (string) ($row['kind'] ?? '');
+            if (in_array($kind, ['ringgroup', 'page', 'extension'], true)) {
+                $payload['extension'] = (string) $decision['number'];
+            }
+            if (in_array($kind, ['queue', 'conference'], true)) {
+                $payload['number'] = (string) $decision['number'];
+            }
+            if ($kind === 'feature_code') {
+                $payload['pattern'] = (string) $decision['number'];
+            }
+        }
         unset($payload['not_in_backup']);
 
         return $payload;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    /**
+     * Rows the check still has to count. A previous check may have marked them blocked;
+     * those stay in the count so a second check does not drop to zero.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function openItems(TenantContext $ctx, string $jobId, string $stepKey): array
+    {
+        $decisions = $this->decisions->all($jobId);
+        $out = [];
+        foreach ($this->factory->tenant('captainimport_items', $ctx)->where(['job_id' => $jobId, 'step_key' => $stepKey]) as $row) {
+            $decision = $decisions[(string) $row['source_key']] ?? [];
+            if (array_key_exists('include', $decision) && !$decision['include']) {
+                continue;
+            }
+            if ((string) ($row['status'] ?? '') === 'skip') {
+                continue;
+            }
+            $out[] = $row;
+        }
+
+        return $out;
     }
 
     /**
@@ -460,13 +757,48 @@ final class ImportApplyService
         }
     }
 
-    private function bumpProgress(TenantContext $ctx, string $jobId, string $key): void
+    private function bumpProgress(TenantContext $ctx, string $jobId, string $key, int $done = 0, int $total = 0, int $bytes = 0, float $started = 0): void
     {
-        foreach ($this->factory->tenant('captainimport_steps', $ctx)->where(['job_id' => $jobId, 'step_key' => $key]) as $step) {
-            $this->factory->tenant('captainimport_steps', $ctx)->update((string) $step['id'], [
-                'progress_done' => (int) ($step['progress_done'] ?? 0) + 1,
-            ]);
+        $eta = null;
+        if ($started > 0 && $done > 0 && $total > $done) {
+            $eta = (int) round(($total - $done) * ((microtime(true) - $started) / $done));
         }
+        foreach ($this->factory->tenant('captainimport_steps', $ctx)->where(['job_id' => $jobId, 'step_key' => $key]) as $step) {
+            $patch = [
+                'progress_done' => $done > 0 ? $done : (int) ($step['progress_done'] ?? 0) + 1,
+            ];
+            if (WizardSteps::isHistory($key)) {
+                $patch['bytes_done'] = $bytes;
+                $patch['message_params'] = json_encode(['eta_seconds' => $eta], JSON_THROW_ON_ERROR);
+            }
+            $this->factory->tenant('captainimport_steps', $ctx)->update((string) $step['id'], $patch);
+        }
+    }
+
+    private function diskLow(): bool
+    {
+        $root = getenv('CAPTAIN_DATADIR');
+        $path = is_string($root) && $root !== '' ? $root : '/var/lib/captainpbx';
+
+        return HistoryDisk::belowMargin(@disk_free_space($path));
+    }
+
+    private function pauseForDisk(TenantContext $ctx, string $jobId, string $stepKey, int $total): void
+    {
+        $this->markStep($ctx, $jobId, $stepKey, 'paused', 0, $total, 'disk_low');
+        $this->notifications->publish(
+            'Import paused',
+            'Call history needs more free disk before it can continue. Free some space, then resume the step.',
+            NotificationSeverity::Warning,
+            'captainimport',
+            null,
+            $ctx->tenantId(),
+            'captainimport',
+            'captainimport:disk:' . $jobId . ':' . $stepKey,
+            false,
+            null,
+            ['href' => '/captain-import?job=' . $jobId],
+        );
     }
 
     /**
@@ -578,6 +910,15 @@ final class ImportApplyService
                 'needed' => $neededDev,
                 'allowed' => (int) $license['max_devices'],
             ]);
+        }
+        if (WizardSteps::isHistory($stepKey)) {
+            $records = [];
+            foreach ($included as $row) {
+                $record = $this->record($row);
+                $record['kind'] = (string) $row['kind'];
+                $records[] = $record;
+            }
+            array_push($issues, ...HistoryRetention::forRecords($license, $records, $stepKey));
         }
 
         return $issues;

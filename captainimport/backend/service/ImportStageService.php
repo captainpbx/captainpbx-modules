@@ -10,6 +10,7 @@ use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
 use CaptainPbx\CaptainCore\Http\NotFoundException;
 use CaptainPbx\Modules\CaptainImport\Ingest\ArchiveClassifier;
 use CaptainPbx\Modules\CaptainImport\Ingest\ChunkedUploadStore;
+use CaptainPbx\Modules\CaptainImport\Ingest\MediaCatalog;
 use CaptainPbx\Modules\CaptainImport\Ingest\ImportPaths;
 use CaptainPbx\Modules\CaptainImport\Ingest\StreamingTarReader;
 use CaptainPbx\Modules\CaptainImport\Source\ModuleJsonStager;
@@ -19,6 +20,8 @@ use Throwable;
 
 final class ImportStageService
 {
+    use ClaimsStep;
+
     public function __construct(
         private readonly RecordsFactory $factory,
         private readonly ImportPaths $paths,
@@ -28,6 +31,7 @@ final class ImportStageService
         private readonly StagingDatabase $staging,
         private readonly ModuleJsonStager $json,
         private readonly SqlDumpReader $sql,
+        private readonly MediaCatalog $media = new MediaCatalog(),
     ) {
     }
 
@@ -44,6 +48,9 @@ final class ImportStageService
             throw new NotFoundException('Import job not found');
         }
         $ctx = TenantContext::forTenant((string) ($job['tenant_id'] ?? $hint->tenantId()));
+        if (!$this->claimStep($ctx, $jobId, 'stage')) {
+            return 'noop';
+        }
 
         return $this->stage($ctx, $jobId, $job);
     }
@@ -72,7 +79,22 @@ final class ImportStageService
         }
         $pdo = $this->staging->open($file);
         $n = 0;
-        $tmpSql = $this->paths->jobDir($jobId) . '/devices.sql';
+        $jobDir = $this->paths->jobDir($jobId);
+        $indexPath = $jobDir . '/media-index.json';
+        $index = [];
+        if (is_file($indexPath)) {
+            $decoded = json_decode((string) file_get_contents($indexPath), true);
+            if (is_array($decoded)) {
+                $index = $decoded;
+            }
+        }
+        $byArchive = [];
+        foreach ($index as $i => $entry) {
+            if (is_array($entry) && isset($entry['archive'])) {
+                $byArchive[(string) $entry['archive']] = $i;
+            }
+        }
+        $tmpSql = $jobDir . '/devices.sql';
         $this->json->resetSkipped();
         try {
             foreach ($this->tar->entries($real) as $entry) {
@@ -83,6 +105,14 @@ final class ImportStageService
                 $name = preg_replace('#^\./+#', '', $name) ?? $name;
                 $kind = $this->classifier->classify($name);
                 if ($kind === 'nested_backup' || $kind === 'custom_tree') {
+                    continue;
+                }
+                if ($kind === 'sound' || $kind === 'moh') {
+                    $this->extractMedia($jobDir, $name, $entry, $index, $byArchive);
+                    continue;
+                }
+                if ($kind === 'vm' || $kind === 'recording' || ($kind === 'cdr_db' && (str_contains($name, 'cdr_dump') || str_ends_with($name, 'cdr.sql') || str_ends_with($name, 'cdr.sql.gz')))) {
+                    $this->extractHistory($jobDir, $name, $entry);
                     continue;
                 }
                 if (str_contains($name, '/modulejson/') || str_starts_with($name, 'modulejson/')) {
@@ -98,6 +128,7 @@ final class ImportStageService
                     }
                     ($entry['readTo'])($fh);
                     fclose($fh);
+                    $this->seal($tmpSql);
                 }
             }
             if (is_file($tmpSql)) {
@@ -107,6 +138,12 @@ final class ImportStageService
                 }
             }
             $pdo->exec('PRAGMA wal_checkpoint(TRUNCATE)');
+            file_put_contents($indexPath, json_encode(array_values($index), JSON_THROW_ON_ERROR));
+            $this->seal($indexPath);
+            $this->seal($file);
+            if (is_file($tmpSql)) {
+                $this->seal($tmpSql);
+            }
             $this->markStep($ctx, $jobId, 'stage', 'done', $n, null, [
                 'objects' => $n,
                 'tables' => $this->staging->counts($pdo),
@@ -117,6 +154,71 @@ final class ImportStageService
         } catch (Throwable $e) {
             $this->markStep($ctx, $jobId, 'stage', 'failed', $n, $e->getMessage());
             throw $e;
+        }
+    }
+
+    /**
+     * @param array{name: string, size: int, type: string, read: callable(): string, readTo: callable(resource): void} $entry
+     * @param list<array<string, mixed>> $index
+     * @param array<string, int> $byArchive
+     */
+    private function extractMedia(string $jobDir, string $name, array $entry, array &$index, array &$byArchive): void
+    {
+        $desc = $this->media->describe($name);
+        if ($desc === null) {
+            return;
+        }
+        $i = $byArchive[$desc['archive']] ?? null;
+        if ($i === null) {
+            $index[] = $desc;
+            $i = array_key_last($index);
+            $byArchive[$desc['archive']] = $i;
+        }
+        if (!$this->media->customerFile($desc)) {
+            return;
+        }
+        $dest = $jobDir . '/media/' . $desc['rel'];
+        $parent = dirname($dest);
+        if (!is_dir($parent) && !mkdir($parent, 0700, true) && !is_dir($parent)) {
+            return;
+        }
+        $fh = fopen($dest, 'wb');
+        if ($fh === false) {
+            return;
+        }
+        ($entry['readTo'])($fh);
+        fclose($fh);
+        $this->seal($dest);
+        $index[$i]['local'] = $dest;
+    }
+
+    /**
+     * @param array{name: string, size: int, type: string, read: callable(): string, readTo: callable(resource): void} $entry
+     */
+    private function extractHistory(string $jobDir, string $name, array $entry): void
+    {
+        $rel = ltrim(str_replace('\\', '/', $name), '/');
+        if ($rel === '' || str_contains($rel, '..')) {
+            return;
+        }
+        $dest = $jobDir . '/history/' . $rel;
+        $parent = dirname($dest);
+        if (!is_dir($parent) && !mkdir($parent, 0700, true) && !is_dir($parent)) {
+            return;
+        }
+        $fh = fopen($dest, 'wb');
+        if ($fh === false) {
+            return;
+        }
+        ($entry['readTo'])($fh);
+        fclose($fh);
+        $this->seal($dest);
+    }
+
+    private function seal(string $path): void
+    {
+        if (is_file($path) && !is_link($path)) {
+            @chmod($path, 0640);
         }
     }
 

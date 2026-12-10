@@ -30,8 +30,9 @@ final class ImportJobTypeProvider implements JobTypeProvider
                 defaultSchedule: 'every:1h',
                 timeoutSeconds: 14400,
                 platformOnly: true,
-                skipIfRunning: false,
+                skipIfRunning: true,
                 autoSchedule: false,
+                manualOnly: true,
             );
         }
         $out[] = new JobType(

@@ -24,6 +24,8 @@ use Throwable;
 
 final class ImportScanService
 {
+    use ClaimsStep;
+
     public function __construct(
         private readonly RecordsFactory $factory,
         private readonly CurrentTenant $current,
@@ -90,6 +92,9 @@ final class ImportScanService
             'source_label' => $label,
             'current_step' => 'source',
         ]);
+        foreach ($this->factory->tenant('captainimport_steps', $ctx)->where(['job_id' => $jobId, 'step_key' => 'found']) as $step) {
+            $this->factory->tenant('captainimport_steps', $ctx)->update((string) $step['id'], ['status' => 'queued']);
+        }
         $run = $this->jobRepo->createRun($schedule);
         $this->queue->push([
             'run_id' => (string) $run['id'],
@@ -113,6 +118,9 @@ final class ImportScanService
         }
         $ctx = TenantContext::forTenant($parts[0]);
         $jobId = $parts[1];
+        if (!$this->claimStep($ctx, $jobId, 'found')) {
+            return 'noop';
+        }
         try {
             $jobs = $this->factory->tenant('captainimport_jobs', $ctx);
             $row = $jobs->find($jobId);
@@ -148,6 +156,32 @@ final class ImportScanService
                 }
             }
             $detected = $this->detector->detect($real);
+            $media = is_array($detected['media'] ?? null) ? $detected['media'] : [];
+            unset($detected['media']);
+            $sound = 0;
+            $mohCustomer = 0;
+            $mohStock = 0;
+            foreach ($media as $entry) {
+                if (!is_array($entry)) {
+                    continue;
+                }
+                if (($entry['kind'] ?? '') === 'sound' && empty($entry['skip'])) {
+                    $sound++;
+                } elseif (($entry['kind'] ?? '') === 'moh' && empty($entry['skip'])) {
+                    if (!empty($entry['stock'])) {
+                        $mohStock++;
+                    } else {
+                        $mohCustomer++;
+                    }
+                }
+            }
+            $detected['media_counts'] = [
+                'sound' => $sound,
+                'moh_customer' => $mohCustomer,
+                'moh_stock' => $mohStock,
+            ];
+            $index = $this->paths->jobDir($jobId) . '/media-index.json';
+            file_put_contents($index, json_encode(array_values($media), JSON_THROW_ON_ERROR));
             $jobs->update($jobId, [
                 'detected_json' => json_encode($detected, JSON_THROW_ON_ERROR),
                 'current_step' => 'found',
@@ -178,19 +212,29 @@ final class ImportScanService
     private function failFound(TenantContext $ctx, string $jobId, Throwable $e): void
     {
         try {
+            $incomplete = $e->getMessage() === 'truncated_archive';
+            $error = $incomplete
+                ? 'The backup file is incomplete. Copy it again and check its size.'
+                : $e->getMessage();
+            $this->factory->tenant('captainimport_jobs', $ctx)->update($jobId, [
+                'status' => 'failed',
+                'current_step' => 'found',
+            ]);
             $steps = $this->factory->tenant('captainimport_steps', $ctx);
             foreach ($steps->where(['job_id' => $jobId]) as $step) {
                 if ((string) $step['step_key'] === 'found') {
                     $steps->update((string) $step['id'], [
                         'status' => 'failed',
-                        'error' => $e->getMessage(),
+                        'error' => $error,
                         'finished_at' => date('Y-m-d H:i:s'),
                     ]);
                 }
             }
             $this->notifications->publish(
                 'Import scan failed',
-                'The backup could not be classified. Open Captain Import to see the error and try again.',
+                $incomplete
+                    ? $error
+                    : 'The backup could not be classified. Open Captain Import to see the error and try again.',
                 NotificationSeverity::Warning,
                 'captainimport',
                 null,
@@ -217,6 +261,17 @@ final class ImportScanService
         return false;
     }
 
+    private function stageSettled(TenantContext $ctx, string $jobId): bool
+    {
+        foreach ($this->factory->tenant('captainimport_steps', $ctx)->where(['job_id' => $jobId, 'step_key' => 'stage']) as $step) {
+            if (in_array((string) $step['status'], ['queued', 'running', 'done'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function enqueueStage(TenantContext $ctx, string $jobId): void
     {
         $type = $this->types->get('captainimport.stage');
@@ -225,6 +280,13 @@ final class ImportScanService
         }
         $scope = $ctx->tenantId() . ':' . $jobId;
         $schedule = $this->jobRepo->ensureSchedule($type, $scope);
+        if ($this->activeScan((string) $schedule['id']) || $this->stageSettled($ctx, $jobId)) {
+            return;
+        }
+        $steps = $this->factory->tenant('captainimport_steps', $ctx);
+        foreach ($steps->where(['job_id' => $jobId, 'step_key' => 'stage']) as $step) {
+            $steps->update((string) $step['id'], ['status' => 'queued']);
+        }
         $run = $this->jobRepo->createRun($schedule);
         $this->queue->push([
             'run_id' => (string) $run['id'],
@@ -233,9 +295,5 @@ final class ImportScanService
             'scope_key' => $scope,
             'timeout_seconds' => $type->timeoutSeconds,
         ]);
-        $steps = $this->factory->tenant('captainimport_steps', $ctx);
-        foreach ($steps->where(['job_id' => $jobId, 'step_key' => 'stage']) as $step) {
-            $steps->update((string) $step['id'], ['status' => 'queued']);
-        }
     }
 }

@@ -38,6 +38,28 @@
   font-size: 0.9rem;
 }
 
+.captainimport-ssh {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 40rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-surface);
+}
+
+.captainimport-ssh h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.captainimport-ssh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .captainimport-identity {
   display: flex;
   flex-direction: column;
@@ -60,6 +82,26 @@
 .captainimport-preview-empty {
   margin: 0;
   color: var(--captain-color-muted);
+}
+
+.captainimport-golive {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 46rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-surface);
+}
+
+.captainimport-golive h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.captainimport-golive input {
+  accent-color: var(--captain-color-accent);
 }
 
 .captainimport-actions {

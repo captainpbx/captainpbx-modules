@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CaptainPbx\Modules\CaptainImport\Source;
 
 use CaptainPbx\Modules\CaptainImport\Ingest\ArchiveClassifier;
+use CaptainPbx\Modules\CaptainImport\Ingest\MediaCatalog;
 use CaptainPbx\Modules\CaptainImport\Ingest\StreamingTarReader;
 
 final class FormatDetector
@@ -12,6 +13,7 @@ final class FormatDetector
     public function __construct(
         private readonly StreamingTarReader $tar,
         private readonly ArchiveClassifier $classifier,
+        private readonly MediaCatalog $media = new MediaCatalog(),
     ) {
     }
 
@@ -22,6 +24,7 @@ final class FormatDetector
     {
         $classes = [];
         $modules = [];
+        $media = [];
         $hasMeta = false;
         $hasMysql = false;
         $sourceVersion = null;
@@ -41,6 +44,11 @@ final class FormatDetector
                 $hasMysql = true;
             } elseif ($class === 'config_json') {
                 $modules[] = basename($entry['name'], '.json');
+            } elseif ($class === 'sound' || $class === 'moh') {
+                $described = $this->media->describe((string) $entry['name']);
+                if ($described !== null) {
+                    $media[] = $described;
+                }
             }
         }
         $format = 'unknown';
@@ -56,6 +64,7 @@ final class FormatDetector
             'archive_bytes' => $bytes,
             'classes' => $classes,
             'modules' => $modules,
+            'media' => $media,
             'skipped' => $this->tar->skipped(),
         ];
     }

@@ -50,7 +50,6 @@ final class ModuleJsonStager
         ],
         'findmefollow' => [
             'findmefollow' => 'findmefollow',
-            'tables' => 'findmefollow',
         ],
         'contactmanager' => [
             'contactmanager_groups' => 'contactmanager_groups',
@@ -67,6 +66,7 @@ final class ModuleJsonStager
         ],
         'announcement' => [
             'announcement' => 'announcement',
+            'data' => 'announcement',
         ],
         'music' => [
             'music' => 'music',
@@ -75,7 +75,6 @@ final class ModuleJsonStager
         'queues' => [
             'queues_config' => 'queues_config',
             'queues_details' => 'queues_details',
-            'tables' => 'queues_config',
         ],
         'ringgroups' => [
             'ringgroups' => 'ringgroups',
@@ -93,11 +92,11 @@ final class ModuleJsonStager
         ],
         'timeconditions' => [
             'timeconditions' => 'timeconditions',
-            'tables' => 'timeconditions',
+            'timegroups_groups' => 'timegroups_groups',
+            'timegroups_details' => 'timegroups_details',
         ],
         'daynight' => [
             'daynight' => 'daynight',
-            'tables' => 'daynight',
         ],
         'conferences' => [
             'meetme' => 'meetme',
@@ -124,7 +123,6 @@ final class ModuleJsonStager
         ],
         'vmblast' => [
             'vmblast' => 'vmblast',
-            'tables' => 'vmblast',
         ],
         'directory' => [
             'directory_details' => 'directory_details',
@@ -232,6 +230,14 @@ final class ModuleJsonStager
 
             return;
         }
+        if ($module === 'core' && strcasecmp($key, 'Trunks') === 0 && is_array($value) && isset($value['trunks']) && is_array($value['trunks'])) {
+            $this->rows($pdo, 'core_trunks', $value['trunks']);
+            $this->rows($pdo, 'trunk_dialpatterns', $value['dialpatterns'] ?? []);
+            $tech = $value['techTables']['pjsip'] ?? [];
+            $this->rows($pdo, 'pjsip', is_array($tech) ? $tech : []);
+
+            return;
+        }
         if ($module === 'voicemail' && in_array($key, ['mailboxData', 'voicemailConf'], true)) {
             $this->voicemailBundle($pdo, [$key => is_array($value) ? $value : []]);
 
@@ -269,6 +275,16 @@ final class ModuleJsonStager
         }
         if ($module === 'contactmanager' && strcasecmp($key, 'data') === 0) {
             $this->rows($pdo, 'contactmanager_flat', $value);
+
+            return;
+        }
+        if ($module === 'queues' && strcasecmp($key, 'astdb') === 0) {
+            $this->queuePenalty($pdo, $value);
+
+            return;
+        }
+        if (strcasecmp($key, 'tables') === 0) {
+            $this->unpackTables($pdo, $module, $value);
 
             return;
         }
@@ -498,30 +514,129 @@ final class ModuleJsonStager
     }
 
     /**
+     * A `tables` object is several tables, not one row. Each inner key is a table name.
+     *
+     * @param mixed $value
+     */
+    private function unpackTables(\PDO $pdo, string $module, mixed $value): void
+    {
+        if (!is_array($value) || ($value !== [] && array_is_list($value))) {
+            $this->skip($module, 'tables');
+
+            return;
+        }
+        foreach ($value as $inner => $rows) {
+            if (!is_string($inner)) {
+                continue;
+            }
+            $table = $this->allow($module, $inner);
+            if ($table === null && in_array(strtolower($inner), StagingDatabase::TABLES, true)) {
+                $table = strtolower($inner);
+            }
+            if ($table === null) {
+                $this->skip($module, 'tables.' . $inner);
+                continue;
+            }
+            $this->rows($pdo, $table, $rows);
+        }
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private function queuePenalty(\PDO $pdo, mixed $value): void
+    {
+        if (!is_array($value)) {
+            $this->skip('queues', 'astdb');
+
+            return;
+        }
+        $rows = array_is_list($value) ? $value : [$value];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $map = $row['QPENALTY'] ?? $row['qpenalty'] ?? null;
+            if (!is_array($map)) {
+                continue;
+            }
+            foreach ($map as $path => $penalty) {
+                if (!is_string($path) && !is_int($path)) {
+                    continue;
+                }
+                $this->staging->insert($pdo, 'astdb', [
+                    'family' => 'QPENALTY',
+                    'key' => (string) $path,
+                    'value' => is_scalar($penalty) ? (string) $penalty : '',
+                ]);
+            }
+        }
+    }
+
+    /**
      * @param mixed $value
      */
     private function rows(\PDO $pdo, string $table, mixed $value): void
     {
-        if (!is_array($value)) {
+        if (!is_array($value) || $value === []) {
             return;
         }
-        if ($value !== [] && array_is_list($value)) {
+        if (array_is_list($value)) {
             foreach ($value as $row) {
                 if (is_array($row)) {
-                    $this->staging->insert($pdo, $table, $row);
+                    $this->insertRow($pdo, $table, $row);
                 }
             }
 
             return;
         }
         foreach ($value as $id => $row) {
-            if (is_array($row)) {
-                if (!isset($row['id'])) {
-                    $row['id'] = $id;
+            if (!is_array($row)) {
+                continue;
+            }
+            if (array_is_list($row)) {
+                foreach ($row as $inner) {
+                    if (!is_array($inner)) {
+                        continue;
+                    }
+                    $this->insertRow($pdo, $table, $this->withParentId($table, $inner, (string) $id));
                 }
-                $this->staging->insert($pdo, $table, $row);
+                continue;
+            }
+            $this->insertRow($pdo, $table, $this->withParentId($table, $row, (string) $id));
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function withParentId(string $table, array $row, string $id): array
+    {
+        if ($id === '') {
+            return $row;
+        }
+        if (!isset($row['id']) || $row['id'] === '') {
+            $row['id'] = $id;
+        }
+        if ($table === 'ivr_entries' && (!isset($row['ivr_id']) || $row['ivr_id'] === '')) {
+            $row['ivr_id'] = $id;
+        }
+
+        return $row;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function insertRow(\PDO $pdo, string $table, array $row): void
+    {
+        foreach (array_keys($row) as $key) {
+            if (is_int($key) || (is_string($key) && preg_match('/^[0-9]+$/', $key) === 1)) {
+                throw new \RuntimeException('staged_row_numeric_keys');
             }
         }
+        $this->staging->insert($pdo, $table, $row);
     }
 
     /**

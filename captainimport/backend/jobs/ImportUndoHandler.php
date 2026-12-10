@@ -21,6 +21,10 @@ final class ImportUndoHandler implements JobHandler
 
     public function handle(string $runId, string $scopeKey): string
     {
+        if (str_ends_with($scopeKey, ':*')) {
+            return $this->undo->undoAll(substr($scopeKey, 0, -2));
+        }
+
         return $this->undo->undo($scopeKey);
     }
 }

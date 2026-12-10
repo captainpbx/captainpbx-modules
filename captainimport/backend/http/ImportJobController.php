@@ -10,11 +10,14 @@ use CaptainPbx\CaptainCore\Security\CsrfTokenManager;
 use CaptainPbx\Modules\CaptainImport\Ingest\ChunkedUploadStore;
 use CaptainPbx\Modules\CaptainImport\Service\ImportApplyService;
 use CaptainPbx\Modules\CaptainImport\Service\ImportDecisionService;
+use CaptainPbx\Modules\CaptainImport\Service\ImportGoliveService;
 use CaptainPbx\Modules\CaptainImport\Service\ImportJobService;
 use CaptainPbx\Modules\CaptainImport\Service\ImportMapService;
 use CaptainPbx\Modules\CaptainImport\Service\ImportScanService;
+use CaptainPbx\Modules\CaptainImport\Service\ImportSshService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class ImportJobController
@@ -26,6 +29,8 @@ final class ImportJobController
         private readonly ImportApplyService $apply,
         private readonly ImportDecisionService $decisions,
         private readonly ChunkedUploadStore $uploads,
+        private readonly ImportSshService $ssh,
+        private readonly ImportGoliveService $golive,
         private readonly Authorizer $authorizer,
         private readonly AuthSession $session,
         private readonly CsrfTokenManager $csrf,
@@ -62,6 +67,15 @@ final class ImportJobController
         $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
 
         return new JsonResponse(['job' => $this->jobs->cancel($id), 'csrf' => $this->csrf->token()]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}', methods: ['DELETE'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function delete(string $id): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+        $this->jobs->delete($id);
+
+        return new JsonResponse(['csrf' => $this->csrf->token()]);
     }
 
     #[Route('/api/v1/captainimport/jobs/{id}/uploads', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
@@ -134,6 +148,62 @@ final class ImportJobController
         return new JsonResponse(['files' => $this->uploads->inbox()]);
     }
 
+    #[Route('/api/v1/captainimport/jobs/{id}/ssh', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function saveSsh(string $id, Request $request): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+
+        return new JsonResponse([
+            'ssh' => $this->ssh->save($id, $request->toArray()),
+            'csrf' => $this->csrf->token(),
+        ]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/ssh/test', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function testSsh(string $id): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+
+        return new JsonResponse([
+            'ssh' => $this->ssh->test($id),
+            'csrf' => $this->csrf->token(),
+        ]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/ssh/confirm', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function confirmSsh(string $id, Request $request): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+        $payload = $request->toArray();
+
+        return new JsonResponse([
+            'ssh' => $this->ssh->confirm($id, (string) ($payload['fingerprint'] ?? '')),
+            'csrf' => $this->csrf->token(),
+        ]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/ssh/pull', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function pullSsh(string $id): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+
+        return new JsonResponse([
+            'pull' => $this->ssh->pull($id),
+            'csrf' => $this->csrf->token(),
+        ]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/sync', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function syncSsh(string $id): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+
+        return new JsonResponse([
+            'pull' => $this->ssh->delta($id),
+            'csrf' => $this->csrf->token(),
+        ]);
+    }
+
     #[Route('/api/v1/captainimport/jobs/{id}/scan', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
     public function scan(string $id, Request $request): JsonResponse
     {
@@ -154,7 +224,7 @@ final class ImportJobController
         ], 202);
     }
 
-    #[Route('/api/v1/captainimport/jobs/{id}/steps/{step}/map', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}', 'step' => 'teams|people|desks|contacts|favorites'])]
+    #[Route('/api/v1/captainimport/jobs/{id}/steps/{step}/map', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}', 'step' => 'teams|people|desks|contacts|favorites|sounds|trunks|outbound|handling|inbound|voicemail_messages|history'])]
     public function mapStep(string $id, string $step): JsonResponse
     {
         $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
@@ -233,6 +303,71 @@ final class ImportJobController
 
         return new JsonResponse([
             'decision' => $this->decisions->save($id, (string) ($payload['source_key'] ?? ''), $payload),
+            'csrf' => $this->csrf->token(),
+        ]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/golive', methods: ['GET'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function golive(string $id): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.read');
+
+        return new JsonResponse($this->golive->summary($id));
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/checklist', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function checklist(string $id, Request $request): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+        $payload = $request->toArray();
+        $this->golive->saveCheck($id, (string) ($payload['key'] ?? ''), (bool) ($payload['checked'] ?? false));
+
+        return new JsonResponse([
+            'job' => $this->jobs->get($id),
+            'csrf' => $this->csrf->token(),
+        ]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/report', methods: ['GET'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function report(string $id, Request $request): Response
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.read');
+        $format = (string) $request->query->get('format', 'json');
+        if ($format === 'pdf') {
+            return new Response($this->golive->pdf($id), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="import-report.pdf"',
+            ]);
+        }
+        if ($format === 'csv') {
+            return new Response($this->golive->csv($id), 200, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="import-report.csv"',
+            ]);
+        }
+
+        return new JsonResponse($this->golive->document($id));
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/finish', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function finish(string $id): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+        $this->golive->finish($id);
+
+        return new JsonResponse([
+            'job' => $this->jobs->get($id),
+            'csrf' => $this->csrf->token(),
+        ]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/undo', methods: ['POST'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function undoAll(string $id): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.write');
+
+        return new JsonResponse([
+            'job' => $this->jobs->undoAll($id),
             'csrf' => $this->csrf->token(),
         ]);
     }

@@ -30,6 +30,8 @@ export type Item = {
     email?: string;
     username?: string;
     link_login?: string;
+    destination_type?: string;
+    destination_id?: string;
   };
 };
 
@@ -44,6 +46,8 @@ type Patch = {
   email?: string;
   username?: string;
   link_login?: string;
+  destination_type?: string;
+  destination_id?: string;
 };
 
 function issueText(
@@ -61,6 +65,12 @@ function issueText(
   }
   if (typeof sug.link_login === 'string') {
     vars.link_login = sug.link_login;
+  }
+  if (typeof sug.number === 'string') {
+    vars.suggestion = sug.number;
+  }
+  if (typeof sug.text === 'string') {
+    vars.text = sug.text;
   }
   return t(`issue.${issue.code}`, vars);
 }
@@ -98,13 +108,21 @@ export function PreviewTable({
       <tbody>
         {items.map((item) => {
           const decision = item.decision ?? {};
-          const shown = (item.issues ?? []).filter(
-            (issue) => issue.severity === 'blocker' || item.status === 'failed',
-          );
+          const shown = item.issues ?? [];
           const emailTaken = (item.issues ?? []).find(
             (issue) => issue.code === 'email_taken' || issue.code === 'email_duplicate_in_import',
           );
           const loginTaken = (item.issues ?? []).find((issue) => issue.code === 'login_taken');
+          const destPick = (item.issues ?? []).find(
+            (issue) =>
+              issue.code === 'dest_unmapped' ||
+              issue.code === 'dest_unresolved' ||
+              issue.code === 'passthrough_lost' ||
+              issue.code === 'missing_extension',
+          );
+          const renumber = (item.issues ?? []).find(
+            (issue) => issue.code === 'number_conflict' || issue.code === 'feature_conflict',
+          );
           const linkChoice =
             emailTaken &&
             Array.isArray(emailTaken.suggestion?.choices) &&
@@ -236,6 +254,33 @@ export function PreviewTable({
                       value={String(decision.username ?? loginTaken.suggestion?.username ?? '')}
                       disabled={viewOnly}
                       onChange={(e) => onPatch(item.source_key, { username: e.target.value })}
+                    />
+                  </Field>
+                ) : null}
+                {destPick ? (
+                  <>
+                    <Field name={`dest-type-${item.id}`} label={t('field.destination')} help={t('help.destination')}>
+                      <input
+                        value={String(decision.destination_type ?? '')}
+                        disabled={viewOnly}
+                        onChange={(e) => onPatch(item.source_key, { destination_type: e.target.value })}
+                      />
+                    </Field>
+                    <Field name={`dest-id-${item.id}`} label={t('field.destinationId')} help={t('help.destination')}>
+                      <input
+                        value={String(decision.destination_id ?? '')}
+                        disabled={viewOnly}
+                        onChange={(e) => onPatch(item.source_key, { destination_id: e.target.value })}
+                      />
+                    </Field>
+                  </>
+                ) : null}
+                {renumber ? (
+                  <Field name={`renumber-${item.id}`} label={t('field.number')} help={t('help.renumber')}>
+                    <input
+                      value={String(decision.number ?? renumber.suggestion?.number ?? '')}
+                      disabled={viewOnly}
+                      onChange={(e) => onPatch(item.source_key, { number: e.target.value })}
                     />
                   </Field>
                 ) : null}

@@ -150,6 +150,12 @@ final class ImportDecisionService
         if (array_key_exists('owner_ref', $patch)) {
             $out['owner_ref'] = trim((string) $patch['owner_ref']);
         }
+        if (array_key_exists('destination_type', $patch)) {
+            $out['destination_type'] = trim((string) $patch['destination_type']);
+        }
+        if (array_key_exists('destination_id', $patch)) {
+            $out['destination_id'] = trim((string) $patch['destination_id']);
+        }
 
         return $out;
     }

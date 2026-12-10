@@ -14,6 +14,7 @@ use CaptainPbx\CaptainCore\Http\NotFoundException;
 use CaptainPbx\CaptainCore\Importing\ImportTargetRegistry;
 use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
+use CaptainPbx\Modules\CaptainImport\Ingest\ImportPaths;
 
 final class ImportJobService
 {
@@ -30,6 +31,7 @@ final class ImportJobService
         private readonly ImportDecisionService $decisions,
         private readonly ImportApplyService $apply,
         private readonly ImportUndoService $undo,
+        private readonly ImportPaths $paths,
     ) {
     }
 
@@ -129,7 +131,14 @@ final class ImportJobService
         if (!in_array((string) $row['status'], self::ACTIVE, true)) {
             throw new ConflictException('This import cannot be cancelled');
         }
-        $jobs->update($id, ['status' => 'cancelled']);
+        $settings = $this->decode($row['settings_json'] ?? null) ?? [];
+        $settings['retention_until'] = gmdate('Y-m-d H:i:s', time() + 30 * 86400);
+        $jobs->update($id, [
+            'status' => 'cancelled',
+            'ssh_enc' => null,
+            'settings_json' => json_encode($settings, JSON_THROW_ON_ERROR),
+        ]);
+        $this->dropSecretFiles($id);
         $this->audit->record(new AuditEvent(
             'captainimport.job.cancel',
             'captainimport_jobs',
@@ -145,6 +154,50 @@ final class ImportJobService
         }
 
         return $this->publicJob($ctx, $fresh, true);
+    }
+
+    public function delete(string $id): void
+    {
+        $ctx = $this->current->requireTenant();
+        $jobs = $this->factory->tenant('captainimport_jobs', $ctx);
+        $row = $jobs->find($id);
+        if ($row === null) {
+            throw new NotFoundException('Import job not found');
+        }
+        if ((string) $row['status'] === 'running') {
+            throw new ConflictException('This import cannot be deleted while it is running');
+        }
+        $uploads = $this->factory->tenant('captainimport_uploads', $ctx);
+        $chunks = $this->factory->tenant('captainimport_upload_chunks', $ctx);
+        foreach ($uploads->where(['job_id' => $id]) as $upload) {
+            foreach ($chunks->where(['upload_id' => $upload['id']]) as $chunk) {
+                $chunks->delete((string) $chunk['id']);
+            }
+            $uploads->delete((string) $upload['id']);
+        }
+        foreach ([
+            'captainimport_logs',
+            'captainimport_ledger',
+            'captainimport_decisions',
+            'captainimport_items',
+            'captainimport_steps',
+        ] as $table) {
+            $records = $this->factory->tenant($table, $ctx);
+            foreach ($records->where(['job_id' => $id]) as $child) {
+                $records->delete((string) $child['id']);
+            }
+        }
+        $jobs->delete($id);
+        $this->paths->removeJobDir($id);
+        $this->audit->record(new AuditEvent(
+            'captainimport.job.delete',
+            'captainimport_jobs',
+            TableKind::TENANT,
+            $id,
+            $ctx->tenantId(),
+            ['status' => $row['status']],
+            null,
+        ));
     }
 
     /**
@@ -242,6 +295,32 @@ final class ImportJobService
         return $this->get($jobId);
     }
 
+    /** @return array<string, mixed> */
+    public function undoAll(string $jobId): array
+    {
+        $this->apply->enqueueUndoAll($jobId);
+
+        return $this->get($jobId);
+    }
+
+    /**
+     * @param array<string, mixed>|null $settings
+     * @return array<string, mixed>|null
+     */
+    private function publicSettings(?array $settings): ?array
+    {
+        if ($settings === null) {
+            return null;
+        }
+        $ssh = $settings['ssh'] ?? null;
+        if (is_array($ssh)) {
+            unset($ssh['secret'], $ssh['password'], $ssh['key'], $ssh['offered_host_key']);
+            $settings['ssh'] = $ssh;
+        }
+
+        return $settings;
+    }
+
     /**
      * @param array<string, mixed> $row
      * @return array<string, mixed>
@@ -257,7 +336,7 @@ final class ImportJobService
             'created_at' => $row['created_at'] ?? null,
             'finished_at' => $row['finished_at'],
             'detected' => $this->decode($row['detected_json'] ?? null),
-            'settings' => $this->decode($row['settings_json'] ?? null),
+            'settings' => $this->publicSettings($this->decode($row['settings_json'] ?? null)),
             'target_kinds' => $this->targets->kinds(),
         ];
         if ($withSteps) {
@@ -286,6 +365,20 @@ final class ImportJobService
         }
 
         return $out;
+    }
+
+    private function dropSecretFiles(string $jobId): void
+    {
+        $dir = $this->paths->root() . '/' . $jobId;
+        if (is_link($dir) || !is_dir($dir)) {
+            return;
+        }
+        foreach (['staging.sqlite', 'upload.bin'] as $name) {
+            $path = $dir . '/' . $name;
+            if (is_link($path) || is_file($path)) {
+                @unlink($path);
+            }
+        }
     }
 
     /** @return array<string, mixed>|null */

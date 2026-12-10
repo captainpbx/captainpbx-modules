@@ -11,16 +11,25 @@ use CaptainPbx\CaptainCore\Http\ConflictException;
 use CaptainPbx\CaptainCore\Http\NotFoundException;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
 use CaptainPbx\Modules\CaptainImport\Ingest\ImportPaths;
+use CaptainPbx\CaptainCore\Telephony\ReservedDialNumbers;
 use CaptainPbx\Modules\CaptainImport\Map\ContactsMapper;
 use CaptainPbx\Modules\CaptainImport\Map\DesksMapper;
 use CaptainPbx\Modules\CaptainImport\Map\FavoritesMapper;
+use CaptainPbx\Modules\CaptainImport\Map\HandlingMapper;
+use CaptainPbx\Modules\CaptainImport\Map\HistoryMapper;
 use CaptainPbx\Modules\CaptainImport\Map\IdentityLinks;
+use CaptainPbx\Modules\CaptainImport\Map\InboundMapper;
+use CaptainPbx\Modules\CaptainImport\Map\OutboundMapper;
 use CaptainPbx\Modules\CaptainImport\Map\PeopleMapper;
+use CaptainPbx\Modules\CaptainImport\Map\SoundsMapper;
 use CaptainPbx\Modules\CaptainImport\Map\TeamsMapper;
+use CaptainPbx\Modules\CaptainImport\Map\TrunksMapper;
 use CaptainPbx\Modules\CaptainImport\Source\StagingDatabase;
 
 final class ImportMapService
 {
+    use ClaimsStep;
+
     public function __construct(
         private readonly RecordsFactory $factory,
         private readonly CurrentTenant $current,
@@ -31,6 +40,13 @@ final class ImportMapService
         private readonly DesksMapper $desks,
         private readonly ContactsMapper $contacts,
         private readonly FavoritesMapper $favorites,
+        private readonly SoundsMapper $sounds,
+        private readonly TrunksMapper $trunks,
+        private readonly OutboundMapper $outbound,
+        private readonly HandlingMapper $handling,
+        private readonly InboundMapper $inbound,
+        private readonly HistoryMapper $history,
+        private readonly ReservedDialNumbers $reserved,
         private readonly IdentityLinks $links,
         private readonly ImportItemSecrets $secrets,
     ) {
@@ -61,7 +77,7 @@ final class ImportMapService
         if ((string) $job['status'] === 'cancelled') {
             throw new ConflictException('This import cannot be mapped');
         }
-        if (!in_array($stepKey, ['teams', 'people', 'desks', 'contacts', 'favorites'], true)) {
+        if (!in_array($stepKey, ['teams', 'people', 'desks', 'contacts', 'favorites', 'sounds', 'trunks', 'outbound', 'handling', 'inbound', 'voicemail_messages', 'history'], true)) {
             throw new ValidationException(['step' => ['unsupported']]);
         }
         if (!$this->stageDone($ctx, $jobId)) {
@@ -78,7 +94,9 @@ final class ImportMapService
                 'job_id' => $jobId,
                 'step_key' => $stepKey,
                 'kind' => $item['kind'],
-                'source_key' => (string) ($item['payload']['source_id'] ?? $item['natural_key']),
+                'source_key' => trim((string) ($item['payload']['source_id'] ?? '')) !== ''
+                    ? (string) $item['payload']['source_id']
+                    : (string) $item['natural_key'],
                 'natural_key' => $item['natural_key'],
                 'payload_enc' => $this->secrets->encrypt($item['payload']),
                 'existing_id' => null,
@@ -122,6 +140,63 @@ final class ImportMapService
         return $out;
     }
 
+    /**
+     * @param array<string, mixed> $job
+     * @return list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}>
+     */
+    private function historyItems(string $jobId, array $job, \PDO $pdo, string $stepKey): array
+    {
+        $settings = is_string($job['settings_json'] ?? null) ? json_decode((string) $job['settings_json'], true) : [];
+        $settings = is_array($settings) ? $settings : [];
+        $boxes = [];
+        foreach (array_merge($this->staging->all($pdo, 'users'), $this->staging->all($pdo, 'core_users')) as $row) {
+            $number = trim((string) ($row['extension'] ?? ''));
+            if ($number !== '') {
+                $boxes[$number] = $number;
+            }
+        }
+        $trunks = [];
+        foreach ($this->staging->all($pdo, 'core_trunks') as $row) {
+            $name = trim((string) ($row['name'] ?? $row['channelid'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $trunks[] = [
+                'name' => $name,
+                'id' => trim((string) ($row['trunkid'] ?? $row['id'] ?? '')),
+            ];
+        }
+        $patterns = [];
+        foreach ($this->staging->all($pdo, 'outbound_route_patterns') as $row) {
+            $pattern = trim((string) ($row['match_pattern_prefix'] ?? '')) . trim((string) ($row['match_pattern_pass'] ?? ''));
+            if ($pattern !== '') {
+                $patterns[] = $pattern;
+            }
+        }
+
+        return $this->history->map($this->paths->jobDir($jobId) . '/history', $stepKey, [
+            'timezone' => trim((string) ($settings['timezone'] ?? 'UTC')),
+            'from' => trim((string) ($settings['history_from'] ?? '')),
+            'to' => trim((string) ($settings['history_to'] ?? '')),
+            'mailboxes' => array_values($boxes),
+            'desks' => array_values($boxes),
+            'trunks' => $trunks,
+            'patterns' => $patterns,
+        ]);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function mediaIndex(string $jobId): array
+    {
+        $path = $this->paths->jobDir($jobId) . '/media-index.json';
+        if (!is_file($path)) {
+            return [];
+        }
+        $decoded = json_decode((string) file_get_contents($path), true);
+
+        return is_array($decoded) ? array_values(array_filter($decoded, 'is_array')) : [];
+    }
+
     private function stageDone(TenantContext $ctx, string $jobId): bool
     {
         foreach ($this->factory->tenant('captainimport_steps', $ctx)->where(['job_id' => $jobId, 'step_key' => 'stage']) as $step) {
@@ -139,9 +214,69 @@ final class ImportMapService
     {
         $file = $this->paths->stagingFile($jobId);
         if (!is_file($file)) {
-            return [];
+            throw new ConflictException('Stage the backup before mapping');
         }
         $pdo = $this->staging->open($file);
+        if ($stepKey === 'sounds') {
+            return $this->sounds->map(
+                $this->staging->all($pdo, 'recordings'),
+                $this->staging->all($pdo, 'announcement'),
+                $this->staging->all($pdo, 'music'),
+                $this->mediaIndex($jobId),
+            );
+        }
+        if ($stepKey === 'trunks') {
+            return $this->trunks->map(
+                $this->staging->all($pdo, 'core_trunks'),
+                $this->staging->all($pdo, 'pjsip'),
+                $this->staging->all($pdo, 'trunk_dialpatterns'),
+            );
+        }
+        if ($stepKey === 'outbound') {
+            return $this->outbound->map(
+                $this->staging->all($pdo, 'outbound_routes'),
+                $this->staging->all($pdo, 'pinsets'),
+                $this->staging->all($pdo, 'pinset_usage'),
+            );
+        }
+        if ($stepKey === 'handling') {
+            return $this->handling->map([
+                'timegroups_groups' => $this->staging->all($pdo, 'timegroups_groups'),
+                'timegroups_details' => $this->staging->all($pdo, 'timegroups_details'),
+                'timeconditions' => $this->staging->all($pdo, 'timeconditions'),
+                'daynight' => $this->staging->all($pdo, 'daynight'),
+                'ringgroups' => $this->staging->all($pdo, 'ringgroups'),
+                'queues_config' => $this->staging->all($pdo, 'queues_config'),
+                'queues_details' => $this->staging->all($pdo, 'queues_details'),
+                'astdb' => $this->staging->all($pdo, 'astdb'),
+                'ivr_details' => $this->staging->all($pdo, 'ivr_details'),
+                'ivr_entries' => $this->staging->all($pdo, 'ivr_entries'),
+                'meetme' => $this->staging->all($pdo, 'meetme'),
+                'paging_config' => $this->staging->all($pdo, 'paging_config'),
+                'paging_groups' => $this->staging->all($pdo, 'paging_groups'),
+                'parkplus' => $this->staging->all($pdo, 'parkplus'),
+                'featurecodes' => $this->staging->all($pdo, 'featurecodes'),
+                'outbound_routes' => $this->staging->all($pdo, 'outbound_routes'),
+                'languages' => $this->staging->all($pdo, 'languages'),
+                'setcid' => $this->staging->all($pdo, 'setcid'),
+                'miscdests' => $this->staging->all($pdo, 'miscdests'),
+            ], $this->takenNumbers(TenantContext::forTenant((string) ($job['tenant_id'] ?? '')), $pdo));
+        }
+        if ($stepKey === 'voicemail_messages' || $stepKey === 'history') {
+            return $this->historyItems($jobId, $job, $pdo, $stepKey);
+        }
+        if ($stepKey === 'inbound') {
+            return $this->inbound->map(
+                $this->staging->all($pdo, 'core_incoming'),
+                $this->staging->all($pdo, 'blacklist'),
+                $this->staging->all($pdo, 'cidlookup'),
+                [
+                    'languages' => $this->staging->all($pdo, 'languages'),
+                    'setcid' => $this->staging->all($pdo, 'setcid'),
+                    'miscdests' => $this->staging->all($pdo, 'miscdests'),
+                ],
+            );
+        }
         $settingsJson = is_string($job['settings_json'] ?? null) ? json_decode((string) $job['settings_json'], true) : [];
         $secretPolicy = is_array($settingsJson) ? (string) ($settingsJson['sip_secret'] ?? 'keep') : 'keep';
         if ($secretPolicy !== 'regenerate') {
@@ -252,6 +387,35 @@ final class ImportMapService
             $contactItems,
             $teams,
         );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function takenNumbers(TenantContext $ctx, \PDO $pdo): array
+    {
+        $taken = [];
+        foreach ($this->deskUsers($pdo) as $user) {
+            $number = trim((string) ($user['extension'] ?? ''));
+            if ($number !== '') {
+                $taken[$number] = 'desk';
+            }
+        }
+        foreach ($this->factory->tenant('extensions_extensions', $ctx)->all() as $row) {
+            $number = trim((string) ($row['number'] ?? ''));
+            if ($number !== '') {
+                $taken[$number] = 'desk';
+            }
+        }
+        foreach (array_keys($taken) as $number) {
+            $number = (string) $number;
+            $owner = $this->reserved->ownerOf($ctx, $number);
+            if ($owner !== null && $owner !== '') {
+                $taken[$number] = $owner;
+            }
+        }
+
+        return $taken;
     }
 
     /**
