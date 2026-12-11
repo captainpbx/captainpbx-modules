@@ -50,7 +50,7 @@ final class ChunkedUploadStore
         }
         $id = $this->factory->tenant('captainimport_uploads', $ctx)->insert([
             'job_id' => $jobId,
-            'filename' => basename($filename) !== '' ? basename($filename) : 'backup.bin',
+            'filename' => $this->fileName($filename),
             'size' => $size,
             'chunk_size' => $chunk,
             'chunks_total' => $total,
@@ -172,28 +172,83 @@ final class ChunkedUploadStore
             throw new ValidationException(['size' => ['mismatch']]);
         }
         $this->factory->tenant('captainimport_uploads', $ctx)->update($uploadId, ['status' => 'complete']);
+        $this->keepInInbox((string) $row['job_id'], (string) $row['filename']);
 
         return $this->public($uploadId);
     }
 
+    private function keepInInbox(string $jobId, string $filename): void
+    {
+        $name = $this->fileName($filename);
+        $src = $this->paths->uploadFile($jobId);
+        $dest = $this->paths->inboxDir() . '/' . $name;
+        if (!is_file($src) || is_file($dest)) {
+            return;
+        }
+        if (!@link($src, $dest)) {
+            @copy($src, $dest);
+        }
+    }
+
+    public function inboxDir(): string
+    {
+        return $this->paths->inboxDir();
+    }
+
     /**
-     * @return list<array{name: string, bytes: int}>
+     * Backups waiting on this server, newest first. "taken" and "version" come from the usual backup
+     * file name (YYYYMMDD-HHMMSS-…-<version>-….tar.gz) and are null when the name does not carry them.
+     *
+     * @return list<array{name: string, bytes: int, added: string|null, taken: string|null, version: string|null}>
      */
     public function inbox(): array
     {
         $dir = $this->paths->inboxDir();
         $out = [];
+        $order = [];
         foreach (scandir($dir) ?: [] as $name) {
-            if ($name === '.' || $name === '..') {
+            if ($name === '.' || $name === '..' || str_starts_with($name, '.')) {
                 continue;
             }
             $path = $dir . '/' . $name;
-            if (is_file($path)) {
-                $out[] = ['name' => $name, 'bytes' => (int) filesize($path)];
+            if (!is_file($path) || $name === 'backup.bin' || $name === 'upload.bin') {
+                continue;
             }
+            $mtime = filemtime($path);
+            $out[] = ['name' => $name, 'bytes' => (int) filesize($path), 'added' => $mtime === false ? null : gmdate('Y-m-d\TH:i:s\Z', $mtime)] + self::nameHints($name);
+            $order[] = $mtime === false ? 0 : $mtime;
         }
+        array_multisort($order, SORT_DESC, SORT_NUMERIC, $out);
 
         return $out;
+    }
+
+    /**
+     * @return array{taken: string|null, version: string|null}
+     */
+    public static function nameHints(string $name): array
+    {
+        $taken = null;
+        $version = null;
+        if (preg_match('/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-/', $name, $m) === 1
+            && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) && (int) $m[4] < 24 && (int) $m[5] < 60 && (int) $m[6] < 60) {
+            $taken = sprintf('%s-%s-%sT%s:%s:%s', $m[1], $m[2], $m[3], $m[4], $m[5], $m[6]);
+        }
+        if (preg_match('/-(\d{1,3}\.\d{1,3}\.\d{1,4})-/', $name, $m) === 1) {
+            $version = $m[1];
+        }
+
+        return ['taken' => $taken, 'version' => $version];
+    }
+
+    private function fileName(string $filename): string
+    {
+        $name = basename(str_replace("\0", '', $filename));
+        if ($name === '' || $name === '.' || $name === '..' || $name === 'backup.bin' || $name === 'upload.bin') {
+            throw new ValidationException(['filename' => ['invalid']]);
+        }
+
+        return $name;
     }
 
     public function inboxPath(string $file): string

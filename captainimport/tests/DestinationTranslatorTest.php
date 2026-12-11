@@ -64,8 +64,8 @@ final class DestinationTranslatorTest extends TestCase
 
     public function testQueueCallbackKeepsTheQueueAndSaysCallbackIsLost(): void
     {
-        $out = $this->translator->translate('queuecallback-700,s,1', [
-            'queues' => [['extension' => '700', 'descr' => 'Sales']],
+        $out = $this->translator->translate('queuecallback-3,s,1', [
+            'queues' => [['extension' => '700', 'descr' => 'Sales', 'callback_id' => '3']],
         ]);
         self::assertFalse($out['blocked']);
         self::assertTrue($out['deferred']);
@@ -75,15 +75,16 @@ final class DestinationTranslatorTest extends TestCase
         self::assertSame('info', $out['issues'][0]['severity']);
     }
 
-    public function testUnknownQueueCallbackIsAPickerBlocker(): void
+    public function testQueueCallbackNoQueueUsesHangsUpWithAWarning(): void
     {
-        $out = $this->translator->translate('queuecallback-999,s,1', [
-            'queues' => [['extension' => '700']],
+        // The number is the callback's id, not a queue number: queue 1 must not be picked for callback 1.
+        $out = $this->translator->translate('queuecallback-1,request,1', [
+            'queues' => [['extension' => '1', 'callback_id' => 'none'], ['extension' => '700', 'callback_id' => 'none']],
         ]);
-        self::assertTrue($out['blocked']);
-        self::assertSame('', $out['type']);
-        self::assertSame('dest_unmapped', $out['issues'][0]['code']);
-        self::assertSame('queue', $out['issues'][0]['suggestion']['destination_type']);
+        self::assertFalse($out['blocked']);
+        self::assertSame('hangup', $out['type']);
+        self::assertSame('queue_callback_dropped', $out['issues'][0]['code']);
+        self::assertSame('warning', $out['issues'][0]['severity']);
     }
 
     public function testMiscDestSuggestsAForwardingDesk(): void

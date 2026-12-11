@@ -64,31 +64,32 @@ final class TrunksMapper
             $channel = trim((string) ($row['channelid'] ?? ''));
             $kw = $byTrunk[$id] ?? $byTrunk[$channel] ?? [];
             $registration = strtolower(trim((string) ($kw['registration'] ?? '')));
-            if ($registration === 'receive') {
-                $items[] = $this->item($key, [
-                    'source_id' => $key,
-                    'name' => $this->clip($name, 128),
-                    'registration' => 'receive',
-                ], 'skip', [[
-                    'severity' => 'warning',
-                    'code' => 'trunk_registers_inbound',
-                    'field' => 'registration',
-                ]]);
-                continue;
-            }
             $host = trim((string) ($kw['sip_server'] ?? $kw['host'] ?? ''));
             if ($host === '' && $this->looksLikeHost($channel)) {
                 $host = $channel;
             }
-            $username = trim((string) ($kw['username'] ?? $kw['auth_username'] ?? ''));
+            $username = trim((string) ($kw['username'] ?? ''));
+            if ($username === '') {
+                $username = trim((string) ($kw['auth_username'] ?? ''));
+            }
             $secret = (string) ($kw['secret'] ?? '');
+            // A blank username means the trunk's own name is the login.
+            if ($username === '' && $secret !== '') {
+                $username = trim((string) ($kw['trunk_name'] ?? $kw['sv_trunk_name'] ?? $name));
+            }
             $auth = strtolower(trim((string) ($kw['authentication'] ?? '')));
             if (!in_array($auth, ['none', 'outbound', 'inbound', 'both'], true)) {
                 $auth = ($username !== '' && $secret !== '') ? 'outbound' : 'none';
             }
             $issues = [];
             $status = 'new';
-            if ($host === '') {
+            $receives = $registration === 'receive';
+            if ($receives) {
+                // The provider registers to us; it signs in with this trunk's username and password.
+                $auth = in_array($auth, ['inbound', 'both'], true) ? $auth : 'both';
+                $issues[] = ['severity' => 'info', 'code' => 'trunk_receives_registration', 'field' => 'registration'];
+            }
+            if ($host === '' && !$receives) {
                 $status = 'skip';
                 $issues[] = ['severity' => 'warning', 'code' => 'trunk_host_missing', 'field' => 'host'];
             } elseif ($auth !== 'none' && ($secret === '' || $username === '')) {
@@ -119,7 +120,7 @@ final class TrunksMapper
             $rpid = strtolower(trim((string) ($kw['sendrpid'] ?? '')));
             $codecs = trim(str_replace('&', ',', (string) ($kw['codecs'] ?? $kw['allow'] ?? '')));
             $qualify = array_key_exists('qualify_frequency', $kw) ? (int) $kw['qualify_frequency'] : 60;
-            $reg = $registration === 'none' || $auth === 'none' ? 'none' : 'send';
+            $reg = $receives ? 'receive' : ($registration === 'none' || $auth === 'none' ? 'none' : 'send');
             $match = trim((string) ($kw['match'] ?? ''));
             $matchHosts = $match !== '' ? preg_split('/[\s,]+/', $match) ?: [] : ($host !== '' && $auth === 'none' ? [$host] : []);
             $items[] = $this->item($key, [
@@ -129,7 +130,7 @@ final class TrunksMapper
                 'port' => $port,
                 'transport' => $transport,
                 'username' => $username,
-                'auth_username' => trim((string) ($kw['auth_username'] ?? $username)),
+                'auth_username' => trim((string) ($kw['auth_username'] ?? '')) !== '' ? trim((string) $kw['auth_username']) : $username,
                 'secret' => $secret,
                 'from_user' => trim((string) ($kw['from_user'] ?? '')),
                 'from_domain' => trim((string) ($kw['from_domain'] ?? '')),
@@ -148,8 +149,8 @@ final class TrunksMapper
                 'registration' => $reg,
                 'match_hosts' => array_values(array_filter(array_map('strval', $matchHosts))),
                 'direction' => 'both',
-                'enabled' => true,
-            ], $status, $issues);
+                'enabled' => false,
+            ], $status, array_merge($issues, [['severity' => 'info', 'code' => 'trunk_starts_off', 'field' => 'enabled']]));
         }
 
         return $items;

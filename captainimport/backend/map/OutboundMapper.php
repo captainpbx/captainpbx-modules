@@ -12,9 +12,18 @@ final class OutboundMapper
      * @param list<array<string, mixed>> $usage
      * @return list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}>
      */
-    public function map(array $routes, array $pinsets, array $usage): array
+    public function map(array $routes, array $pinsets, array $usage, array $extensionRoutes = []): array
     {
         $items = [];
+        // Routes that only some extensions may use: route id => extension numbers.
+        $allowed = [];
+        foreach ($extensionRoutes as $row) {
+            $rid = is_array($row) ? trim((string) ($row['route_id'] ?? '')) : '';
+            $ext = is_array($row) ? trim((string) ($row['exten'] ?? '')) : '';
+            if ($rid !== '' && preg_match('/^[0-9]+$/', $ext) === 1) {
+                $allowed[$rid][$ext] = true;
+            }
+        }
         $emergency = false;
         foreach ($routes as $row) {
             if (!is_array($row)) {
@@ -58,15 +67,32 @@ final class OutboundMapper
                         $issues[] = ['severity' => 'warning', 'code' => 'pattern_invalid', 'field' => 'patterns'];
                         continue;
                     }
-                    if (trim((string) ($pattern['match_cid'] ?? '')) !== '') {
-                        $issues[] = ['severity' => 'warning', 'code' => 'match_cid', 'field' => 'patterns'];
-                    }
+                    $cid = ltrim(trim((string) ($pattern['match_cid'] ?? '')), '_');
                     $patterns[] = [
                         'match' => $match,
+                        'match_cid' => preg_match('/^[0-9A-Z+*#!.XNZ\[\]-]+$/i', $cid) === 1 ? $cid : '',
                         'prepend' => trim((string) ($pattern['prepend_digits'] ?? $pattern['prepend'] ?? '')),
                         'prefix_remove' => $prefix,
                     ];
                 }
+            }
+            if (isset($allowed[$id]) && $this->truthy($row['emergency_route'] ?? false)) {
+                // Emergency numbers must work from every phone, so an extension limit is not copied here.
+                $issues[] = ['severity' => 'info', 'code' => 'emergency_route_open_to_all', 'field' => 'patterns'];
+            } elseif (isset($allowed[$id]) && $patterns !== []) {
+                // Only the listed extensions may use this route: one line per extension, matched on the caller.
+                $limited = [];
+                foreach ($patterns as $pattern) {
+                    if ($pattern['match_cid'] !== '') {
+                        $limited[] = $pattern;
+                        continue;
+                    }
+                    foreach (array_keys($allowed[$id]) as $ext) {
+                        $limited[] = ['match_cid' => (string) $ext] + $pattern;
+                    }
+                }
+                $patterns = $limited;
+                $issues[] = ['severity' => 'warning', 'code' => 'route_limited_to_extensions', 'field' => 'patterns', 'message_params' => ['count' => count($allowed[$id])]];
             }
             $trunkRefs = [];
             $rawTrunks = $row['trunks'] ?? [];
@@ -97,6 +123,13 @@ final class OutboundMapper
             if (trim((string) ($row['mohclass'] ?? '')) !== '') {
                 $issues[] = ['severity' => 'info', 'code' => 'route_moh', 'field' => 'moh'];
             }
+            // Route caller ID: "override" always uses it; otherwise the old system used it only for desks without
+            // their own caller ID, which here means the desk's own number wins.
+            $routeCid = trim((string) ($row['outcid'] ?? ''));
+            $override = str_contains(strtolower((string) ($row['outcid_mode'] ?? '')), 'override');
+            if ($routeCid !== '' && !$override) {
+                $issues[] = ['severity' => 'info', 'code' => 'route_cid_fallback', 'field' => 'outbound_cid'];
+            }
             $items[] = $this->item('outbound_route', $key, [
                 'source_id' => $key,
                 'name' => $this->clip($name, 128),
@@ -104,6 +137,10 @@ final class OutboundMapper
                 'trunk_refs' => $trunkRefs,
                 'emergency' => $this->truthy($row['emergency_route'] ?? false),
                 'enabled' => true,
+                // Routes are tried in order; keep the old order.
+                'priority' => max(1, (int) ($row['seq'] ?? 0) + 1),
+                'outbound_cid' => $override ? $routeCid : '',
+                'cid_mode' => $override && $routeCid !== '' ? 'force' : 'keep_extension',
             ], $status, $issues);
             $pin = trim((string) ($row['password'] ?? ''));
             if ($pin !== '' && $status === 'new') {

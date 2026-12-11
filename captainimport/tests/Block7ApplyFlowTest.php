@@ -101,8 +101,14 @@ final class Block7ApplyFlowTest extends ApiTestCase
         self::assertCount(1, $announcements);
 
         $trunks = $this->api('GET', '/api/v1/trunks')['trunks'] ?? [];
-        self::assertCount(1, $trunks);
+        // Carrier registers out; Gateway signs in here with the trunk name as its login (username left blank).
+        self::assertCount(2, $trunks);
+        usort($trunks, static fn (array $a, array $b): int => strcmp((string) $a['name'], (string) $b['name']));
         self::assertSame('Carrier', $trunks[0]['name']);
+        self::assertSame('Gateway', $trunks[1]['name']);
+        self::assertSame('receive', $trunks[1]['registration']);
+        self::assertSame('Gateway', $trunks[1]['username']);
+        self::assertFalse((bool) $trunks[1]['enabled']);
         self::assertSame(5080, (int) $trunks[0]['port']);
         self::assertSame('tcp', $trunks[0]['transport']);
         self::assertSame('rfc4733', $trunks[0]['dtmf_mode']);
@@ -113,6 +119,14 @@ final class Block7ApplyFlowTest extends ApiTestCase
 
         $routes = $this->api('GET', '/api/v1/outbound-routes')['routes'] ?? [];
         self::assertCount(1, $routes);
+        self::assertFalse((bool) $trunks[0]['enabled']);
+        self::assertContains((string) $trunks[0]['id'], array_map('strval', $routes[0]['trunk_ids'] ?? []));
+        $golive = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/golive');
+        self::assertEqualsCanonicalizing(['Carrier', 'Gateway'], array_column($golive['trunks_off'], 'name'));
+        $on = $this->api('PATCH', '/api/v1/trunks/' . $trunks[0]['id'], ['enabled' => true], [], $csrf);
+        self::assertResponseIsSuccessful();
+        $csrf = (string) ($on['csrf'] ?? $csrf);
+        self::assertSame(['Gateway'], array_column($this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/golive')['trunks_off'], 'name'));
         $policies = $this->api('GET', '/api/v1/calling-policy')['policies'] ?? [];
         self::assertCount(1, $policies);
 
@@ -127,7 +141,7 @@ final class Block7ApplyFlowTest extends ApiTestCase
         $this->drain($queue);
         self::assertCount(1, $this->api('GET', '/api/v1/prompts')['prompts'] ?? []);
         self::assertCount(2, $this->api('GET', '/api/v1/moh/classes')['classes'] ?? []);
-        self::assertCount(1, $this->api('GET', '/api/v1/trunks')['trunks'] ?? []);
+        self::assertCount(2, $this->api('GET', '/api/v1/trunks')['trunks'] ?? []);
         self::assertCount(1, $this->api('GET', '/api/v1/outbound-routes')['routes'] ?? []);
         self::assertCount(1, $this->api('GET', '/api/v1/calling-policy')['policies'] ?? []);
 

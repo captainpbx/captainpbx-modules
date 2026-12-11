@@ -23,7 +23,7 @@ final class Block8ShapeTest extends TestCase
             'configs' => [
                 'tables' => [
                     'queues_config' => [
-                        ['extension' => '700', 'descr' => 'Sales', 'dest' => 'app-blackhole,hangup,1'],
+                        ['extension' => '700', 'descr' => 'Sales', 'dest' => 'app-blackhole,hangup,1', 'callback_id' => '3'],
                         ['extension' => '701', 'descr' => 'Support', 'dest' => 'app-blackhole,hangup,1'],
                     ],
                     'queues_details' => [
@@ -45,7 +45,7 @@ final class Block8ShapeTest extends TestCase
                         'name' => 'Main',
                         'directdial' => 'Disabled',
                         'announcement' => '0',
-                        'timeout_destination' => 'queuecallback-700,s,1',
+                        'timeout_destination' => 'queuecallback-3,s,1',
                         'invalid_destination' => '',
                         'timeout_ivr_ret' => 0,
                         'invalid_ivr_ret' => 0,
@@ -60,7 +60,7 @@ final class Block8ShapeTest extends TestCase
                 'entries' => [
                     '7' => [[
                         'selection' => '1',
-                        'dest' => 'queuecallback-700,s,1',
+                        'dest' => 'queuecallback-3,s,1',
                         'ivr_ret' => 1,
                     ]],
                     '8' => [[
@@ -146,9 +146,10 @@ final class Block8ShapeTest extends TestCase
         self::assertFalse($main['payload']['nodes'][1]['config']['direct_dial']);
 
         $other = $menus['Other'];
-        self::assertSame('blocked', $other['status']);
-        self::assertContains('dest_unmapped', array_column($other['issues'], 'code'));
-        self::assertSame('', $this->nodeType($other, 'timeout'));
+        // A callback no queue uses: the menu still comes in; that exit hangs up and the row says so.
+        self::assertSame('new', $other['status']);
+        self::assertContains('queue_callback_dropped', array_column($other['issues'], 'code'));
+        self::assertSame('hangup', $this->nodeType($other, 'timeout'));
 
         $inbound = (new InboundMapper(new DestinationTranslator()))->map([], $staging->all($pdo, 'blacklist'), []);
         $held = null;

@@ -36,6 +36,7 @@ final class StagingDatabase
         'trunks',
         'pjsip',
         'trunk_dialpatterns',
+        'extensionroutes',
         'outbound_routes',
         'outbound_route_patterns',
         'outbound_route_trunks',

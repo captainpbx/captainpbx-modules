@@ -188,11 +188,43 @@ paths:
           description: Complete
   /api/v1/captainimport/inbox:
     get:
-      summary: List inbox files (platform admin)
+      summary: Inbox folder on this box and the backup files already in it (platform admin)
       operationId: listImportInbox
       responses:
         '200':
           description: Files already on this server
+  /api/v1/captainimport/inbox/uploads:
+    post:
+      summary: Start a chunked upload into the inbox before an organization exists
+      operationId: startInboxUpload
+      responses:
+        '201':
+          description: Upload started
+  /api/v1/captainimport/inbox/name:
+    get:
+      summary: Suggested organization name from a backup already in the inbox
+      operationId: suggestImportOrganization
+      responses:
+        '200':
+          description: Suggested name, empty when the backup has none
+  /api/v1/captainimport/organizations:
+    post:
+      summary: Open the organization (reused when one has the same name, else created) and start the import
+      operationId: openImportOrganization
+      responses:
+        '201':
+          description: Organization (with reused flag) and import job
+        '409':
+          description: That organization already has an import in progress
+  /api/v1/captainimport/organizations/lookup:
+    get:
+      summary: The organization that already has this name, if any
+      operationId: lookupImportOrganization
+      parameters:
+        - { in: query, name: name, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: existing is the organization or null
   /api/v1/captainimport/jobs/{id}/scan:
     post:
       summary: Enqueue archive classification
@@ -235,7 +267,7 @@ paths:
         - in: path
           name: step
           required: true
-          schema: { type: string, enum: [teams, people, desks, contacts, favorites, sounds, trunks, outbound, handling, inbound, voicemail_messages, history] }
+          schema: { type: string, enum: [teams, people, desks, contacts, sounds, trunks, outbound, handling, inbound, voicemail_messages, history] }
       responses:
         '200':
           description: Items written
@@ -354,12 +386,68 @@ paths:
           name: step
           required: true
           schema: { type: string }
+        - { in: query, name: filter, schema: { type: string, enum: [all, attention, warnings, skipped, ready] } }
+        - { in: query, name: kind, schema: { type: string } }
+        - { in: query, name: q, schema: { type: string } }
+        - { in: query, name: page, schema: { type: integer } }
+        - { in: query, name: per_page, schema: { type: integer, maximum: 200 } }
       responses:
         '200':
-          description: Item list
+          description: Item list with facets (row counts per filter) and kinds (row counts per type)
+  /api/v1/captainimport/jobs/{id}/people:
+    get:
+      summary: People in an import, searched, filtered, sorted and paged on the server
+      operationId: listImportPeople
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: query, name: q, schema: { type: string } }
+        - { in: query, name: team, schema: { type: string } }
+        - { in: query, name: filter, schema: { type: string, enum: [all, ready, problems, blockers, no_email, no_team] } }
+        - { in: query, name: sort, schema: { type: string, enum: [name, username, extension, email, title, department, teams, status] } }
+        - { in: query, name: dir, schema: { type: string, enum: [asc, desc] } }
+        - { in: query, name: page, schema: { type: integer } }
+        - { in: query, name: per_page, schema: { type: integer, maximum: 200 } }
+      responses:
+        '200':
+          description: People page with counts per filter and the team list
+  /api/v1/captainimport/jobs/{id}/steps/{step}/skip:
+    post:
+      summary: Leave people or desks out of the import without fixing them, or bring them back
+      operationId: skipImportRows
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: step, required: true, schema: { type: string, enum: [people, desks, contacts, sounds, trunks, outbound, handling, inbound, voicemail_messages, history] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source_keys: { type: array, items: { type: string }, maxItems: 1000 }
+                all_blocked: { type: boolean }
+                skip: { type: boolean, default: true }
+      responses:
+        '200':
+          description: Number of rows changed
+  /api/v1/captainimport/jobs/{id}/desks:
+    get:
+      summary: Desks (extensions) in an import with their phones, mailbox and owner, paged on the server
+      operationId: listImportDesks
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: query, name: q, schema: { type: string } }
+        - { in: query, name: filter, schema: { type: string, enum: [all, ready, problems, blockers, new_person, browser, forwarding, no_phone, no_mailbox] } }
+        - { in: query, name: sort, schema: { type: string, enum: [number, name, person, phones, mailbox, status] } }
+        - { in: query, name: dir, schema: { type: string, enum: [asc, desc] } }
+        - { in: query, name: page, schema: { type: integer } }
+        - { in: query, name: per_page, schema: { type: integer, maximum: 200 } }
+      responses:
+        '200':
+          description: Desk page with counts per filter and totals (desks, phones, mailboxes, new people)
   /api/v1/captainimport/jobs/{id}/golive:
     get:
-      summary: Counts and cutover checklist for go-live
+      summary: Go-live progress counts
       operationId: getImportGolive
       parameters:
         - in: path
@@ -368,33 +456,7 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Created, updated, skipped, warnings, and checklist
-        '404':
-          description: Job is not in this organization
-  /api/v1/captainimport/jobs/{id}/checklist:
-    post:
-      summary: Check or clear one go-live item stored on the job
-      operationId: saveImportChecklist
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [key, checked]
-              properties:
-                key:
-                  type: string
-                  enum: [phones, dids, inbound, outbound, portal, old_box, sync_apply]
-                checked: { type: boolean }
-      responses:
-        '200':
-          description: Checklist stored
+          description: Created, updated, skipped, failed and warning counts, per step and in total, plus imported trunks still switched off
         '404':
           description: Job is not in this organization
   /api/v1/captainimport/jobs/{id}/report:

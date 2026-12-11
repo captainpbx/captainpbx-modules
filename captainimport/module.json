@@ -17,7 +17,7 @@
       "order": 44,
       "path": "/captain-import",
       "permission": "captainimport.read",
-      "scope": "tenant"
+      "scope": "platform"
     }
   ]
 }

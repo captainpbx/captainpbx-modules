@@ -148,107 +148,167 @@ final class HistoryMapper
     }
 
     /**
+     * Call recordings, all of them. Calls themselves are not listed here: years of history are millions of rows,
+     * so they are read once from the dump when the import is written (see streamCalls) and only the chosen range,
+     * plus every call that has a recording, is copied.
+     *
      * @param array<string, mixed> $options
      * @return list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}>
      */
     private function history(string $root, array $options): array
     {
         $tz = (string) ($options['timezone'] ?? 'UTC');
-        $from = (string) ($options['from'] ?? '');
-        $to = (string) ($options['to'] ?? '');
-        $desks = $this->set($options['desks'] ?? $options['mailboxes'] ?? []);
-        $trunks = is_array($options['trunks'] ?? null) ? $options['trunks'] : [];
-        $patterns = is_array($options['patterns'] ?? null) ? $options['patterns'] : [];
-        $legs = [];
-        $present = [];
-        foreach ($this->roots($root) as $scan) {
-            foreach ($this->cdrFiles($scan) as $path) {
-                foreach ($this->sql->rows($path, 'cdr') as $row) {
-                    if (is_array($row)) {
-                        $legs[] = $row;
-                    }
-                }
-            }
-            foreach ($this->files($scan) as $path) {
-                $rel = $this->rel($scan, $path);
-            if (!str_contains($rel, '/monitor/')) {
-                continue;
-            }
-            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-            if (in_array($ext, ['wav', 'mp3', 'gsm'], true)) {
-                $present[basename($path)] = true;
-            }
-            }
-        }
-        $cdr = [];
-        $byFile = [];
-        $byUid = [];
-        foreach ($this->foldLegs($legs, $tz, $from, $to) as $row) {
-            $item = $this->cdrItem($row, 'UTC', '', '', $desks, $trunks, $patterns);
-            if ($item === null) {
-                continue;
-            }
-            $names = is_array($row['recording_names'] ?? null) ? $row['recording_names'] : [];
-            foreach ($names as $name) {
-                if (!isset($present[(string) $name])) {
-                    $item['issues'][] = $this->issue('info', 'recording_missing', 'recording', []);
-                    break;
-                }
-            }
-            $cdr[] = $item;
-            $payload = $item['payload'];
-            $byUid[(string) $payload['uniqueid']] = $payload;
-            $byUid[(string) $payload['linkedid']] = $payload;
-            $file = basename((string) ($payload['recordingfile'] ?? ''));
-            if ($file !== '') {
-                $byFile[$file] = $payload;
-            }
-        }
         $recordings = [];
-        foreach ($this->roots($root) as $scan) {
-        foreach ($this->files($scan) as $path) {
-            $rel = $this->rel($scan, $path);
-            if (!str_contains($rel, '/monitor/')) {
-                continue;
-            }
-            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-            if (!in_array($ext, ['wav', 'mp3', 'gsm'], true)) {
-                continue;
-            }
+        foreach ($this->recordingFiles($root) as $path) {
             $name = basename($path);
-            $linked = $byFile[$name] ?? null;
-            $uid = '';
-            if ($linked === null) {
-                $uid = $this->uniqueidFromName($name);
-                $linked = $uid !== '' ? ($byUid[$uid] ?? null) : null;
-            } else {
-                $uid = (string) $linked['uniqueid'];
-            }
-            $start = $linked !== null ? (string) $linked['start_at'] : $this->stampFromName($name, $tz);
-            if (!$this->inRange($start, $from, $to) && $start !== '') {
-                continue;
-            }
-            $orphan = $linked === null;
+            $uid = $this->uniqueidFromName($name);
             $keyUid = $uid !== '' ? $uid : pathinfo($name, PATHINFO_FILENAME);
             $key = 'rec:' . $keyUid;
+            $start = $this->stampFromName($name, $tz);
+            if ($start === '') {
+                $mtime = @filemtime($path);
+                $start = $mtime !== false ? gmdate('Y-m-d H:i:s', $mtime) : '';
+            }
             $recordings[] = $this->item('recording_item', $key, [
                 'source_id' => $key,
                 'kind' => 'recording_item',
                 'uniqueid' => $keyUid,
-                'linkedid' => $linked !== null ? (string) $linked['linkedid'] : $keyUid,
-                'cdr_uniqueid' => $linked !== null ? (string) $linked['uniqueid'] : '',
-                'sequence' => $linked !== null ? (int) $linked['sequence'] : 0,
+                'linkedid' => $keyUid,
+                'cdr_uniqueid' => $uid,
+                'file_name' => $name,
+                'sequence' => 0,
                 'audio_path' => $path,
                 'bytes' => (int) (@filesize($path) ?: 0),
                 'start_at' => $start,
                 'received_at' => $start,
                 'legal_hold' => false,
                 'transcript_status' => 'none',
-            ], 'new', $orphan ? [$this->issue('info', 'orphan_recording', 'file', [])] : []);
-        }
+            ], 'new', []);
         }
 
-        return array_merge($cdr, $recordings);
+        return $recordings;
+    }
+
+    /**
+     * Read the call log once, as a stream, and hand over calls in batches. Legs are folded into calls with a moving
+     * window so memory stays flat however large the dump is. A call is kept when it starts on or after $cutoff
+     * (empty = everything) or when it has a recording, so every recording can be played from the call report.
+     *
+     * @param array{timezone?: string, cutoff?: string, desks?: list<string>, trunks?: list<array{name: string, id: string}>, patterns?: list<string>, batch?: int} $options
+     * @param callable(list<array<string, mixed>>): void $emit
+     * @return array{read: int, kept: int, with_recording: int, links: array<string, string>}
+     */
+    public function streamCalls(string $root, array $options, callable $emit): array
+    {
+        $tz = (string) ($options['timezone'] ?? 'UTC');
+        $cutoff = trim((string) ($options['cutoff'] ?? ''));
+        $desks = $this->set($options['desks'] ?? []);
+        $trunks = is_array($options['trunks'] ?? null) ? $options['trunks'] : [];
+        $patterns = is_array($options['patterns'] ?? null) ? $options['patterns'] : [];
+        $size = max(100, (int) ($options['batch'] ?? 1000));
+        $files = [];
+        $uids = [];
+        foreach ($this->recordingFiles($root) as $path) {
+            $name = basename($path);
+            $files[$name] = true;
+            $uid = $this->uniqueidFromName($name);
+            if ($uid !== '') {
+                $uids[$uid] = true;
+            }
+        }
+        $stats = ['read' => 0, 'kept' => 0, 'with_recording' => 0, 'links' => []];
+        $batch = [];
+        $groups = [];
+        $latest = [];
+        $high = 0;
+        $flush = function (bool $all) use (&$groups, &$latest, &$high, &$batch, &$stats, $emit, $size, $cutoff, $files, $uids, $desks, $trunks, $patterns): void {
+            foreach (array_keys($groups) as $linked) {
+                if (!$all && $latest[$linked] >= $high - 6 * 3600) {
+                    continue;
+                }
+                $legs = $groups[$linked];
+                unset($groups[$linked], $latest[$linked]);
+                $recorded = false;
+                foreach ($legs as $leg) {
+                    $file = basename(trim((string) ($leg['recordingfile'] ?? '')));
+                    $uid = trim((string) ($leg['uniqueid'] ?? ''));
+                    if (($file !== '' && isset($files[$file])) || ($uid !== '' && isset($uids[$uid]))) {
+                        $recorded = true;
+                        if ($file !== '' && isset($files[$file])) {
+                            $stats['links']['file:' . $file] = (string) $linked;
+                        }
+                        if ($uid !== '' && isset($uids[$uid])) {
+                            $stats['links']['uid:' . $uid] = (string) $linked;
+                        }
+                    }
+                }
+                $call = $this->foldGroup((string) $linked, $legs);
+                if (!$recorded && $cutoff !== '' && substr((string) $call['calldate'], 0, 10) < $cutoff) {
+                    continue;
+                }
+                $item = $this->cdrItem($call, 'UTC', '', '', $desks, $trunks, $patterns);
+                if ($item === null) {
+                    continue;
+                }
+                $batch[] = $item['payload'];
+                $stats['kept']++;
+                $stats['with_recording'] += $recorded ? 1 : 0;
+                if (count($batch) >= $size) {
+                    $emit($batch);
+                    $batch = [];
+                }
+            }
+        };
+        foreach ($this->roots($root) as $scan) {
+            foreach ($this->cdrFiles($scan) as $path) {
+                foreach ($this->sql->rows($path, 'cdr') as $row) {
+                    if (!is_array($row)) {
+                        continue;
+                    }
+                    $row = $this->namedCdr($row);
+                    $uniqueid = trim((string) ($row['uniqueid'] ?? ''));
+                    if ($uniqueid === '') {
+                        continue;
+                    }
+                    $linked = trim((string) ($row['linkedid'] ?? '')) ?: $uniqueid;
+                    $start = $this->toUtc((string) ($row['calldate'] ?? ''), $tz);
+                    $row['calldate'] = $start;
+                    $ts = $start !== '' ? (int) strtotime($start . ' UTC') : 0;
+                    $groups[$linked][] = $row;
+                    $latest[$linked] = max($latest[$linked] ?? 0, $ts);
+                    $high = max($high, $ts);
+                    $stats['read']++;
+                    // Legs of one call sit close together in time; finished calls leave the window.
+                    if ($stats['read'] % 5000 === 0 || count($groups) > 50000) {
+                        $flush(count($groups) > 50000);
+                    }
+                }
+            }
+        }
+        $flush(true);
+        if ($batch !== []) {
+            $emit($batch);
+        }
+
+        return $stats;
+    }
+
+    /** @return list<string> */
+    private function recordingFiles(string $root): array
+    {
+        $out = [];
+        foreach ($this->roots($root) as $scan) {
+            foreach ($this->files($scan) as $path) {
+                if (!str_contains($this->rel($scan, $path), '/monitor/')) {
+                    continue;
+                }
+                if (in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['wav', 'mp3', 'gsm'], true)) {
+                    $out[] = $path;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -344,117 +404,94 @@ final class HistoryMapper
      * One call per linkedid. Earliest start, latest end, answered if any leg answered,
      * source from the first leg, destination from the leg that answered, trunk from any leg.
      *
-     * @param list<array<string, mixed>> $rows
-     * @return list<array<string, mixed>>
+     * @param list<array<string, mixed>> $legs
+     * @return array<string, mixed>
      */
-    private function foldLegs(array $rows, string $tz, string $from, string $to): array
+    private function foldGroup(string $linked, array $legs): array
     {
-        $groups = [];
-        foreach ($rows as $row) {
-            $row = $this->namedCdr($row);
-            $uniqueid = trim((string) ($row['uniqueid'] ?? ''));
-            if ($uniqueid === '') {
-                continue;
+        usort($legs, function (array $a, array $b): int {
+            $start = strcmp((string) ($a['calldate'] ?? ''), (string) ($b['calldate'] ?? ''));
+            if ($start !== 0) {
+                return $start;
             }
-            $linked = trim((string) ($row['linkedid'] ?? ''));
-            if ($linked === '') {
-                $linked = $uniqueid;
-            }
-            $start = $this->toUtc((string) ($row['calldate'] ?? ''), $tz);
-            if (!$this->inRange($start, $from, $to)) {
-                continue;
-            }
-            $row['calldate'] = $start;
-            $groups[$linked][] = $row;
-        }
-        $out = [];
-        foreach ($groups as $linked => $legs) {
-            usort($legs, function (array $a, array $b): int {
-                $start = strcmp((string) ($a['calldate'] ?? ''), (string) ($b['calldate'] ?? ''));
-                if ($start !== 0) {
-                    return $start;
-                }
 
-                return ((int) ($a['sequence'] ?? 0)) <=> ((int) ($b['sequence'] ?? 0));
-            });
-            $first = $legs[0];
-            $answered = null;
-            $startAt = '';
-            $endAt = 0;
-            $answerAt = 0;
-            $did = '';
-            $names = [];
-            $heard = '';
-            foreach ($legs as $leg) {
-                $stamp = (string) ($leg['calldate'] ?? '');
-                $begin = $stamp !== '' ? strtotime($stamp . ' UTC') : false;
-                $duration = (int) ($leg['duration'] ?? 0);
-                $bill = (int) ($leg['billsec'] ?? 0);
+            return ((int) ($a['sequence'] ?? 0)) <=> ((int) ($b['sequence'] ?? 0));
+        });
+        $first = $legs[0];
+        $answered = null;
+        $startAt = '';
+        $endAt = 0;
+        $answerAt = 0;
+        $did = '';
+        $names = [];
+        $heard = '';
+        foreach ($legs as $leg) {
+            $stamp = (string) ($leg['calldate'] ?? '');
+            $begin = $stamp !== '' ? strtotime($stamp . ' UTC') : false;
+            $duration = (int) ($leg['duration'] ?? 0);
+            $bill = (int) ($leg['billsec'] ?? 0);
+            if ($begin !== false) {
+                if ($startAt === '' || $stamp < $startAt) {
+                    $startAt = $stamp;
+                }
+                $endAt = max($endAt, $begin + max(0, $duration));
+            }
+            $isAnswered = strtoupper(trim((string) ($leg['disposition'] ?? ''))) === 'ANSWERED' || $bill > 0;
+            if ($isAnswered && $answered === null) {
+                $answered = $leg;
                 if ($begin !== false) {
-                    if ($startAt === '' || $stamp < $startAt) {
-                        $startAt = $stamp;
-                    }
-                    $endAt = max($endAt, $begin + max(0, $duration));
-                }
-                $isAnswered = strtoupper(trim((string) ($leg['disposition'] ?? ''))) === 'ANSWERED' || $bill > 0;
-                if ($isAnswered && $answered === null) {
-                    $answered = $leg;
-                    if ($begin !== false) {
-                        $answerAt = $begin + max(0, $duration - $bill);
-                    }
-                }
-                $legDid = trim((string) ($leg['did'] ?? ''));
-                if ($did === '' && $legDid !== '') {
-                    $did = $legDid;
-                }
-                $file = basename(trim((string) ($leg['recordingfile'] ?? '')));
-                if ($file !== '' && $file !== '.' && $file !== '..') {
-                    $names[$file] = true;
-                }
-                $heard .= ' ' . (string) ($leg['channel'] ?? '') . ' ' . (string) ($leg['dstchannel'] ?? '');
-            }
-            $src = trim((string) ($first['cnum'] ?? ''));
-            if ($src === '') {
-                $src = trim((string) ($first['src'] ?? ''));
-            }
-            $dstLeg = $answered ?? $first;
-            $dst = trim((string) ($dstLeg['dst'] ?? ''));
-            $begin = $startAt !== '' ? strtotime($startAt . ' UTC') : false;
-            $duration = $begin !== false && $endAt > 0 ? max(0, $endAt - $begin) : 0;
-            $billsec = 0;
-            if ($answered !== null && $begin !== false && $answerAt > 0) {
-                $billsec = max(0, $endAt - $answerAt);
-            }
-            $uniqueid = trim((string) ($first['uniqueid'] ?? ''));
-            foreach ($legs as $leg) {
-                if (trim((string) ($leg['uniqueid'] ?? '')) === $linked) {
-                    $uniqueid = $linked;
-                    break;
+                    $answerAt = $begin + max(0, $duration - $bill);
                 }
             }
-            $out[] = [
-                'uniqueid' => $uniqueid,
-                'linkedid' => $linked,
-                'sequence' => 0,
-                'src' => $src,
-                'cnum' => $src,
-                'dst' => $dst,
-                'original_dst' => trim((string) ($first['dst'] ?? '')),
-                'dcontext' => (string) ($first['dcontext'] ?? ''),
-                'channel' => (string) ($first['channel'] ?? ''),
-                'dstchannel' => trim($heard),
-                'all_channels' => trim($heard),
-                'calldate' => $startAt,
-                'duration' => $duration,
-                'billsec' => $billsec,
-                'disposition' => $answered !== null ? 'ANSWERED' : (string) ($first['disposition'] ?? ''),
-                'did' => $did,
-                'recordingfile' => $names === [] ? '' : (string) array_key_first($names),
-                'recording_names' => array_keys($names),
-            ];
+            $legDid = trim((string) ($leg['did'] ?? ''));
+            if ($did === '' && $legDid !== '') {
+                $did = $legDid;
+            }
+            $file = basename(trim((string) ($leg['recordingfile'] ?? '')));
+            if ($file !== '' && $file !== '.' && $file !== '..') {
+                $names[$file] = true;
+            }
+            $heard .= ' ' . (string) ($leg['channel'] ?? '') . ' ' . (string) ($leg['dstchannel'] ?? '');
         }
-
-        return $out;
+        $src = trim((string) ($first['cnum'] ?? ''));
+        if ($src === '') {
+            $src = trim((string) ($first['src'] ?? ''));
+        }
+        $dstLeg = $answered ?? $first;
+        $dst = trim((string) ($dstLeg['dst'] ?? ''));
+        $begin = $startAt !== '' ? strtotime($startAt . ' UTC') : false;
+        $duration = $begin !== false && $endAt > 0 ? max(0, $endAt - $begin) : 0;
+        $billsec = 0;
+        if ($answered !== null && $begin !== false && $answerAt > 0) {
+            $billsec = max(0, $endAt - $answerAt);
+        }
+        $uniqueid = trim((string) ($first['uniqueid'] ?? ''));
+        foreach ($legs as $leg) {
+            if (trim((string) ($leg['uniqueid'] ?? '')) === $linked) {
+                $uniqueid = $linked;
+                break;
+            }
+        }
+        return [
+            'uniqueid' => $uniqueid,
+            'linkedid' => $linked,
+            'sequence' => 0,
+            'src' => $src,
+            'cnum' => $src,
+            'dst' => $dst,
+            'original_dst' => trim((string) ($first['dst'] ?? '')),
+            'dcontext' => (string) ($first['dcontext'] ?? ''),
+            'channel' => (string) ($first['channel'] ?? ''),
+            'dstchannel' => trim($heard),
+            'all_channels' => trim($heard),
+            'calldate' => $startAt,
+            'duration' => $duration,
+            'billsec' => $billsec,
+            'disposition' => $answered !== null ? 'ANSWERED' : (string) ($first['disposition'] ?? ''),
+            'did' => $did,
+            'recordingfile' => $names === [] ? '' : (string) array_key_first($names),
+            'recording_names' => array_keys($names),
+        ];
     }
 
     /**

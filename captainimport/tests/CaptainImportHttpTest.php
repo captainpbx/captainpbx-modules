@@ -60,10 +60,12 @@ final class CaptainImportHttpTest extends ApiTestCase
         $this->api('GET', '/api/v1/captainimport/jobs');
         self::assertResponseStatusCodeSame(401);
 
+        // A platform admin in the system view sees every open import, across organizations.
         $this->createPlatformAdmin();
         $this->login('admin', 'correct-horse-battery');
-        $this->api('GET', '/api/v1/captainimport/jobs');
-        self::assertResponseStatusCodeSame(409);
+        $list = $this->api('GET', '/api/v1/captainimport/jobs');
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $list['jobs'] ?? null);
     }
 
     public function testCreateListsAndCancelsJob(): void
@@ -73,7 +75,7 @@ final class CaptainImportHttpTest extends ApiTestCase
         self::assertResponseStatusCodeSame(201);
         self::assertSame('open', $created['job']['status'] ?? null);
         self::assertSame('start', $created['job']['current_step'] ?? null);
-        self::assertCount(17, $created['job']['steps'] ?? []);
+        self::assertCount(16, $created['job']['steps'] ?? []);
         $csrf = (string) $created['csrf'];
         $id = (string) $created['job']['id'];
 
@@ -216,8 +218,8 @@ final class CaptainImportHttpTest extends ApiTestCase
         $bId = (string) $b['job']['id'];
         $csrf = $this->uploadAll($bId, 'b.tar', $this->miniFormatA(), $csrf);
 
-        $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $aTenant], [], $csrf);
-        $csrf = (string) json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
+        // An organization admin of A (not a platform admin) cannot touch B's import.
+        $csrf = $this->loginAsOrgAdmin($aTenant, $csrf, 'iso-a-admin');
         $this->api('POST', '/api/v1/captainimport/jobs/' . $bId . '/scan', ['source' => 'upload'], [], $csrf);
         self::assertTrue(in_array($this->client->getResponse()->getStatusCode(), [403, 404], true));
 
@@ -236,7 +238,7 @@ final class CaptainImportHttpTest extends ApiTestCase
         $this->api('POST', '/api/v1/tenants', ['name' => 'Import B', 'slug' => 'import-b'], [], $csrf);
         $b = json_decode((string) $this->client->getResponse()->getContent(), true);
         $csrf = (string) $b['csrf'];
-        $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $b['tenant']['id']], [], $csrf);
+        $this->loginAsOrgAdmin((string) $b['tenant']['id'], $csrf, 'import-b-admin');
         $this->api('GET', '/api/v1/captainimport/jobs/' . $id);
         self::assertTrue(in_array($this->client->getResponse()->getStatusCode(), [403, 404], true));
         $list = $this->api('GET', '/api/v1/captainimport/jobs');
@@ -290,7 +292,7 @@ final class CaptainImportHttpTest extends ApiTestCase
 
         $this->api('POST', '/api/v1/tenants', ['name' => 'Import SSH B', 'slug' => 'import-ssh-b'], [], (string) ($pulled['csrf'] ?? $saved['csrf']));
         $other = json_decode((string) $this->client->getResponse()->getContent(), true);
-        $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $other['tenant']['id']], [], (string) $other['csrf']);
+        $otherCsrf = $this->loginAsOrgAdmin((string) $other['tenant']['id'], (string) $other['csrf'], 'ssh-b-admin');
         $this->api('GET', '/api/v1/captainimport/jobs/' . $id);
         self::assertSame(404, $this->client->getResponse()->getStatusCode());
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/ssh', [
@@ -299,7 +301,7 @@ final class CaptainImportHttpTest extends ApiTestCase
             'user' => 'backup',
             'auth' => 'password',
             'password' => $secret,
-        ], [], (string) (json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'] ?? $other['csrf']));
+        ], [], $otherCsrf);
         self::assertSame(404, $this->client->getResponse()->getStatusCode());
         self::assertStringNotContainsString($secret, (string) $this->client->getResponse()->getContent());
     }
@@ -429,28 +431,13 @@ final class CaptainImportHttpTest extends ApiTestCase
         file_put_contents($this->dataDir . '/import/' . $id . '/staging.sqlite', 'synthetic');
         file_put_contents($this->dataDir . '/import/' . $id . '/upload.bin', 'synthetic');
 
-        $saved = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/checklist', [
-            'key' => 'phones',
-            'checked' => true,
-        ], [], $csrf);
-        self::assertResponseIsSuccessful();
-        self::assertTrue(($saved['job']['settings']['checklist']['phones'] ?? false) === true);
-        self::assertStringNotContainsString($secret, (string) $this->client->getResponse()->getContent());
-        $csrf = (string) $saved['csrf'];
-
-        $bad = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/checklist', [
-            'key' => 'not-a-field',
-            'checked' => true,
-        ], [], $csrf);
-        self::assertSame(422, $this->client->getResponse()->getStatusCode());
-        $csrf = (string) ($bad['csrf'] ?? $csrf);
-
         $live = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/golive');
         self::assertResponseIsSuccessful();
         self::assertSame(1, $live['created'] ?? null);
         self::assertSame(1, $live['skipped'] ?? null);
         self::assertSame(1, $live['warnings'] ?? null);
-        self::assertTrue(($live['checklist']['phones'] ?? false) === true);
+        self::assertSame(0, $live['failed'] ?? null);
+        self::assertArrayNotHasKey('checklist', $live);
 
         $json = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/report');
         self::assertResponseIsSuccessful();
@@ -513,17 +500,12 @@ final class CaptainImportHttpTest extends ApiTestCase
 
         $this->api('POST', '/api/v1/tenants', ['name' => 'Import Golive B', 'slug' => 'import-golive-b'], [], $csrf);
         $other = json_decode((string) $this->client->getResponse()->getContent(), true);
-        $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $other['tenant']['id']], [], (string) $other['csrf']);
-        $switch = json_decode((string) $this->client->getResponse()->getContent(), true);
-        $otherCsrf = (string) ($switch['csrf'] ?? $other['csrf']);
+        $otherCsrf = $this->loginAsOrgAdmin((string) $other['tenant']['id'], (string) $other['csrf'], 'golive-b-admin');
         $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/report');
         self::assertSame(404, $this->client->getResponse()->getStatusCode());
         self::assertStringNotContainsString($secret, (string) $this->client->getResponse()->getContent());
         $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/golive');
         self::assertSame(404, $this->client->getResponse()->getStatusCode());
-        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/checklist', ['key' => 'phones', 'checked' => true], [], $otherCsrf);
-        self::assertSame(404, $this->client->getResponse()->getStatusCode());
-        self::assertStringNotContainsString($secret, (string) $this->client->getResponse()->getContent());
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/finish', [], [], $otherCsrf);
         self::assertSame(404, $this->client->getResponse()->getStatusCode());
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/undo', [], [], $otherCsrf);
@@ -679,6 +661,27 @@ final class CaptainImportHttpTest extends ApiTestCase
                 'approved_by' => $userId,
             ]);
         }
+    }
+
+    /**
+     * Platform admins work across organizations on this page, so isolation is checked as an organization admin:
+     * creates one in $tenantId, signs out, and signs in as that admin.
+     */
+    private function loginAsOrgAdmin(string $tenantId, string $csrf, string $username): string
+    {
+        $this->api('POST', '/api/v1/users', [
+            'username' => $username,
+            'password' => $username . '-password',
+            'display_name' => $username,
+            'role' => 'tenant_admin',
+            'tenant_id' => $tenantId,
+        ], [], $csrf);
+        self::assertResponseStatusCodeSame(201);
+        $csrf = (string) json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
+        $this->api('POST', '/api/v1/auth/logout', [], [], $csrf);
+        $login = $this->login($username, $username . '-password');
+
+        return (string) ($login['csrf'] ?? $this->csrfToken());
     }
 
     private function asAdminInOrg(string $slug, string $name): string

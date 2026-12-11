@@ -81,38 +81,29 @@ SQL;
         file_put_contents($monitor . '/in.wav', 'one');
         file_put_contents($monitor . '/out-9-4101-20240115-120000-1700007200.9.wav', 'two');
 
-        $items = (new HistoryMapper(new SqlDumpReader()))->map($root, 'history', [
+        $options = [
             'timezone' => 'America/New_York',
             'desks' => ['4101', '4102'],
             'trunks' => [['name' => 'main', 'id' => '7']],
             'patterns' => ['9NXXNXXXXXX'],
-        ]);
-        $cdr = array_values(array_filter($items, static fn (array $item): bool => $item['kind'] === 'cdr_record'));
+        ];
+        $items = (new HistoryMapper(new SqlDumpReader()))->map($root, 'history', $options);
+        self::assertSame([], array_values(array_filter($items, static fn (array $item): bool => $item['kind'] === 'cdr_record')));
         $recs = array_values(array_filter($items, static fn (array $item): bool => $item['kind'] === 'recording_item'));
+        [$cdr, $stats] = $this->calls($root, $options);
         self::assertCount(2, $cdr);
-        self::assertSame('cdr:1700000000.1', $cdr[0]['natural_key']);
-        self::assertSame('internal', $cdr[0]['payload']['direction']);
-        self::assertSame('2024-01-15 15:00:00', $cdr[0]['payload']['start_at']);
-        self::assertSame('2024-01-15 15:00:10', $cdr[0]['payload']['answer_at']);
-        self::assertSame('2024-01-15 15:00:30', $cdr[0]['payload']['end_at']);
-        self::assertSame('inbound', $cdr[1]['payload']['direction']);
-        self::assertSame('trunk:7', $cdr[1]['payload']['trunk_ref']);
-        self::assertSame('main', $cdr[1]['payload']['trunk_name']);
+        self::assertSame('1700000000.1', $cdr[0]['linkedid']);
+        self::assertSame('internal', $cdr[0]['direction']);
+        self::assertSame('2024-01-15 15:00:00', $cdr[0]['start_at']);
+        self::assertSame('2024-01-15 15:00:10', $cdr[0]['answer_at']);
+        self::assertSame('2024-01-15 15:00:30', $cdr[0]['end_at']);
+        self::assertSame('inbound', $cdr[1]['direction']);
+        self::assertSame('trunk:7', $cdr[1]['trunk_ref']);
+        self::assertSame('main', $cdr[1]['trunk_name']);
         self::assertCount(2, $recs);
-        $linked = 0;
-        $orphan = 0;
-        foreach ($recs as $rec) {
-            if ($rec['payload']['cdr_uniqueid'] === '1700003600.2') {
-                $linked++;
-            }
-            foreach ($rec['issues'] as $issue) {
-                if ($issue['code'] === 'orphan_recording') {
-                    $orphan++;
-                }
-            }
-        }
-        self::assertSame(1, $linked);
-        self::assertSame(1, $orphan);
+        // The recording named in the call log points at its call; the other has no call row.
+        self::assertSame(['file:in.wav' => '1700003600.2'], $stats['links']);
+        self::assertSame(1, $stats['with_recording']);
     }
 
     public function testCdrDumpWithoutColumnList(): void
@@ -123,17 +114,16 @@ SQL;
         $tuple = "('2024-01-15 10:00:00','','4101','4102','from-internal','PJSIP/4101-1','PJSIP/4102-1','Dial','',30,20,'ANSWERED',3,'','1700000000.1','','','','4101','','','','','1700000000.1','',0)";
         file_put_contents($dir . '/cdr.sql', 'INSERT INTO `cdr` VALUES ' . $tuple . ";\n");
 
-        $items = (new HistoryMapper(new SqlDumpReader()))->map($root, 'history', [
+        [$cdr] = $this->calls($root, [
             'timezone' => 'UTC',
             'desks' => ['4101', '4102'],
         ]);
-        $cdr = array_values(array_filter($items, static fn (array $item): bool => $item['kind'] === 'cdr_record'));
         self::assertCount(1, $cdr);
-        self::assertSame('cdr:1700000000.1', $cdr[0]['natural_key']);
-        self::assertSame('internal', $cdr[0]['payload']['direction']);
-        self::assertSame('2024-01-15 10:00:00', $cdr[0]['payload']['start_at']);
-        self::assertSame('2024-01-15 10:00:10', $cdr[0]['payload']['answer_at']);
-        self::assertSame('2024-01-15 10:00:30', $cdr[0]['payload']['end_at']);
+        self::assertSame('1700000000.1', $cdr[0]['linkedid']);
+        self::assertSame('internal', $cdr[0]['direction']);
+        self::assertSame('2024-01-15 10:00:00', $cdr[0]['start_at']);
+        self::assertSame('2024-01-15 10:00:10', $cdr[0]['answer_at']);
+        self::assertSame('2024-01-15 10:00:30', $cdr[0]['end_at']);
     }
 
     public function testThreeLegsFoldIntoOneCall(): void
@@ -148,14 +138,14 @@ INSERT INTO cdr (calldate, src, dst, dcontext, channel, dstchannel, duration, bi
 SQL;
         file_put_contents($dir . '/cdr.sql', $sql);
 
-        $items = (new HistoryMapper(new SqlDumpReader()))->map($root, 'history', [
+        [$calls] = $this->calls($root, [
             'timezone' => 'UTC',
             'desks' => ['4101', '4102', '4103'],
             'trunks' => [['name' => 'main', 'id' => '7']],
         ]);
-        $cdr = array_values(array_filter($items, static fn (array $item): bool => $item['kind'] === 'cdr_record'));
+        $cdr = array_map(static fn (array $call): array => ['payload' => $call], $calls);
         self::assertCount(1, $cdr);
-        self::assertSame('cdr:1710000000.9', $cdr[0]['natural_key']);
+        self::assertSame('1710000000.9', $cdr[0]['payload']['linkedid']);
         self::assertSame('4101', $cdr[0]['payload']['source']);
         self::assertSame('4103', $cdr[0]['payload']['destination']);
         self::assertSame('4102', $cdr[0]['payload']['original_destination']);
@@ -169,21 +159,49 @@ SQL;
         self::assertStringNotContainsString('#', (string) $cdr[0]['payload']['linkedid']);
     }
 
-    public function testMissingRecordingFileIsInfo(): void
+    public function testRangeDropsOldCallsButKeepsCallsWithARecording(): void
     {
-        $root = sys_get_temp_dir() . '/ci-b9-miss-' . bin2hex(random_bytes(3));
+        $root = sys_get_temp_dir() . '/ci-b9-range-' . bin2hex(random_bytes(3));
         $dir = $root . '/files/tmp/cdr_dump';
         mkdir($dir, 0700, true);
-        file_put_contents($dir . '/cdr.sql', "INSERT INTO cdr (calldate, src, dst, dcontext, duration, billsec, disposition, uniqueid, linkedid, sequence, recordingfile) VALUES ('2024-03-01 10:00:00','4101','4102','from-internal',5,0,'NO ANSWER','1710000000.4','1710000000.4',0,'gone.wav');\n");
+        $monitor = $root . '/files/var/spool/asterisk/monitor/2020/01/02';
+        mkdir($monitor, 0700, true);
+        $cols = 'INSERT INTO cdr (calldate, src, dst, dcontext, duration, billsec, disposition, uniqueid, linkedid, sequence, recordingfile) VALUES ';
+        file_put_contents($dir . '/cdr.sql', implode("\n", [
+            $cols . "('2020-01-02 10:00:00','4101','4102','from-internal',5,3,'ANSWERED','old.1','old.1',0,'kept.wav');",
+            $cols . "('2020-01-02 11:00:00','4101','4102','from-internal',5,3,'ANSWERED','old.2','old.2',0,'');",
+            $cols . "('2024-03-01 10:00:00','4101','4102','from-internal',5,3,'ANSWERED','new.1','new.1',0,'');",
+        ]) . "\n");
+        file_put_contents($monitor . '/kept.wav', 'RIFF');
 
-        $items = (new HistoryMapper(new SqlDumpReader()))->map($root, 'history', [
-            'timezone' => 'UTC',
-            'desks' => ['4101', '4102'],
-        ]);
-        $cdr = array_values(array_filter($items, static fn (array $item): bool => $item['kind'] === 'cdr_record'));
-        self::assertCount(1, $cdr);
-        $codes = array_map(static fn (array $issue): string => (string) $issue['code'], $cdr[0]['issues']);
-        self::assertContains('recording_missing', $codes);
+        [$all] = $this->calls($root, ['timezone' => 'UTC', 'desks' => ['4101', '4102']]);
+        self::assertSame(['old.1', 'old.2', 'new.1'], array_column($all, 'linkedid'));
+        [$recent, $stats] = $this->calls($root, ['timezone' => 'UTC', 'desks' => ['4101', '4102'], 'cutoff' => '2024-01-01']);
+        self::assertSame(['old.1', 'new.1'], array_column($recent, 'linkedid'));
+        self::assertSame(3, $stats['read']);
+        self::assertSame(1, $stats['with_recording']);
+    }
+
+    public function testManyCallsStreamInBatches(): void
+    {
+        $root = sys_get_temp_dir() . '/ci-b9-many-' . bin2hex(random_bytes(3));
+        $dir = $root . '/files/tmp/cdr_dump';
+        mkdir($dir, 0700, true);
+        $fh = fopen($dir . '/cdr.sql', 'wb');
+        self::assertNotFalse($fh);
+        $base = strtotime('2024-01-01 00:00:00 UTC');
+        for ($i = 0; $i < 12000; $i++) {
+            $at = gmdate('Y-m-d H:i:s', $base + $i * 60);
+            fwrite($fh, "INSERT INTO cdr (calldate, src, dst, dcontext, duration, billsec, disposition, uniqueid, linkedid, sequence) VALUES ('{$at}','4101','4102','from-internal',5,3,'ANSWERED','c.{$i}','c.{$i}',0);\n");
+        }
+        fclose($fh);
+        $batches = [];
+        $stats = (new HistoryMapper(new SqlDumpReader()))->streamCalls($root, ['timezone' => 'UTC', 'batch' => 1000], static function (array $batch) use (&$batches): void {
+            $batches[] = count($batch);
+        });
+        self::assertSame(12000, $stats['kept']);
+        self::assertSame(12000, array_sum($batches));
+        self::assertLessThanOrEqual(1000, max($batches));
     }
 
     public function testRetentionBlocksAnOldRange(): void
@@ -227,12 +245,13 @@ SQL;
 
         $mapper = new HistoryMapper(new SqlDumpReader());
         $historyItems = $mapper->map($history, 'history');
-        $cdr = array_values(array_filter($historyItems, static fn (array $item): bool => $item['kind'] === 'cdr_record'));
         $recs = array_values(array_filter($historyItems, static fn (array $item): bool => $item['kind'] === 'recording_item'));
+        [$cdr, $stats] = $this->calls($history, []);
         self::assertCount(1, $cdr);
-        self::assertSame('cdr:synth.1', $cdr[0]['natural_key']);
+        self::assertSame('synth.1', $cdr[0]['linkedid']);
         self::assertCount(1, $recs);
-        self::assertSame('rec:synth.1', $recs[0]['natural_key']);
+        self::assertSame('rec:clip', $recs[0]['natural_key']);
+        self::assertSame('synth.1', $stats['links']['file:clip.wav'] ?? null);
 
         $mail = $mapper->map($history, 'voicemail_messages', ['mailboxes' => ['4101']]);
         $keys = array_map(static fn (array $item): string => $item['natural_key'], $mail);
@@ -259,5 +278,19 @@ SQL;
         mkdir($dir, 0700, true);
         file_put_contents($dir . '/' . $name . '.txt', "[message]\ncallerid=\"Ada\" <2025550100>\norigtime={$origtime}\nduration={$duration}\n");
         file_put_contents($dir . '/' . $name . '.wav', 'RIFFwav');
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @return array{0: list<array<string, mixed>>, 1: array<string, mixed>}
+     */
+    private function calls(string $root, array $options): array
+    {
+        $calls = [];
+        $stats = (new HistoryMapper(new SqlDumpReader()))->streamCalls($root, $options, static function (array $batch) use (&$calls): void {
+            array_push($calls, ...$batch);
+        });
+
+        return [$calls, $stats];
     }
 }

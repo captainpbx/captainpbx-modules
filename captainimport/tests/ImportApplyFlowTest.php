@@ -84,11 +84,18 @@ final class ImportApplyFlowTest extends ApiTestCase
         $csrf = $this->approve($id, 'people', $csrf, $queue);
         $csrf = $this->excludeBlockers($id, 'desks', $csrf);
         $csrf = $this->approve($id, 'desks', $csrf, $queue);
+        // jane.doe's account and the Sales team share id 10; her desk link must still find her, not the team.
+        $links = array_filter(
+            $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/items?step=desks&per_page=100')['items'] ?? [],
+            static fn (array $item): bool => $item['kind'] === 'person_extension_link' && str_starts_with((string) $item['natural_key'], 'link:login:jane.doe:'),
+        );
+        self::assertNotSame([], $links);
+        foreach ($links as $link) {
+            self::assertSame('done', $link['status'], json_encode($link['issues'] ?? []));
+        }
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/contacts/map', [], [], $csrf);
-        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/favorites/map', [], [], $csrf);
         $beforeContacts = count($this->api('GET', '/api/v1/directory/contacts?kind=external&limit=100')['items'] ?? []);
         $csrf = $this->approve($id, 'contacts', $csrf, $queue);
-        $csrf = $this->approve($id, 'favorites', $csrf, $queue);
         $afterContacts = $this->api('GET', '/api/v1/directory/contacts?kind=external&limit=100')['items'] ?? [];
         self::assertGreaterThan($beforeContacts, count($afterContacts));
         $kinds = array_column($afterContacts, 'kind');
@@ -125,7 +132,7 @@ final class ImportApplyFlowTest extends ApiTestCase
         $this->drain($queue);
         self::assertSame($afterDev, count($this->api('GET', '/api/v1/devices')['devices'] ?? []));
 
-        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/contacts/undo', [], [], $csrf);
+        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/people/undo', [], [], $csrf);
         self::assertSame(409, $this->client->getResponse()->getStatusCode());
 
         $other = $this->api('POST', '/api/v1/tenants', ['name' => 'Import Apply B', 'slug' => 'imp-apply-b'], [], $csrf);
@@ -137,7 +144,6 @@ final class ImportApplyFlowTest extends ApiTestCase
 
         $selected = $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $tenantId], [], $csrf);
         $csrf = (string) $selected['csrf'];
-        $csrf = $this->undo($id, 'favorites', $csrf, $queue);
         $csrf = $this->undo($id, 'contacts', $csrf, $queue);
         $afterUndoContacts = $this->api('GET', '/api/v1/directory/contacts?kind=external&limit=100')['items'] ?? [];
         self::assertSame($beforeContacts, count($afterUndoContacts));
@@ -505,7 +511,8 @@ final class ImportApplyFlowTest extends ApiTestCase
                             ['uid' => '12', 'key' => 'pbx_admin', 'val' => '1'],
                         ],
                         'userman_groups' => [
-                            ['id' => '1', 'groupname' => 'Sales', 'users' => ['10']],
+                            // Same id as jane.doe's account on purpose: ids are only unique per table.
+                            ['id' => '10', 'groupname' => 'Sales', 'users' => ['10']],
                             ['id' => '2', 'groupname' => 'All Users'],
                             ['id' => '3', 'groupname' => 'Office', 'users' => json_encode(['12'])],
                         ],

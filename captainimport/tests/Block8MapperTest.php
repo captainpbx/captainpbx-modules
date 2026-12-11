@@ -60,6 +60,13 @@ final class Block8MapperTest extends TestCase
                 'time_group_id' => '1',
                 'patterns' => [['match_pattern_prefix' => '', 'match_pattern_pass' => 'NXXNXXXXXX', 'prepend_digits' => '']],
                 'trunks' => ['1'],
+            ], [
+                // Time group 0 = no time restriction: the Outbound step owns this route; no hours copy, no policy.
+                'route_id' => '9',
+                'name' => 'Always',
+                'time_group_id' => 0,
+                'patterns' => [['match_pattern_prefix' => '', 'match_pattern_pass' => 'NXXNXXXXXX', 'prepend_digits' => '']],
+                'trunks' => ['1'],
             ]],
             'miscdests' => [['id' => '5', 'destdial' => '5551212']],
         ], ['600' => 'desk']);
@@ -104,7 +111,8 @@ final class Block8MapperTest extends TestCase
         self::assertTrue($byKind['parking_lot'][0]['payload']['merge_default']);
         self::assertSame('feature:voicemail.check', $byKind['feature_code'][0]['natural_key']);
         self::assertSame('*96', $byKind['feature_code'][0]['payload']['pattern']);
-        self::assertSame('hours:route:8', $byKind['outbound_route'][0]['natural_key']);
+        self::assertSame(['hours:route:8'], array_column($byKind['outbound_route'], 'natural_key'));
+        self::assertCount(1, $byKind['calling_policy']);
         self::assertSame('profile:4', $byKind['calling_policy'][0]['payload']['profile_ref']);
         self::assertTrue($byKind['calling_policy'][0]['payload']['hours_only']);
 

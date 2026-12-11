@@ -1,0 +1,9 @@
+module: captainimport
+version: "004"
+name: items_people_search
+alter:
+  - table: captainimport_items
+    add:
+      search_text: { type: string, length: 1024, nullable: true }
+      teams_text: { type: string, length: 1024, nullable: true }
+      summary_json: { type: string, length: 2048, nullable: true }

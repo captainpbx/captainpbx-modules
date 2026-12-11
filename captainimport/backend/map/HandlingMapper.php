@@ -24,7 +24,15 @@ final class HandlingMapper
             'setcid' => $tables['setcid'] ?? [],
             'miscdests' => $tables['miscdests'] ?? [],
             'queues' => $tables['queues_config'] ?? [],
+            'music' => $this->musicRefs($tables['music'] ?? []),
+            'ivr_entries' => [],
         ];
+        foreach ($tables['ivr_entries'] ?? [] as $row) {
+            $ivrId = (string) ($row['ivr_id'] ?? '');
+            if ($ivrId !== '') {
+                $context['ivr_entries'][$ivrId][] = $row;
+            }
+        }
         foreach ($tables['timegroups_groups'] ?? [] as $row) {
             $item = $this->schedule($row, $tables['timegroups_details'] ?? []);
             if ($item !== null) {
@@ -313,6 +321,15 @@ final class HandlingMapper
         if ($ann !== '' && $ann !== '0') {
             $payload['announcement_ref'] = 'prompt:' . $ann;
         }
+        // "Ring" plays ringback; any other value is the music class callers hear while the group rings.
+        $music = $this->musicRef((string) ($row['ringing'] ?? ''), $context);
+        if ($music !== null) {
+            $payload['moh_ref'] = $music;
+        }
+        $changeCid = strtolower(trim((string) ($row['changecid'] ?? '')));
+        if ($changeCid !== '' && $changeCid !== 'default') {
+            $issues[] = ['severity' => 'info', 'code' => 'ring_cid_change', 'field' => 'cid_prefix'];
+        }
         if ($this->set($row['needsconf'] ?? null) || $this->set($row['remotealert_id'] ?? null) || $this->set($row['toolate_id'] ?? null)) {
             $issues[] = ['severity' => 'info', 'code' => 'ring_option', 'field' => 'options'];
         }
@@ -407,8 +424,49 @@ final class HandlingMapper
             'number' => $number,
             'strategy' => $strategy,
             'members' => $members,
-            'max_wait' => (int) $this->first($kv, 'maxwait', '0'),
+            // Most queue settings live in the key/value rows; these live on the queue row itself.
+            'max_wait' => (int) $this->rowFirst($row, $kv, 'maxwait', '0'),
+            'cid_prefix' => trim((string) ($row['grppre'] ?? '')),
+            'ring_instead' => $this->truthy($row['ringing'] ?? false),
+            'failover_all' => true,
         ];
+        foreach (['joinannounce_id' => 'announce_prompt_ref', 'agentannounce_id' => 'agent_announce_prompt_ref'] as $from => $to) {
+            $promptId = trim((string) ($row[$from] ?? ''));
+            if ($promptId !== '' && $promptId !== '0' && $promptId !== 'none') {
+                $payload[$to] = 'prompt:' . $promptId;
+            }
+        }
+        $music = $this->musicRef($this->first($kv, 'music', ''), $context);
+        if ($music !== null) {
+            $payload['moh_ref'] = $music;
+        }
+        foreach (['announce-frequency' => [0, 1200], 'min-announce-frequency' => [0, 1200], 'periodic-announce-frequency' => [0, 1200], 'announce-position-limit' => [0, 100], 'announce-round-seconds' => [0, 60], 'autopausedelay' => [0, 300]] as $key => [$lo, $hi]) {
+            $value = $this->first($kv, $key, '');
+            if ($value !== '' && is_numeric($value)) {
+                $payload[str_replace('-', '_', $key)] = max($lo, min($hi, (int) $value));
+            }
+        }
+        $hold = strtolower($this->first($kv, 'announce-holdtime', ''));
+        if (in_array($hold, ['yes', 'no', 'once'], true)) {
+            $payload['announce_holdtime'] = $hold;
+        }
+        $position = strtolower($this->first($kv, 'announce-position', ''));
+        if (in_array($position, ['yes', 'no', 'limit', 'more'], true)) {
+            $payload['announce_position'] = $position;
+        }
+        foreach (['autopausebusy', 'autopauseunavail'] as $key) {
+            $value = $this->first($kv, $key, '');
+            if ($value !== '') {
+                $payload[$key] = in_array(strtolower($value), ['1', 'yes', 'on', 'true'], true);
+            }
+        }
+        $rec = strtolower($this->first($kv, 'recording', ''));
+        if ($rec !== '') {
+            $payload['recording'] = in_array($rec, ['always', 'force', 'yes'], true) ? 'always' : ($rec === 'ondemand' ? 'ondemand' : 'never');
+        }
+        if (trim((string) ($row['alertinfo'] ?? '')) !== '' || $this->truthy($row['callconfirm'] ?? false)) {
+            $issues[] = ['severity' => 'info', 'code' => 'queue_option', 'field' => 'options'];
+        }
         foreach (['weight', 'timeout', 'retry', 'wrapuptime', 'maxlen', 'joinempty', 'leavewhenempty', 'servicelevel', 'ringinuse', 'autopause', 'timeoutrestart', 'memberdelay', 'reportholdtime', 'penaltymemberslimit'] as $key) {
             $value = $this->first($kv, $key, '');
             if ($value !== '') {
@@ -418,7 +476,7 @@ final class HandlingMapper
                     : $value;
             }
         }
-        $dest = $this->destinations->translate($this->first($kv, 'dest', ''), $context);
+        $dest = $this->destinations->translate($this->rowFirst($row, $kv, 'dest', ''), $context);
         $fields = $this->destinations->fields($dest);
         $payload['dest_timeout_type'] = $fields['destination_type'] ?? 'hangup';
         $payload['dest_timeout_ref'] = $fields['dest_ref'] ?? '';
@@ -430,13 +488,36 @@ final class HandlingMapper
         if (!empty($fields['dest_deferred'])) {
             $payload['enabled'] = false;
         }
-        $ivr = $this->first($kv, 'ivr_id', '');
+        // Break-out menu: callers waiting in the queue press a key from that menu.
+        $ivr = $this->rowFirst($row, $kv, 'ivr_id', '');
         if ($ivr !== '' && $ivr !== 'none') {
-            $payload['exit_key'] = '#';
-            $payload['dest_key_ref'] = 'ivr:src-' . $ivr;
-            $payload['dest_key_type'] = 'hangup';
-            $payload['dest_key_deferred'] = true;
-            $payload['enabled'] = false;
+            $options = array_values(array_filter(
+                $context['ivr_entries'][$ivr] ?? [],
+                static fn (array $e): bool => preg_match('/^[0-9*#]$/', trim((string) ($e['selection'] ?? ''))) === 1,
+            ));
+            if (count($options) === 1) {
+                $key = $this->destinations->translate((string) ($options[0]['dest'] ?? ''), $context);
+                $keyFields = $this->destinations->fields($key);
+                $dropped = array_filter($key['issues'], static fn (array $i): bool => ($i['severity'] ?? '') !== 'info');
+                if ($dropped === [] && empty($keyFields['dest_blocked'])) {
+                    $payload['exit_key'] = trim((string) $options[0]['selection']);
+                    $payload['dest_key_type'] = $keyFields['destination_type'] ?? 'hangup';
+                    $payload['dest_key_ref'] = $keyFields['dest_ref'] ?? '';
+                    $payload['dest_key_deferred'] = !empty($keyFields['dest_deferred']);
+                    if (!empty($keyFields['dest_deferred'])) {
+                        $payload['enabled'] = false;
+                    }
+                } else {
+                    $issues[] = ['severity' => 'warning', 'code' => 'queue_breakout_dropped', 'field' => 'exit_key'];
+                }
+            } else {
+                $payload['exit_key'] = '#';
+                $payload['dest_key_ref'] = 'ivr:src-' . $ivr;
+                $payload['dest_key_type'] = 'hangup';
+                $payload['dest_key_deferred'] = true;
+                $payload['enabled'] = false;
+                $issues[] = ['severity' => 'info', 'code' => 'queue_breakout_menu', 'field' => 'exit_key'];
+            }
         }
         if ($this->first($kv, 'qregex', '') !== '' || $this->truthy($row['callback'] ?? false)) {
             $issues[] = ['severity' => 'info', 'code' => 'queue_callback', 'field' => 'options'];
@@ -763,7 +844,8 @@ final class HandlingMapper
     {
         $id = trim((string) ($row['route_id'] ?? $row['id'] ?? ''));
         $group = trim((string) ($row['time_group_id'] ?? ''));
-        if ($id === '' || $group === '') {
+        // 0 / blank = the route has no time restriction.
+        if ($id === '' || $group === '' || $group === '0') {
             return [];
         }
         $profile = '';
@@ -792,7 +874,8 @@ final class HandlingMapper
                 if ($match === '') {
                     continue;
                 }
-                $patterns[] = ['match' => $match, 'prepend' => trim((string) ($pattern['prepend_digits'] ?? '')), 'prefix_remove' => $prefix];
+                $cid = ltrim(trim((string) ($pattern['match_cid'] ?? '')), '_');
+                $patterns[] = ['match' => $match, 'match_cid' => preg_match('/^[0-9A-Z+*#!.XNZ\[\]-]+$/i', $cid) === 1 ? $cid : '', 'prepend' => trim((string) ($pattern['prepend_digits'] ?? '')), 'prefix_remove' => $prefix];
             }
         }
         $trunks = [];
@@ -949,6 +1032,46 @@ final class HandlingMapper
     }
 
     /** @param array<string, list<string>> $kv */
+    /** A queue value that may be on the queue row or in its key/value rows. */
+    private function rowFirst(array $row, array $kv, string $key, string $default): string
+    {
+        $value = trim((string) ($row[$key] ?? ''));
+
+        return $value !== '' ? $value : $this->first($kv, $key, $default);
+    }
+
+    /**
+     * Music class name => item key. Streaming classes are not imported, so they are left out.
+     *
+     * @param list<array<string, mixed>> $music
+     * @return array<string, string>
+     */
+    private function musicRefs(array $music): array
+    {
+        $out = [];
+        foreach ($music as $row) {
+            $name = strtolower(trim((string) ($row['category'] ?? $row['name'] ?? '')));
+            $id = trim((string) ($row['id'] ?? ''));
+            $type = strtolower(trim((string) ($row['type'] ?? 'files')));
+            if ($name !== '' && $id !== '' && !in_array($type, ['application', 'custom'], true)) {
+                $out[$name] = 'moh:' . $id;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param array<string, mixed> $context */
+    private function musicRef(string $name, array $context): ?string
+    {
+        $name = strtolower(trim($name));
+        if ($name === '' || $name === 'ring' || $name === 'default' || $name === 'inherit' || $name === 'none') {
+            return null;
+        }
+
+        return $context['music'][$name] ?? null;
+    }
+
     private function first(array $kv, string $key, string $default): string
     {
         $value = $kv[$key][0] ?? $default;

@@ -218,26 +218,31 @@ final class DestinationTranslator
      * @param array<string, mixed> $context
      * @return array{type: string, ref: string, arg: string, deferred: bool, blocked: bool, builtin: bool, issues: list<array<string, mixed>>, source: string}
      */
-    private function queueCallback(string $raw, string $number, array $context): array
+    private function queueCallback(string $raw, string $callbackId, array $context): array
     {
+        // "Request a callback" belongs to a queue add-on that is not copied. Send callers to the queue that used
+        // this callback, if one did; otherwise hang up, so the rest of the menu still comes in.
         foreach ($context['queues'] ?? [] as $row) {
             if (!is_array($row)) {
                 continue;
             }
             $extension = trim((string) ($row['extension'] ?? $row['id'] ?? ''));
-            if ($extension === $number) {
-                return $this->mapped('queue', 'queue:' . $number, '', true, [[
+            if ($extension !== '' && trim((string) ($row['callback_id'] ?? '')) === $callbackId) {
+                return $this->mapped('queue', 'queue:' . $extension, '', true, [[
                     'severity' => 'info',
                     'code' => 'queue_callback',
                     'field' => 'destination',
-                    'message_params' => ['queue' => $number],
+                    'message_params' => ['queue' => $extension],
                 ]]);
             }
         }
 
-        return $this->blocker($raw, 'Queue callback is not copied, and that queue is not in this import. Pick the queue, or another destination.', [
-            'destination_type' => 'queue',
-        ]);
+        return $this->builtin('hangup', [[
+            'severity' => 'warning',
+            'code' => 'queue_callback_dropped',
+            'field' => 'destination',
+            'message_params' => ['source' => $raw],
+        ]]);
     }
 
     /**

@@ -14,7 +14,6 @@ use CaptainPbx\Modules\CaptainImport\Ingest\ImportPaths;
 use CaptainPbx\CaptainCore\Telephony\ReservedDialNumbers;
 use CaptainPbx\Modules\CaptainImport\Map\ContactsMapper;
 use CaptainPbx\Modules\CaptainImport\Map\DesksMapper;
-use CaptainPbx\Modules\CaptainImport\Map\FavoritesMapper;
 use CaptainPbx\Modules\CaptainImport\Map\HandlingMapper;
 use CaptainPbx\Modules\CaptainImport\Map\HistoryMapper;
 use CaptainPbx\Modules\CaptainImport\Map\IdentityLinks;
@@ -39,7 +38,6 @@ final class ImportMapService
         private readonly PeopleMapper $people,
         private readonly DesksMapper $desks,
         private readonly ContactsMapper $contacts,
-        private readonly FavoritesMapper $favorites,
         private readonly SoundsMapper $sounds,
         private readonly TrunksMapper $trunks,
         private readonly OutboundMapper $outbound,
@@ -77,7 +75,7 @@ final class ImportMapService
         if ((string) $job['status'] === 'cancelled') {
             throw new ConflictException('This import cannot be mapped');
         }
-        if (!in_array($stepKey, ['teams', 'people', 'desks', 'contacts', 'favorites', 'sounds', 'trunks', 'outbound', 'handling', 'inbound', 'voicemail_messages', 'history'], true)) {
+        if (!in_array($stepKey, ['teams', 'people', 'desks', 'contacts', 'sounds', 'trunks', 'outbound', 'handling', 'inbound', 'voicemail_messages', 'history'], true)) {
             throw new ValidationException(['step' => ['unsupported']]);
         }
         if (!$this->stageDone($ctx, $jobId)) {
@@ -88,8 +86,13 @@ final class ImportMapService
         foreach ($table->where(['job_id' => $jobId, 'step_key' => $stepKey]) as $row) {
             $table->delete((string) $row['id']);
         }
+        $teamsByPerson = $stepKey === 'people' ? $this->teamsByPerson($items) : [];
+        $deskSummaries = $stepKey === 'desks' ? $this->deskSummaries($ctx, $jobId, $items) : [];
         $n = 0;
         foreach ($items as $item) {
+            $summary = $stepKey === 'people' && $item['kind'] === 'person'
+                ? $this->personSummary($item, $teamsByPerson[(string) $item['natural_key']] ?? [])
+                : ($deskSummaries[(string) $item['natural_key']] ?? null);
             $table->insert([
                 'job_id' => $jobId,
                 'step_key' => $stepKey,
@@ -104,6 +107,9 @@ final class ImportMapService
                 'issues_json' => json_encode($item['issues'], JSON_THROW_ON_ERROR),
                 'order_key' => str_pad((string) $n, 8, '0', STR_PAD_LEFT),
                 'payload_hash' => hash('sha256', (string) json_encode($item['payload'])),
+                'search_text' => $summary['search'] ?? $this->searchText($item),
+                'teams_text' => $summary['teams'] ?? null,
+                'summary_json' => $summary !== null ? ($summary['json'] ?? $this->fitSummary($summary['row'])) : null,
             ]);
             $n++;
         }
@@ -120,6 +126,16 @@ final class ImportMapService
         $steps = $this->factory->tenant('captainimport_steps', $ctx);
         foreach ($steps->where(['job_id' => $jobId, 'step_key' => $stepKey]) as $step) {
             $counts = ['items' => $n];
+            if ($stepKey === 'history') {
+                $counts['recordings'] = 0;
+                $counts['recording_bytes'] = 0;
+                foreach ($items as $item) {
+                    if ($item['kind'] === 'recording_item') {
+                        $counts['recordings']++;
+                        $counts['recording_bytes'] += (int) ($item['payload']['bytes'] ?? 0);
+                    }
+                }
+            }
             if ($stepKey === 'contacts') {
                 $counts['staff_rows'] = $staffRows;
             }
@@ -145,6 +161,31 @@ final class ImportMapService
      * @return list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}>
      */
     private function historyItems(string $jobId, array $job, \PDO $pdo, string $stepKey): array
+    {
+        return $this->history->map($this->paths->jobDir($jobId) . '/history', $stepKey, $this->historyOptionsFrom($job, $pdo));
+    }
+
+    /**
+     * Options for reading call history: timezone, desk numbers, trunks and dial patterns from the backup.
+     *
+     * @param array<string, mixed> $job
+     * @return array<string, mixed>
+     */
+    public function historyOptions(string $jobId, array $job): array
+    {
+        $file = $this->paths->stagingFile($jobId);
+        if (!is_file($file)) {
+            throw new ConflictException('Stage the backup before mapping');
+        }
+
+        return $this->historyOptionsFrom($job, $this->staging->open($file));
+    }
+
+    /**
+     * @param array<string, mixed> $job
+     * @return array<string, mixed>
+     */
+    private function historyOptionsFrom(array $job, \PDO $pdo): array
     {
         $settings = is_string($job['settings_json'] ?? null) ? json_decode((string) $job['settings_json'], true) : [];
         $settings = is_array($settings) ? $settings : [];
@@ -174,7 +215,7 @@ final class ImportMapService
             }
         }
 
-        return $this->history->map($this->paths->jobDir($jobId) . '/history', $stepKey, [
+        return [
             'timezone' => trim((string) ($settings['timezone'] ?? 'UTC')),
             'from' => trim((string) ($settings['history_from'] ?? '')),
             'to' => trim((string) ($settings['history_to'] ?? '')),
@@ -182,7 +223,7 @@ final class ImportMapService
             'desks' => array_values($boxes),
             'trunks' => $trunks,
             'patterns' => $patterns,
-        ]);
+        ];
     }
 
     /** @return list<array<string, mixed>> */
@@ -237,6 +278,7 @@ final class ImportMapService
                 $this->staging->all($pdo, 'outbound_routes'),
                 $this->staging->all($pdo, 'pinsets'),
                 $this->staging->all($pdo, 'pinset_usage'),
+                $this->staging->all($pdo, 'extensionroutes'),
             );
         }
         if ($stepKey === 'handling') {
@@ -248,6 +290,7 @@ final class ImportMapService
                 'ringgroups' => $this->staging->all($pdo, 'ringgroups'),
                 'queues_config' => $this->staging->all($pdo, 'queues_config'),
                 'queues_details' => $this->staging->all($pdo, 'queues_details'),
+                'music' => $this->staging->all($pdo, 'music'),
                 'astdb' => $this->staging->all($pdo, 'astdb'),
                 'ivr_details' => $this->staging->all($pdo, 'ivr_details'),
                 'ivr_entries' => $this->staging->all($pdo, 'ivr_entries'),
@@ -303,10 +346,7 @@ final class ImportMapService
         $memberships = $this->memberships($groups, $this->staging->all($pdo, 'userman_users_groups'));
         $people = $this->people->map(
             $this->staging->all($pdo, 'userman_users'),
-            $userSettings,
             $this->staging->all($pdo, 'userman_directories'),
-            $memberships,
-            $groupSettings,
         );
         $present = [];
         foreach ($this->staging->all($pdo, 'staged_modules') as $row) {
@@ -374,19 +414,8 @@ final class ImportMapService
             !empty($settings['flatten_private_lists']),
             $flat,
         );
-        if ($stepKey === 'contacts') {
-            return $contactItems;
-        }
 
-        return $this->favorites->map(
-            $this->staging->all($pdo, 'favorite'),
-            $this->staging->all($pdo, 'contactmanager_entry_speeddials'),
-            array_merge($tableEntries, $flat),
-            array_merge($people, $deskExtra),
-            $seated,
-            $contactItems,
-            $teams,
-        );
+        return $contactItems;
     }
 
     /**
@@ -504,6 +533,214 @@ final class ImportMapService
                 }
                 $add((string) $uid, $gid);
             }
+        }
+
+        return $out;
+    }
+    /**
+     * @param list<array<string, mixed>> $items
+     * @return array<string, list<string>> person natural key => team names
+     */
+    private function teamsByPerson(array $items): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            if (($item['kind'] ?? '') !== 'team_member') {
+                continue;
+            }
+            $person = (string) ($item['payload']['person_ref'] ?? '');
+            $team = trim((string) ($item['payload']['team_name'] ?? ''));
+            if ($person !== '' && $team !== '') {
+                $out[$person][] = $team;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Encodes the list summary so it always fits its column: teams are dropped first, then long values shortened.
+     *
+     * @param array<string, mixed> $row
+     */
+    /**
+     * Lower-case words a reviewer may search for (names, numbers, hosts). Never secrets.
+     *
+     * @param array{kind: string, natural_key: string, payload: array<string, mixed>} $item
+     */
+    private function searchText(array $item): string
+    {
+        $words = [];
+        foreach (['name', 'display_name', 'label', 'number', 'extension', 'did', 'cid', 'primary_number', 'email', 'host', 'caller_id', 'caller_name', 'mailbox', 'source', 'destination', 'organization'] as $key) {
+            $value = $item['payload'][$key] ?? null;
+            if (is_string($value) || is_int($value)) {
+                $words[] = (string) $value;
+            }
+        }
+        $words[] = (string) $item['natural_key'];
+
+        return mb_substr(mb_strtolower(trim(implode(' ', array_filter($words, static fn (string $w): bool => trim($w) !== '')))), 0, 1024);
+    }
+
+    private function fitSummary(array $row): string
+    {
+        $flags = JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+        $json = json_encode($row, $flags);
+        while (mb_strlen($json) > 2048 && $row['teams'] !== []) {
+            array_pop($row['teams']);
+            $json = json_encode($row, $flags);
+        }
+        if (mb_strlen($json) > 2048) {
+            foreach ($row as $key => $value) {
+                if (is_string($value)) {
+                    $row[$key] = mb_substr($value, 0, 40);
+                }
+            }
+            $json = json_encode($row, $flags);
+        }
+
+        return $json;
+    }
+
+    /**
+     * Non-secret columns for the People list, so it can search and page without decrypting every row.
+     *
+     * @param array<string, mixed> $item
+     * @param list<string> $teams
+     * @return array{search: string, teams: string, row: array<string, mixed>}
+     */
+    private function personSummary(array $item, array $teams): array
+    {
+        $p = is_array($item['payload'] ?? null) ? $item['payload'] : [];
+        $cut = static fn (mixed $v, int $n = 128): string => mb_substr(trim((string) $v), 0, $n);
+        $teams = array_slice(array_values(array_unique(array_map(static fn (string $t): string => mb_substr($t, 0, 64), $teams))), 0, 12);
+        $row = [
+            'username' => $cut($p['username'] ?? ''),
+            'display_name' => $cut($p['display_name'] ?? ''),
+            'first_name' => $cut($p['first_name'] ?? ''),
+            'last_name' => $cut($p['last_name'] ?? ''),
+            'email' => $cut($p['email'] ?? ''),
+            'extension' => $cut($p['default_extension'] ?? ''),
+            'title' => $cut($p['title'] ?? ''),
+            'department' => $cut($p['department'] ?? ''),
+            'mobile_phone' => $cut($p['mobile_phone'] ?? ''),
+            'role' => $cut($p['role'] ?? ''),
+            'teams' => $teams,
+        ];
+        $search = mb_strtolower(implode(' ', array_filter([
+            $row['display_name'],
+            $row['username'],
+            $row['first_name'],
+            $row['last_name'],
+            $row['email'],
+            $row['extension'],
+            $row['title'],
+            $row['department'],
+            $row['mobile_phone'],
+            implode(' ', $row['teams']),
+        ], static fn (string $v): bool => $v !== '')));
+        $search = mb_substr($search, 0, 1024);
+        $teamsText = mb_substr('|' . implode('|', array_map(static fn (string $t): string => mb_strtolower($t), $row['teams'])) . '|', 0, 1024);
+
+        return ['search' => $search, 'teams' => $teamsText, 'row' => $row];
+    }
+    /**
+     * One summary per desk (extension) for the Desks list: its phones, mailbox, owner and call settings, so the list
+     * can show, search and sort without decrypting. Secrets (phone passwords, mailbox PINs) are never included.
+     *
+     * @param list<array<string, mixed>> $items
+     * @return array<string, array{search: string, teams: string, json: string}>
+     */
+    private function deskSummaries(TenantContext $ctx, string $jobId, array $items): array
+    {
+        $peopleNames = [];
+        foreach ($this->factory->tenant('captainimport_items', $ctx)->filter([
+            ['job_id', '=', $jobId],
+            ['step_key', '=', 'people'],
+            ['kind', '=', 'person'],
+        ]) as $row) {
+            $sum = json_decode((string) ($row['summary_json'] ?? ''), true);
+            $name = is_array($sum) ? (string) (($sum['display_name'] ?? '') !== '' ? $sum['display_name'] : ($sum['username'] ?? '')) : '';
+            $peopleNames[(string) $row['natural_key']] = $name;
+        }
+        $devices = [];
+        $mailboxes = [];
+        $owners = [];
+        $newPeople = [];
+        foreach ($items as $item) {
+            $p = is_array($item['payload'] ?? null) ? $item['payload'] : [];
+            switch ((string) ($item['kind'] ?? '')) {
+                case 'device':
+                    $devices[(string) ($p['extension_ref'] ?? '')][] = [
+                        'type' => (string) ($p['type'] ?? 'desk_phone'),
+                        'label' => mb_substr((string) ($p['label'] ?? ''), 0, 48),
+                        'max_contacts' => (int) ($p['max_contacts'] ?? 1),
+                    ];
+                    break;
+                case 'vm_mailbox':
+                    $mailboxes[(string) ($p['extension_ref'] ?? '')] = count((array) ($p['email_to'] ?? [])) > 0;
+                    break;
+                case 'person_extension_link':
+                    $owners[(string) ($p['extension_ref'] ?? '')] = (string) ($p['person_ref'] ?? '');
+                    break;
+                case 'person':
+                    $newPeople[(string) ($item['natural_key'] ?? '')] = (string) ($p['display_name'] ?? $p['username'] ?? '');
+                    break;
+            }
+        }
+        $out = [];
+        foreach ($items as $item) {
+            if (($item['kind'] ?? '') !== 'extension') {
+                continue;
+            }
+            $key = (string) $item['natural_key'];
+            $p = is_array($item['payload'] ?? null) ? $item['payload'] : [];
+            $ownerRef = $owners[$key] ?? '';
+            $isNew = $ownerRef !== '' && isset($newPeople[$ownerRef]);
+            $ownerName = $isNew ? $newPeople[$ownerRef] : ($peopleNames[$ownerRef] ?? '');
+            if ($ownerName === '' && $ownerRef !== '') {
+                $ownerName = (string) preg_replace('/^login:/', '', $ownerRef);
+            }
+            $phones = $devices[$key] ?? [];
+            $row = [
+                'number' => (string) ($p['number'] ?? ''),
+                'name' => mb_substr((string) ($p['display_name'] ?? ''), 0, 96),
+                'email' => mb_substr((string) ($p['email'] ?? ''), 0, 96),
+                'call_waiting' => array_key_exists('call_waiting', $p) ? (bool) $p['call_waiting'] : null,
+                'person' => mb_substr($ownerName, 0, 96),
+                'person_new' => $isNew,
+                'phones' => array_slice($phones, 0, 8),
+                'phone_count' => count($phones),
+                'mailbox' => array_key_exists($key, $mailboxes),
+                'mailbox_email' => $mailboxes[$key] ?? false,
+                'outbound_cid' => mb_substr((string) ($p['outbound_cid'] ?? ''), 0, 40),
+                'fwd_always' => mb_substr((string) ($p['fwd_always'] ?? ''), 0, 40),
+                'fwd_busy' => mb_substr((string) ($p['fwd_busy'] ?? ''), 0, 40),
+                'fwd_noanswer' => mb_substr((string) ($p['fwd_noanswer'] ?? ''), 0, 40),
+                'dnd' => (bool) ($p['dnd'] ?? false),
+                'record_inbound' => (string) ($p['record_inbound'] ?? ''),
+                'record_outbound' => (string) ($p['record_outbound'] ?? ''),
+                'ring_timeout' => (int) ($p['ring_timeout'] ?? 0),
+                'language' => mb_substr((string) ($p['language'] ?? ''), 0, 16),
+                'call_group' => mb_substr((string) ($p['call_group'] ?? ''), 0, 40),
+                'pickup_group' => mb_substr((string) ($p['pickup_group'] ?? ''), 0, 40),
+                'follow_me' => (bool) ($p['fmfm_enabled'] ?? false),
+            ];
+            $flags = JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+            $json = json_encode($row, $flags);
+            while (mb_strlen($json) > 2048 && $row['phones'] !== []) {
+                array_pop($row['phones']);
+                $json = json_encode($row, $flags);
+            }
+            $search = mb_strtolower(implode(' ', array_filter([
+                $row['number'],
+                $row['name'],
+                $row['person'],
+                $row['email'],
+                $row['outbound_cid'],
+                implode(' ', array_column($row['phones'], 'label')),
+            ], static fn (string $v): bool => $v !== '')));
+            $out[$key] = ['search' => mb_substr($search, 0, 1024), 'teams' => '', 'json' => $json];
         }
 
         return $out;

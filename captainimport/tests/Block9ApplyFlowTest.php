@@ -107,8 +107,22 @@ final class Block9ApplyFlowTest extends ApiTestCase
         $this->api('POST', '/api/v1/captainimport/jobs/' . $jobId . '/steps/history/map', [], [], $csrf);
         self::assertResponseIsSuccessful();
 
+        $plan = $this->api('GET', '/api/v1/captainimport/jobs/' . $jobId . '/history');
+        self::assertSame('3m', $plan['range']);
+        self::assertSame(['3m', '6m', '1y', 'all'], array_column($plan['choices'], 'key'));
+        self::assertSame('', $plan['choices'][3]['from']);
+        self::assertSame(2, $plan['recordings']['count']);
+        $this->api('POST', '/api/v1/captainimport/jobs/' . $jobId . '/history', ['range' => 'forever'], [], $csrf);
+        self::assertResponseStatusCodeSame(422);
+        $plan = $this->api('POST', '/api/v1/captainimport/jobs/' . $jobId . '/history', ['range' => 'all'], [], $csrf);
+        $csrf = (string) $plan['csrf'];
+        self::assertSame('all', $plan['range']);
+
         $csrf = $this->approve($jobId, 'voicemail_messages', $csrf, $queue);
         $csrf = $this->approve($jobId, 'history', $csrf, $queue);
+        $plan = $this->api('GET', '/api/v1/captainimport/jobs/' . $jobId . '/history');
+        self::assertTrue($plan['calls']['done']);
+        self::assertSame(2, $plan['calls']['here']);
 
         $factory = static::getContainer()->get(RecordsFactory::class);
         $messages = $factory->tenant('vm_messages', $ctx)->all();
@@ -169,11 +183,12 @@ final class Block9ApplyFlowTest extends ApiTestCase
         self::assertSame([], $factory->tenant('cdr_records', $ctx)->all());
         self::assertSame([], $factory->tenant('recordings_items', $ctx)->all());
         self::assertSame([], $factory->tenant('cdr_report_daily', $ctx)->all());
+        self::assertSame([], $factory->tenant('cdr_records', $ctx)->all());
         $shown = $this->api('GET', '/api/v1/captainimport/jobs/' . $jobId);
         self::assertTrue(($shown['job']['settings']['apply_pending'] ?? false) === true);
     }
 
-    public function testRetentionBlocksApprove(): void
+    public function testPlanLimitShortensCallHistory(): void
     {
         $this->createPlatformAdmin();
         $login = $this->login('admin', 'correct-horse-battery');
@@ -203,11 +218,13 @@ final class Block9ApplyFlowTest extends ApiTestCase
         $this->drain($queue);
         $this->api('POST', '/api/v1/captainimport/jobs/' . $jobId . '/steps/history/map', [], [], $csrf);
         self::assertResponseIsSuccessful();
-        $checked = $this->api('POST', '/api/v1/captainimport/jobs/' . $jobId . '/steps/history/validate', [], [], $csrf);
-        $codes = array_map(static fn (array $issue): string => (string) ($issue['code'] ?? ''), $checked['step_issues'] ?? []);
-        self::assertContains('retention_cdr', $codes);
-        $this->api('POST', '/api/v1/captainimport/jobs/' . $jobId . '/steps/history/approve', [], [], (string) ($checked['csrf'] ?? $csrf));
-        self::assertResponseStatusCodeSame(409);
+        // The plan keeps one day of call history, so even "Entire history" starts yesterday and the 2020 call stays out.
+        $plan = $this->api('POST', '/api/v1/captainimport/jobs/' . $jobId . '/history', ['range' => 'all'], [], $csrf);
+        $csrf = (string) $plan['csrf'];
+        self::assertSame(gmdate('Y-m-d', time() - 86400), $plan['choices'][3]['from']);
+        $csrf = $this->approve($jobId, 'history', $csrf, $queue);
+        $ctx = TenantContext::forTenant($tenantId);
+        self::assertSame([], static::getContainer()->get(RecordsFactory::class)->tenant('cdr_records', $ctx)->all());
     }
 
     private function drain(MemoryJobQueue $queue): void

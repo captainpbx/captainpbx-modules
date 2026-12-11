@@ -20,7 +20,6 @@ use CaptainPbx\Modules\CaptainImport\Ingest\ImportPaths;
 final class ImportGoliveService
 {
     /** @var list<string> */
-    public const CHECKLIST = ['phones', 'dids', 'inbound', 'outbound', 'portal', 'old_box', 'sync_apply'];
 
     public function __construct(
         private readonly RecordsFactory $factory,
@@ -28,6 +27,7 @@ final class ImportGoliveService
         private readonly ImportPaths $paths,
         private readonly ImportItemSecrets $secrets,
         private readonly AuditHook $audit,
+        private readonly ImportApplyService $apply,
     ) {
     }
 
@@ -42,31 +42,34 @@ final class ImportGoliveService
             'created' => $doc['created'],
             'updated' => $doc['updated'],
             'skipped' => $doc['skipped'],
+            'failed' => $doc['failed'],
             'warnings' => count($doc['warnings']),
-            'checklist' => $doc['checklist'],
             'steps' => $doc['steps'],
+            'trunks_off' => $this->trunksOff($jobId),
         ];
     }
 
     /**
-     * @return array<string, mixed>
+     * Trunks this import created that are still switched off. They come in off so nobody dials out through them
+     * by mistake while the old system is still live.
+     *
+     * @return list<array{id: string, name: string}>
      */
-    public function saveCheck(string $jobId, string $key, bool $checked): array
+    private function trunksOff(string $jobId): array
     {
-        if (!in_array($key, self::CHECKLIST, true)) {
-            throw new ValidationException(['key' => ['invalid']]);
-        }
         $ctx = $this->current->requireTenant();
-        $job = $this->job($ctx, $jobId);
-        $settings = $this->settings($job);
-        $list = is_array($settings['checklist'] ?? null) ? $settings['checklist'] : [];
-        $list[$key] = $checked;
-        $settings['checklist'] = $list;
-        $this->factory->tenant('captainimport_jobs', $ctx)->update($jobId, [
-            'settings_json' => json_encode($settings, JSON_THROW_ON_ERROR),
-        ]);
+        $out = [];
+        foreach ($this->factory->tenant('captainimport_ledger', $ctx)->where(['job_id' => $jobId, 'kind' => 'trunk']) as $row) {
+            if ((string) $row['action'] !== 'created') {
+                continue;
+            }
+            $trunk = $this->factory->tenant('trunks_trunks', $ctx)->find((string) $row['captain_id']);
+            if ($trunk !== null && empty($trunk['enabled'])) {
+                $out[] = ['id' => (string) $trunk['id'], 'name' => (string) $trunk['name']];
+            }
+        }
 
-        return $this->summary($jobId);
+        return $out;
     }
 
     /**
@@ -76,7 +79,6 @@ final class ImportGoliveService
     {
         $ctx = $this->current->requireTenant();
         $job = $this->job($ctx, $jobId);
-        $settings = $this->settings($job);
         $created = 0;
         $updated = 0;
         $skipped = 0;
@@ -85,12 +87,13 @@ final class ImportGoliveService
         $warnings = [];
         $devices = [];
         foreach (WizardSteps::KEYS as $key) {
-            $steps[$key] = ['key' => $key, 'created' => 0, 'updated' => 0, 'skipped' => 0];
+            $steps[$key] = ['key' => $key, 'created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
         }
+        $failed = 0;
         foreach ($this->factory->tenant('captainimport_items', $ctx)->where(['job_id' => $jobId]) as $row) {
             $step = (string) $row['step_key'];
             if (!isset($steps[$step])) {
-                $steps[$step] = ['key' => $step, 'created' => 0, 'updated' => 0, 'skipped' => 0];
+                $steps[$step] = ['key' => $step, 'created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
             }
             $status = (string) $row['status'];
             $existing = trim((string) ($row['existing_id'] ?? ''));
@@ -100,6 +103,9 @@ final class ImportGoliveService
             } elseif ($status === 'done' || $status === 'same') {
                 $updated++;
                 $steps[$step]['updated']++;
+            } elseif ($status === 'failed') {
+                $failed++;
+                $steps[$step]['failed']++;
             } elseif (in_array($status, ['skip', 'skipped', 'blocked'], true)) {
                 $skipped++;
                 $steps[$step]['skipped']++;
@@ -128,11 +134,6 @@ final class ImportGoliveService
                 }
             }
         }
-        $checks = [];
-        $stored = is_array($settings['checklist'] ?? null) ? $settings['checklist'] : [];
-        foreach (self::CHECKLIST as $key) {
-            $checks[$key] = !empty($stored[$key]);
-        }
 
         return [
             'job_id' => $jobId,
@@ -140,12 +141,12 @@ final class ImportGoliveService
             'created' => $created,
             'updated' => $updated,
             'skipped' => $skipped,
+            'failed' => $failed,
             'warnings' => array_slice($warnings, 0, 200),
             'steps' => array_values($steps),
             'skipped_rows' => array_slice($skippedRows, 0, 200),
             'devices' => array_slice($devices, 0, 200),
             'custom_files' => $this->customFiles($jobId),
-            'checklist' => $checks,
         ];
     }
 
@@ -211,11 +212,6 @@ final class ImportGoliveService
         }
         $pdf->heading('Custom dialplan files');
         $pdf->paragraph($doc['custom_files'] === [] ? 'None.' : implode(', ', $doc['custom_files']));
-        $pdf->heading('Checklist');
-        $pdf->table(
-            ['Item', 'Checked'],
-            array_map(static fn (string $key) => [$key, !empty($doc['checklist'][$key]) ? 'yes' : 'no'], array_keys($doc['checklist'])),
-        );
 
         return $pdf->render();
     }
@@ -233,9 +229,6 @@ final class ImportGoliveService
         }
         foreach ($doc['custom_files'] as $name) {
             $lines[] = $this->csvLine(['custom_file', '', '', (string) $name, '']);
-        }
-        foreach ($doc['checklist'] as $key => $checked) {
-            $lines[] = $this->csvLine(['checklist', '', '', (string) $key, $checked ? 'yes' : 'no']);
         }
 
         return implode("\n", $lines) . "\n";
@@ -256,10 +249,13 @@ final class ImportGoliveService
                 throw new ConflictException('Wait until the running step finishes');
             }
         }
+        $this->storeReport($jobId);
+        if ($this->apply->beginCommit($jobId)) {
+            return ['committing' => true];
+        }
         $settings = $this->settings($job);
         $settings['retention_until'] = gmdate('Y-m-d H:i:s', time() + 30 * 86400);
         $settings['finished'] = true;
-        $this->storeReport($jobId);
         $this->unlinkWork($this->paths->stagingFile($jobId));
         $this->unlinkWork($this->paths->uploadFile($jobId));
         $this->factory->tenant('captainimport_jobs', $ctx)->update($jobId, [

@@ -96,6 +96,9 @@ final class ImportDecisionService
      */
     public function included(array $item, array $decision): bool
     {
+        if ((string) ($item['kind'] ?? '') === 'team') {
+            return true;
+        }
         if (array_key_exists('include', $decision)) {
             return (bool) $decision['include'];
         }
@@ -120,6 +123,13 @@ final class ImportDecisionService
     private function clean(array $patch): array
     {
         $out = [];
+        if (array_key_exists('name', $patch)) {
+            $name = trim((string) $patch['name']);
+            if (mb_strlen($name) > 128) {
+                $name = mb_substr($name, 0, 128);
+            }
+            $out['name'] = $name;
+        }
         if (array_key_exists('include', $patch)) {
             $out['include'] = (bool) $patch['include'];
         }
@@ -131,9 +141,6 @@ final class ImportDecisionService
         }
         if (array_key_exists('person_ref', $patch)) {
             $out['person_ref'] = trim((string) $patch['person_ref']);
-        }
-        if (array_key_exists('tenant_admin', $patch)) {
-            $out['tenant_admin'] = (bool) $patch['tenant_admin'];
         }
         if (array_key_exists('drop_email', $patch)) {
             $out['drop_email'] = (bool) $patch['drop_email'];

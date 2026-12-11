@@ -61,7 +61,7 @@ final class ImportScanService
             $path = $this->uploads->inboxPath((string) $file);
             $label = basename($path);
             $dest = $this->paths->jobDir($jobId) . '/' . $label;
-            if (!@rename($path, $dest) && (!@copy($path, $dest) || !@unlink($path))) {
+            if (!is_file($dest) && !@link($path, $dest) && !@copy($path, $dest)) {
                 throw new ValidationException(['file' => ['move_failed']]);
             }
         } elseif ($source === 'upload') {

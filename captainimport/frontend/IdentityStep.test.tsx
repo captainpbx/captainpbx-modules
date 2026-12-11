@@ -27,7 +27,9 @@ vi.mock('@captaincore/api', async () => {
           data: {
             total: 95,
             page: 1,
-            per_page: 100,
+            per_page: 50,
+            facets: { all: 95, attention: 0, warnings: 0, skipped: 0, ready: 95 },
+            kinds: { vm_message: 95 },
             items: [
               {
                 id: 'm1',
@@ -78,16 +80,18 @@ describe('Voicemail review', () => {
       </I18nProvider>,
     );
 
-    const approve = await screen.findByRole('button', { name: 'Approve and apply' });
+    const approve = await screen.findByRole('button', { name: /Save and continue/ });
     await waitFor(() => expect(approve).toBeEnabled());
-    expect(screen.queryByText(/rows have blockers/)).toBeNull();
+    expect(screen.queryByText(/must be fixed before you can continue/)).toBeNull();
+    // Issue text stays in the row's details until it is opened.
     expect(screen.queryByText(en['issue.mailbox_not_imported'])).toBeNull();
-    expect(screen.getByText('1 of 95')).toBeInTheDocument();
+    expect(await screen.findByText('1–50 of 95')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Must fix/ })).toBeInTheDocument();
     fireEvent.click(approve);
     await waitFor(() => {
       expect(api).toHaveBeenCalledWith(
         'POST',
-        '/api/v1/captainimport/jobs/job1/steps/voicemail_messages/approve',
+        '/api/v1/captainimport/jobs/job1/steps/voicemail_messages/accept',
         {},
       );
     });

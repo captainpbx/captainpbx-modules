@@ -123,8 +123,16 @@ final class ContactsMapper
             $ownerUid = (string) ($group['owner'] ?? $group['ownerid'] ?? $group['uid'] ?? '');
             $ownerRef = $personByUid[$ownerUid] ?? null;
             $nameMatch = null;
+            $guessedOwner = false;
             if ($gkind === 'private' && $ownerRef === null) {
+                // One person whose name matches the list name: use them as the owner (changeable on the step).
                 $nameMatch = $this->ownerFromGroupName($gname, $people);
+                if ($nameMatch !== null) {
+                    $ownerRef = $nameMatch;
+                    $guessedOwner = true;
+                }
+            }
+            if ($gkind === 'private' && $ownerRef === null) {
                 $out[] = $this->item(
                     'contact_list',
                     'list:private:' . $gid,
@@ -217,6 +225,9 @@ final class ContactsMapper
                     ];
                     if ($gkind === 'private') {
                         $payload['owner_ref'] = $ownerRef;
+                        if ($guessedOwner) {
+                            $issues[] = ['severity' => 'info', 'code' => 'owner_from_list_name', 'field' => 'owner_ref', 'suggestion' => ['owner_ref' => $ownerRef]];
+                        }
                     }
                     $teamKey = $teamByName[mb_strtolower($gname)] ?? '';
                     if ($gkind === 'external' && $teamKey !== '') {
@@ -479,6 +490,13 @@ final class ContactsMapper
             $ownerRef = $personByUid[$ownerUid] ?? null;
             $nameMatch = $gkind === 'private' && $ownerRef === null ? $this->ownerFromGroupName($gname, $people) : null;
             $issuesList = [];
+            $guessedOwner = false;
+            if ($nameMatch !== null) {
+                // One person whose name matches the list name: use them as the owner (changeable on the step).
+                $ownerRef = $nameMatch;
+                $guessedOwner = true;
+                $issuesList[] = ['severity' => 'info', 'code' => 'owner_from_list_name', 'field' => 'owner_ref', 'suggestion' => ['owner_ref' => $nameMatch]];
+            }
             $memberKeys = [];
             $listKey = 'list:flat:' . md5($gid . '|' . mb_strtolower($gname) . '|' . $gkind);
             foreach ($groupEntries as $entry) {
@@ -546,6 +564,9 @@ final class ContactsMapper
                     ];
                     if ($gkind === 'private') {
                         $payload['owner_ref'] = $ownerRef;
+                        if ($guessedOwner) {
+                            $issues[] = ['severity' => 'info', 'code' => 'owner_from_list_name', 'field' => 'owner_ref', 'suggestion' => ['owner_ref' => $ownerRef]];
+                        }
                     }
                     $teamKey = $teamByName[mb_strtolower($gname)] ?? '';
                     if ($gkind === 'external' && $teamKey !== '') {

@@ -116,6 +116,44 @@ final class FormatAIdentityFlowTest extends ApiTestCase
         self::assertContains('person', $kinds);
         self::assertContains('person_extension_link', $kinds);
 
+        $deskList = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/desks');
+        self::assertResponseIsSuccessful();
+        self::assertSame(3, $deskList['total']);
+        self::assertSame(3, $deskList['totals']['desks']);
+        self::assertGreaterThanOrEqual(1, $deskList['totals']['phones']);
+        self::assertGreaterThanOrEqual(1, $deskList['totals']['mailboxes']);
+        self::assertSame(['12', '1001', '2002'], array_column($deskList['desks'], 'number'));
+        $blob = json_encode($deskList) ?: '';
+        self::assertStringNotContainsString('sekrit', $blob);
+        self::assertStringNotContainsString('"1111"', $blob);
+        $d1001 = array_values(array_filter($deskList['desks'], static fn (array $d): bool => $d['number'] === '1001'))[0];
+        self::assertSame('2000', $d1001['summary']['fwd_always']);
+        self::assertTrue($d1001['summary']['dnd']);
+        self::assertSame('yes', $d1001['summary']['record_inbound']);
+        self::assertSame(['2002', '1001', '12'], array_column($this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/desks?dir=desc')['desks'], 'number'));
+        self::assertSame(['1001'], array_column($this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/desks?q=1001')['desks'], 'number'));
+        self::assertGreaterThanOrEqual(2, $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/desks?filter=forwarding')['total']);
+
+        // Leave every desk that must be fixed out, instead of fixing it, then bring it back.
+        $blockedDesks = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/desks?filter=blockers')['desks'];
+        self::assertNotEmpty($blockedDesks);
+        $out = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/desks/skip', ['all_blocked' => true, 'skip' => true], [], $csrf);
+        self::assertResponseIsSuccessful();
+        $csrf = (string) $out['csrf'];
+        self::assertGreaterThanOrEqual(count($blockedDesks), $out['changed']);
+        $after = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/desks');
+        self::assertSame(0, $after['counts']['blockers']);
+        self::assertSame(count($blockedDesks), $after['counts']['skipped']);
+        self::assertSame(3 - count($blockedDesks), $after['totals']['desks']);
+        $checked = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/desks/validate', [], [], $csrf);
+        $csrf = (string) ($checked['csrf'] ?? $csrf);
+        self::assertSame(0, (int) ($checked['blockers'] ?? -1));
+        $back = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/desks/skip', ['source_keys' => array_column($blockedDesks, 'source_key'), 'skip' => false], [], $csrf);
+        $csrf = (string) $back['csrf'];
+        self::assertSame(count($blockedDesks), $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/desks')['counts']['blockers']);
+        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/teams/skip', ['all_blocked' => true], [], $csrf);
+        self::assertResponseStatusCodeSame(404);
+
         $peopleItems = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/items?step=people&per_page=100');
         $pk = array_column($peopleItems['items'], 'kind');
         self::assertNotContains('person_extension_link', $pk);
@@ -124,8 +162,43 @@ final class FormatAIdentityFlowTest extends ApiTestCase
             $peopleItems['items'],
             static fn (array $row): bool => ($row['kind'] ?? '') === 'team_member',
         ));
-        self::assertCount(1, $members);
+        // Every backup group is a team now, including the admin group "Office": Sales has 10, Office has 12.
+        self::assertCount(2, $members);
         self::assertStringNotContainsString('$2y$', json_encode($peopleItems) ?: '');
+
+        $list = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/people?per_page=10');
+        self::assertResponseIsSuccessful();
+        self::assertSame(3, $list['total']);
+        self::assertSame(3, $list['counts']['all']);
+        self::assertSame(1, $list['counts']['no_team']);
+        self::assertSame([['name' => 'Office', 'people' => 1], ['name' => 'Sales', 'people' => 1]], $list['teams']);
+        self::assertStringNotContainsString('$2y$', json_encode($list) ?: '');
+        $jane = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/people?q=buyer');
+        self::assertSame(1, $jane['total']);
+        self::assertSame('Doe', $jane['people'][0]['payload']['last_name'] ?? null);
+        self::assertSame(['Sales'], $jane['people'][0]['teams']);
+        self::assertSame(1, $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/people?q=jane%20555')['total']);
+        self::assertSame(1, $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/people?team=office')['total']);
+        self::assertSame(1, $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/people?filter=no_team')['total']);
+        $out = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/people/skip', ['source_keys' => [$jane['people'][0]['source_key']], 'skip' => true], [], $csrf);
+        self::assertResponseIsSuccessful();
+        $csrf = (string) $out['csrf'];
+        self::assertGreaterThanOrEqual(1, $out['changed']);
+        $skipped = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/people?filter=skipped');
+        self::assertSame(1, $skipped['total']);
+        self::assertSame('skipped', $skipped['people'][0]['check']);
+        $back = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/people/skip', ['source_keys' => [$jane['people'][0]['source_key']], 'skip' => false], [], $csrf);
+        $csrf = (string) $back['csrf'];
+        self::assertSame(0, $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/people')['counts']['skipped']);
+        self::assertSame(0, $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/people?q=nobody-here')['total']);
+        $paged = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/people?per_page=10&page=2');
+        self::assertSame(1, $paged['page']);
+        $byName = array_column($this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/people?sort=username&dir=desc')['people'], 'source_key');
+        self::assertSame(['12', '13', '10'], $byName);
+        $noTeamLast = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/people?sort=teams')['people'];
+        self::assertSame([], end($noTeamLast)['teams']);
+        self::assertArrayNotHasKey('admins', $list['counts']);
+        self::assertArrayNotHasKey('admin', $list['people'][0]);
 
         $contacts = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/contacts/map', [], [], $csrf);
         self::assertResponseIsSuccessful();
@@ -141,7 +214,7 @@ final class FormatAIdentityFlowTest extends ApiTestCase
         foreach ($contactItems['items'] as $item) {
             foreach ($item['issues'] ?? [] as $issue) {
                 $codes[] = $issue['code'];
-                if (($issue['code'] ?? '') === 'owner_name_match') {
+                if (($issue['code'] ?? '') === 'owner_from_list_name') {
                     $ownerSuggested = true;
                 }
             }
@@ -152,26 +225,11 @@ final class FormatAIdentityFlowTest extends ApiTestCase
         self::assertContains('internal_group_skipped', $codes);
         self::assertContains('staff_duplicate', $codes);
         self::assertContains('merge', $codes);
-        self::assertContains('owner_not_imported', $codes);
-        self::assertContains('owner_name_match', $codes);
+        self::assertContains('owner_from_list_name', $codes);
         self::assertTrue($ownerSuggested);
         self::assertGreaterThanOrEqual(1, $privateNew);
-        $fav = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/favorites/map', [], [], $csrf);
-        self::assertResponseIsSuccessful();
-        self::assertGreaterThan(0, $fav['mapped']['count'] ?? 0);
-        $favItems = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/items?step=favorites&per_page=100');
-        $favCodes = [];
-        $extRefs = 0;
-        foreach ($favItems['items'] as $item) {
-            foreach ($item['issues'] ?? [] as $issue) {
-                $favCodes[] = $issue['code'];
-            }
-            if (($item['kind'] ?? '') === 'favorite' && ($item['status'] ?? '') === 'new' && ($item['payload']['ref_kind'] ?? '') === 'extension') {
-                $extRefs++;
-            }
-        }
-        self::assertNotContains('starter_office', $favCodes);
-        self::assertGreaterThanOrEqual(1, $extRefs);
+        $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/favorites/map', [], [], $csrf);
+        self::assertResponseStatusCodeSame(404);
     }
 
     private function drain(MemoryJobQueue $queue): void
@@ -265,7 +323,7 @@ final class FormatAIdentityFlowTest extends ApiTestCase
                 'configs' => [
                     'usermantables' => [
                         'userman_users' => [
-                            ['id' => '10', 'username' => 'jane.doe', 'displayname' => 'Jane', 'email' => 'jane@example.com', 'password' => '$2y$10$abcdefghijklmnopqrstuv', 'default_extension' => '1001'],
+                            ['id' => '10', 'username' => 'jane.doe', 'displayname' => 'Jane', 'fname' => 'Jane', 'lname' => 'Doe', 'title' => 'Buyer', 'cell' => '+1 555 0101', 'email' => 'jane@example.com', 'password' => '$2y$10$abcdefghijklmnopqrstuv', 'default_extension' => '1001'],
                             ['id' => '12', 'username' => 'office.admin', 'displayname' => 'Office', 'email' => 'a@example.com', 'password' => '$2a$10$abcdefghijklmnopqrstuv'],
                             ['id' => '13', 'username' => 'jane.dup', 'displayname' => 'Jane Dup', 'email' => 'jane@example.com', 'password' => '$2y$10$abcdefghijklmnopqrstuv'],
                         ],

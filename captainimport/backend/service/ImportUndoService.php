@@ -31,6 +31,7 @@ final class ImportUndoService
         private readonly ImportWorkerAuth $auth,
         private readonly AuditHook $audit,
         private readonly NotificationCenter $notifications,
+        private readonly CallHistoryCopy $calls,
     ) {
     }
 
@@ -51,6 +52,18 @@ final class ImportUndoService
         $ctx = TenantContext::forTenant($parts[0]);
         if (!$this->claimStep($ctx, $jobId, $stepKey)) {
             return 'noop';
+        }
+        if ($stepKey === 'history') {
+            // Copied calls are not in the ledger one by one; they carry the import job and go in one delete.
+            $this->calls->undo($ctx, $jobId);
+            foreach ($this->factory->tenant('captainimport_steps', $ctx)->where(['job_id' => $jobId, 'step_key' => 'history']) as $step) {
+                $counts = json_decode((string) ($step['counts_json'] ?? ''), true);
+                $counts = is_array($counts) ? $counts : [];
+                unset($counts['calls']);
+                $this->factory->tenant('captainimport_steps', $ctx)->update((string) $step['id'], [
+                    'counts_json' => json_encode($counts, JSON_THROW_ON_ERROR),
+                ]);
+            }
         }
         $rows = $this->factory->tenant('captainimport_ledger', $ctx)->where(['job_id' => $jobId, 'step_key' => $stepKey]);
         if ($rows === []) {

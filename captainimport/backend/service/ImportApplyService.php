@@ -25,9 +25,9 @@ use CaptainPbx\CaptainCore\Notification\NotificationCenter;
 use CaptainPbx\CaptainCore\Notification\NotificationSeverity;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
 use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
+use CaptainPbx\Modules\CaptainImport\Ingest\ImportPaths;
 use CaptainPbx\Modules\CaptainImport\Map\HistoryDisk;
 use CaptainPbx\Modules\CaptainImport\Map\HistoryRetention;
-use CaptainPbx\Modules\Users\Rbac\RoleCatalog;
 use Throwable;
 
 final class ImportApplyService
@@ -47,7 +47,36 @@ final class ImportApplyService
         private readonly AuditHook $audit,
         private readonly NotificationCenter $notifications,
         private readonly TenantLookup $tenantLookup,
+        private readonly ImportPaths $paths,
+        private readonly CallHistoryCopy $calls,
     ) {
+    }
+
+    /** Which call each recording belongs to, while the history step is being written. @var array<string, string> */
+    private array $recordingLinks = [];
+
+    /**
+     * Write every saved step, in order. Returns false when there is nothing left to write.
+     */
+    public function beginCommit(string $jobId): bool
+    {
+        $ctx = $this->current->requireTenant();
+        $job = $this->factory->tenant('captainimport_jobs', $ctx)->find($jobId);
+        if ($job === null) {
+            throw new NotFoundException('Import job not found');
+        }
+        $settings = $this->settings($job);
+        $settings['commit'] = true;
+        $this->factory->tenant('captainimport_jobs', $ctx)->update($jobId, [
+            'settings_json' => json_encode($settings, JSON_THROW_ON_ERROR),
+        ]);
+        $next = $this->nextSaved($ctx, $jobId);
+        if ($next === null) {
+            return false;
+        }
+        $this->enqueue($jobId, $next);
+
+        return true;
     }
 
     /**
@@ -65,6 +94,7 @@ final class ImportApplyService
             $this->inheritBookOwners($ctx, $jobId);
         }
         $refs = $this->refsFromLedger($ctx, $jobId, '');
+        $this->noteSavedRefs($ctx, $jobId, $stepKey, $refs);
         foreach ($this->openItems($ctx, $jobId, $stepKey) as $row) {
             if ($refs->get((string) $row['natural_key']) === null) {
                 $refs->put((string) $row['natural_key'], 'pending');
@@ -253,6 +283,17 @@ final class ImportApplyService
         }
         $this->markStep($ctx, $jobId, $stepKey, 'running', 0, count($items));
         $refs = $this->refsFromLedger($ctx, $jobId, $stepKey);
+        $this->recordingLinks = [];
+        if ($stepKey === 'history') {
+            // Calls first, read once from the dump in the chosen range; then recordings, each linked to its call.
+            if (!$this->callsCopied($ctx, $jobId)) {
+                $stats = $this->calls->copy($ctx, $jobId, $refs, function (int $kept) use ($ctx, $jobId): void {
+                    $this->noteCalls($ctx, $jobId, ['copying' => $kept]);
+                });
+                $this->noteCalls($ctx, $jobId, ['done' => true, 'read' => $stats['read'], 'kept' => $stats['kept'], 'written' => $stats['written'], 'with_recording' => $stats['with_recording']]);
+            }
+            $this->recordingLinks = $this->calls->links($jobId);
+        }
         $errors = 0;
         $touched = [];
         $byKind = [];
@@ -302,8 +343,14 @@ final class ImportApplyService
             $status = $errors > 0 ? 'done_with_errors' : 'done';
             $this->markStep($ctx, $jobId, $stepKey, $status, count($items), count($items), $errors > 0 ? 'apply_failed' : null);
             if ($status === 'done') {
-                $next = WizardSteps::after($stepKey);
-                if ($next !== null) {
+                $fresh = $this->factory->tenant('captainimport_jobs', $ctx)->find($jobId);
+                $committing = $fresh !== null && ($this->settings($fresh)['commit'] ?? false) === true;
+                $next = $committing ? $this->nextSaved($ctx, $jobId) : WizardSteps::after($stepKey);
+                if ($committing && $next !== null) {
+                    $this->enqueue($jobId, $next);
+                } elseif ($committing) {
+                    $this->seal($ctx, $jobId);
+                } elseif ($next !== null) {
                     $this->factory->tenant('captainimport_jobs', $ctx)->update($jobId, [
                         'current_step' => $next,
                     ]);
@@ -360,6 +407,9 @@ final class ImportApplyService
     private function applyItem(TenantContext $ctx, string $jobId, string $stepKey, array $row, ImportTarget $target, ImportRefs $refs): bool
     {
         $record = $this->record($row);
+        if ($this->recordingLinks !== [] && (string) $row['kind'] === 'recording_item') {
+            $record = CallHistoryCopy::linkRecording($record, $this->recordingLinks);
+        }
         $decisions = $this->decisions->all($jobId);
         $decision = $decisions[(string) $row['source_key']] ?? [];
         $mode = $this->decisions->mode($decision);
@@ -581,19 +631,50 @@ final class ImportApplyService
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
+    private function plainPersonName(string $display, string $username, string $extension): string
+    {
+        $display = trim($display);
+        $username = trim($username);
+        $extension = trim($extension);
+        $bare = trim((string) preg_replace('/^(?:ext|extension)[\s._-]*/i', '', $display));
+        if ($display === '' || strcasecmp($bare, $username) === 0 || ($extension !== '' && strcasecmp($bare, $extension) === 0)) {
+            return $username !== '' ? $username : $extension;
+        }
+
+        return $display;
+    }
+
     private function record(array $row): array
     {
         $payload = $this->secrets->decrypt(isset($row['payload_enc']) ? (string) $row['payload_enc'] : null);
         $jobId = (string) ($row['job_id'] ?? '');
         $decision = $this->decisions->all($jobId)[(string) ($row['source_key'] ?? '')] ?? [];
+        $kind = (string) ($row['kind'] ?? '');
+        $renamed = trim((string) ($decision['name'] ?? ''));
+        if ($renamed !== '') {
+            if (in_array($kind, ['person', 'extension'], true)) {
+                $payload['display_name'] = $renamed;
+            } elseif ($kind === 'device') {
+                $payload['label'] = $renamed;
+            } else {
+                $payload['name'] = $renamed;
+            }
+        }
+        if ($kind === 'team') {
+            $payload['description'] = '';
+        }
+        if ($kind === 'person' && $renamed === '') {
+            $payload['display_name'] = $this->plainPersonName(
+                (string) ($payload['display_name'] ?? ''),
+                (string) ($payload['username'] ?? ''),
+                (string) ($payload['default_extension'] ?? ''),
+            );
+        }
         if (($decision['number'] ?? '') !== '' && ($row['kind'] ?? '') === 'extension') {
             $payload['number'] = (string) $decision['number'];
         }
         if (!empty($decision['person_ref']) && ($row['kind'] ?? '') === 'person_extension_link') {
             $payload['person_ref'] = (string) $decision['person_ref'];
-        }
-        if (!empty($decision['tenant_admin']) && in_array((string) ($row['kind'] ?? ''), ['person', 'person_role'], true)) {
-            $payload['role'] = RoleCatalog::TENANT_ADMIN;
         }
         if (($row['kind'] ?? '') === 'person') {
             if (array_key_exists('drop_email', $decision)) {
@@ -679,6 +760,28 @@ final class ImportApplyService
         return $out;
     }
 
+    private function noteSavedRefs(TenantContext $ctx, string $jobId, string $stepKey, ImportRefs $refs): void
+    {
+        $order = array_flip(WizardSteps::KEYS);
+        $here = $order[$stepKey] ?? 99;
+        $decisions = $this->decisions->all($jobId);
+        foreach ($this->factory->tenant('captainimport_items', $ctx)->where(['job_id' => $jobId]) as $item) {
+            $step = (string) ($item['step_key'] ?? '');
+            if (($order[$step] ?? 99) >= $here) {
+                continue;
+            }
+            if (!$this->decisions->included($item, $decisions[(string) ($item['source_key'] ?? '')] ?? [])) {
+                continue;
+            }
+            foreach (['natural_key', 'source_key'] as $field) {
+                $key = (string) ($item[$field] ?? '');
+                if ($key !== '' && $refs->get($key) === null) {
+                    $refs->put($key, 'pending');
+                }
+            }
+        }
+    }
+
     private function refsFromLedger(TenantContext $ctx, string $jobId, string $exceptStep): ImportRefs
     {
         $refs = new ImportRefs();
@@ -689,14 +792,15 @@ final class ImportApplyService
             }
             $id = (string) ($row['captain_id'] ?? '');
             if ($id !== '') {
-                $bySource[(string) $row['source_key']] = $id;
+                // Source keys are only unique within a step and kind (a user and a group can both be "1").
+                $bySource[$row['step_key'] . '|' . $row['kind'] . '|' . $row['source_key']] = $id;
             }
         }
         foreach ($this->factory->tenant('captainimport_items', $ctx)->where(['job_id' => $jobId]) as $item) {
             if ((string) $item['step_key'] === $exceptStep) {
                 continue;
             }
-            $id = $bySource[(string) $item['source_key']] ?? '';
+            $id = $bySource[$item['step_key'] . '|' . $item['kind'] . '|' . $item['source_key']] ?? '';
             if ($id !== '') {
                 $refs->put((string) $item['natural_key'], $id);
                 $refs->put((string) $item['source_key'], $id);
@@ -729,6 +833,60 @@ final class ImportApplyService
         }
 
         return false;
+    }
+
+    private function nextSaved(TenantContext $ctx, string $jobId): ?string
+    {
+        $order = array_flip(WizardSteps::KEYS);
+        $saved = [];
+        foreach ($this->factory->tenant('captainimport_steps', $ctx)->where(['job_id' => $jobId]) as $step) {
+            if ((string) $step['status'] === 'saved') {
+                $saved[] = (string) $step['step_key'];
+            }
+        }
+        usort($saved, static fn (string $a, string $b): int => ($order[$a] ?? 99) <=> ($order[$b] ?? 99));
+
+        return $saved[0] ?? null;
+    }
+
+    /**
+     * @param array<string, mixed> $job
+     * @return array<string, mixed>
+     */
+    private function settings(array $job): array
+    {
+        $raw = $job['settings_json'] ?? null;
+        if (is_array($raw)) {
+            return $raw;
+        }
+        if (!is_string($raw) || $raw === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    private function seal(TenantContext $ctx, string $jobId): void
+    {
+        $job = $this->factory->tenant('captainimport_jobs', $ctx)->find($jobId);
+        if ($job === null) {
+            return;
+        }
+        $settings = $this->settings($job);
+        $settings['retention_until'] = gmdate('Y-m-d H:i:s', time() + 30 * 86400);
+        $settings['finished'] = true;
+        foreach ([$this->paths->stagingFile($jobId), $this->paths->uploadFile($jobId)] as $path) {
+            if (is_link($path) || is_file($path)) {
+                @unlink($path);
+            }
+        }
+        $this->factory->tenant('captainimport_jobs', $ctx)->update($jobId, [
+            'status' => 'finished',
+            'finished_at' => gmdate('Y-m-d H:i:s'),
+            'current_step' => 'golive',
+            'settings_json' => json_encode($settings, JSON_THROW_ON_ERROR),
+        ]);
     }
 
     private function isApplyLock(string $stepKey, string $status): bool
@@ -772,6 +930,31 @@ final class ImportApplyService
                 $patch['message_params'] = json_encode(['eta_seconds' => $eta], JSON_THROW_ON_ERROR);
             }
             $this->factory->tenant('captainimport_steps', $ctx)->update((string) $step['id'], $patch);
+        }
+    }
+
+    private function callsCopied(TenantContext $ctx, string $jobId): bool
+    {
+        foreach ($this->factory->tenant('captainimport_steps', $ctx)->where(['job_id' => $jobId, 'step_key' => 'history']) as $step) {
+            $counts = $this->decodeList($step['counts_json'] ?? null);
+
+            return !empty($counts['calls']['done']);
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string, mixed> $calls
+     */
+    private function noteCalls(TenantContext $ctx, string $jobId, array $calls): void
+    {
+        foreach ($this->factory->tenant('captainimport_steps', $ctx)->where(['job_id' => $jobId, 'step_key' => 'history']) as $step) {
+            $counts = $this->decodeList($step['counts_json'] ?? null);
+            $counts['calls'] = $calls;
+            $this->factory->tenant('captainimport_steps', $ctx)->update((string) $step['id'], [
+                'counts_json' => json_encode($counts, JSON_THROW_ON_ERROR),
+            ]);
         }
     }
 
@@ -847,7 +1030,7 @@ final class ImportApplyService
             if (isset($replace[$code . "\0" . $field])) {
                 continue;
             }
-            if (in_array($code, ['email_taken', 'email_duplicate_in_import', 'login_taken', 'seat_limit', 'apply_failed', 'waiting_on_person', 'taken', 'link_login_missing'], true)) {
+            if (in_array($code, ['email_taken', 'email_duplicate_in_import', 'login_taken', 'seat_limit', 'apply_failed', 'waiting_on_person', 'taken', 'link_login_missing', 'missing_team', 'missing_person', 'mailbox_not_imported', 'no_trunk'], true)) {
                 continue;
             }
             $out[] = $issue;

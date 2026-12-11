@@ -13,6 +13,7 @@ use CaptainPbx\Modules\CaptainImport\Ingest\ChunkedUploadStore;
 use CaptainPbx\Modules\CaptainImport\Ingest\MediaCatalog;
 use CaptainPbx\Modules\CaptainImport\Ingest\ImportPaths;
 use CaptainPbx\Modules\CaptainImport\Ingest\StreamingTarReader;
+use CaptainPbx\Modules\CaptainImport\Source\LegacyBackupStager;
 use CaptainPbx\Modules\CaptainImport\Source\ModuleJsonStager;
 use CaptainPbx\Modules\CaptainImport\Source\SqlDumpReader;
 use CaptainPbx\Modules\CaptainImport\Source\StagingDatabase;
@@ -31,6 +32,7 @@ final class ImportStageService
         private readonly StagingDatabase $staging,
         private readonly ModuleJsonStager $json,
         private readonly SqlDumpReader $sql,
+        private readonly LegacyBackupStager $legacy,
         private readonly MediaCatalog $media = new MediaCatalog(),
     ) {
     }
@@ -95,6 +97,11 @@ final class ImportStageService
             }
         }
         $tmpSql = $jobDir . '/devices.sql';
+        // Older backups: one SQL dump per database, an AstDB text dump and voicemail.conf instead of module files.
+        $legacyDumps = [];
+        $astdbRaw = null;
+        $vmConfRaw = null;
+        $jsonDocs = 0;
         $this->json->resetSkipped();
         try {
             foreach ($this->tar->entries($real) as $entry) {
@@ -115,11 +122,32 @@ final class ImportStageService
                     $this->extractHistory($jobDir, $name, $entry);
                     continue;
                 }
+                if ($kind === 'config_db' && !str_contains($name, '_dump/')) {
+                    $tmp = $jobDir . '/legacy-' . count($legacyDumps) . (str_ends_with(strtolower($name), '.gz') ? '.sql.gz' : '.sql');
+                    $fh = fopen($tmp, 'wb');
+                    if ($fh === false) {
+                        throw new \RuntimeException('stage_unwritable');
+                    }
+                    ($entry['readTo'])($fh);
+                    fclose($fh);
+                    $this->seal($tmp);
+                    $legacyDumps[] = $tmp;
+                    continue;
+                }
+                if ($kind === 'voicemail_conf' && (int) ($entry['size'] ?? 0) <= 16_777_216) {
+                    $vmConfRaw = ($entry['read'])();
+                    continue;
+                }
+                if (in_array(strtolower(basename($name)), ['astdb', 'astdb.dump', 'astdb.txt'], true) && (int) ($entry['size'] ?? 0) <= 134_217_728) {
+                    $astdbRaw = ($entry['read'])();
+                    continue;
+                }
                 if (str_contains($name, '/modulejson/') || str_starts_with($name, 'modulejson/')) {
                     $doc = json_decode(($entry['read'])(), true);
                     if (is_array($doc)) {
                         $this->json->ingest($pdo, $doc, $name);
                         $n++;
+                        $jsonDocs++;
                     }
                 } elseif (str_ends_with($name, 'Devices.sql') || str_ends_with($name, '/Devices.sql')) {
                     $fh = fopen($tmpSql, 'wb');
@@ -130,6 +158,28 @@ final class ImportStageService
                     fclose($fh);
                     $this->seal($tmpSql);
                 }
+            }
+            foreach ($legacyDumps as $dump) {
+                if ($this->legacy->isCallLogDump($dump)) {
+                    $dest = $jobDir . '/history/' . (str_ends_with($dump, '.gz') ? 'cdr.sql.gz' : 'cdr.sql');
+                    if (!is_dir($jobDir . '/history')) {
+                        mkdir($jobDir . '/history', 0700, true);
+                    }
+                    if (!is_file($dest)) {
+                        rename($dump, $dest);
+                    }
+                } elseif ($jsonDocs === 0) {
+                    $n += $this->legacy->stageSqlDump($pdo, $dump);
+                }
+                if (is_file($dump)) {
+                    @unlink($dump);
+                }
+            }
+            if ($jsonDocs === 0 && $astdbRaw !== null) {
+                $n += $this->legacy->stageAstDb($pdo, $astdbRaw);
+            }
+            if ($jsonDocs === 0 && $vmConfRaw !== null) {
+                $n += $this->legacy->stageVoicemailConf($pdo, $vmConfRaw);
             }
             if (is_file($tmpSql)) {
                 foreach ($this->sql->scan($tmpSql, ['devices', 'sip']) as $hit) {

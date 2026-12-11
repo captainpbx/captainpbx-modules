@@ -124,6 +124,10 @@ final class IdentityLinks
                 'payload' => [
                     'team_ref' => $team['natural_key'],
                     'person_ref' => $person['natural_key'],
+                    'person_name' => (string) ($person['payload']['display_name'] ?? $person['payload']['username'] ?? ''),
+                    'username' => (string) ($person['payload']['username'] ?? ''),
+                    'group_name' => (string) ($team['payload']['name'] ?? ''),
+                    'team_name' => (string) ($team['payload']['name'] ?? ''),
                 ],
                 'status' => 'new',
                 'issues' => [],

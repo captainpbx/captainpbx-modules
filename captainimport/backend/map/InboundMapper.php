@@ -24,6 +24,24 @@ final class InboundMapper
         $n = 0;
         foreach ($blacklist as $row) {
             $raw = trim((string) ($row['number'] ?? $row['cid'] ?? ''));
+            // The block list also stores two settings next to the numbers: "dest" (where blocked callers go) and
+            // "blocked" (also block callers with no number). Neither is a number.
+            if (strtolower($raw) === 'dest') {
+                continue;
+            }
+            if (strtolower($raw) === 'blocked') {
+                $on = trim((string) ($row['description'] ?? $row['value'] ?? '1'));
+                if ($on !== '' && $on !== '0') {
+                    $items[] = $this->item('inbound_route', 'blocked:anonymous', [
+                        'source_id' => 'blocked:anonymous',
+                        'name' => 'Block callers with no number',
+                        'did' => '',
+                        'cid' => '',
+                        'blocked_caller' => true,
+                    ], 'skip', [['severity' => 'warning', 'code' => 'block_anonymous_setting', 'field' => 'cid']]);
+                }
+                continue;
+            }
             $number = preg_replace('/[^0-9+*#]/', '', $raw) ?? '';
             if ($raw !== '' && $number === '') {
                 $items[] = $this->item('inbound_route', 'blocked:text:' . md5($raw), [

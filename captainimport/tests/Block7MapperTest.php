@@ -79,6 +79,9 @@ final class Block7MapperTest extends TestCase
                     'route_id' => '1',
                     'name' => 'Local',
                     'emergency_route' => '0',
+                    'seq' => '4',
+                    'outcid' => '5550100',
+                    'outcid_mode' => 'override_extension',
                     'password' => '1234',
                     'patterns' => [[
                         'match_pattern_prefix' => '',
@@ -103,7 +106,13 @@ final class Block7MapperTest extends TestCase
         self::assertSame('outbound_route', $route['kind']);
         self::assertSame('NXXNXXXXXX', $route['payload']['patterns'][0]['match']);
         self::assertSame(['trunk:3'], $route['payload']['trunk_refs']);
-        self::assertSame('match_cid', $route['issues'][0]['code']);
+        self::assertSame(5, $route['payload']['priority']);
+        self::assertFalse($route['payload']['emergency']);
+        self::assertSame('force', $route['payload']['cid_mode']);
+        self::assertSame('5550100', $route['payload']['outbound_cid']);
+        // Caller-ID-matched lines come across as they are.
+        self::assertSame('200', $route['payload']['patterns'][0]['match_cid']);
+        self::assertNotContains('match_cid', array_column($route['issues'], 'code'));
         $policy = $items[1];
         self::assertSame('calling_policy', $policy['kind']);
         self::assertSame('1234', $policy['payload']['pin']);
@@ -114,7 +123,47 @@ final class Block7MapperTest extends TestCase
         self::assertSame('emergency_missing', $items[4]['issues'][0]['code']);
     }
 
-    public function testRecordingFileBeatsTheMissingFlagAndInboundTrunkIsSkipped(): void
+    public function testExtensionLimitedRouteBecomesOneLinePerExtension(): void
+    {
+        $items = (new OutboundMapper())->map(
+            [[
+                'route_id' => 4,
+                'name' => 'Managers',
+                'patterns' => [
+                    ['match_pattern_prefix' => '9', 'match_pattern_pass' => 'NXXXXXX'],
+                    ['match_pattern_pass' => '00.', 'match_cid' => '300'],
+                ],
+                'trunks' => [['trunk_id' => 1]],
+            ], [
+                'route_id' => 6,
+                'name' => 'Emergency',
+                'emergency_route' => 'YES',
+                'patterns' => [['match_pattern_pass' => '911']],
+                'trunks' => [['trunk_id' => 1]],
+            ], [
+                'route_id' => 5,
+                'name' => 'Everyone',
+                'patterns' => [['match_pattern_pass' => 'NXXXXXX']],
+                'trunks' => [['trunk_id' => 1]],
+            ]],
+            [],
+            [],
+            [['exten' => '201', 'route_id' => 4], ['exten' => '202', 'route_id' => 4], ['exten' => 'x', 'route_id' => 4], ['exten' => '201', 'route_id' => 6]],
+        );
+        $byKey = array_column($items, null, 'natural_key');
+        $limited = $byKey['route:4'];
+        self::assertSame(
+            [['9NXXXXXX', '201'], ['9NXXXXXX', '202'], ['00.', '300']],
+            array_map(static fn (array $p): array => [$p['match'], $p['match_cid']], $limited['payload']['patterns']),
+        );
+        self::assertContains('route_limited_to_extensions', array_column($limited['issues'], 'code'));
+        self::assertSame([''], array_column($byKey['route:5']['payload']['patterns'], 'match_cid'));
+        // Emergency numbers stay open to every phone.
+        self::assertSame([''], array_column($byKey['route:6']['payload']['patterns'], 'match_cid'));
+        self::assertContains('emergency_route_open_to_all', array_column($byKey['route:6']['issues'], 'code'));
+    }
+
+    public function testRecordingFileBeatsTheMissingFlagAndInboundTrunkComesIn(): void
     {
         $sounds = (new SoundsMapper())->map(
             [[
@@ -158,13 +207,18 @@ final class Block7MapperTest extends TestCase
             [
                 ['id' => '8', 'keyword' => 'registration', 'data' => 'receive'],
                 ['id' => '8', 'keyword' => 'authentication', 'data' => 'both'],
+                ['id' => '8', 'keyword' => 'username', 'data' => 'gw8'],
                 ['id' => '8', 'keyword' => 'secret', 'data' => 'kept-secret'],
             ],
             [],
         );
-        self::assertSame('skip', $trunks[0]['status']);
-        self::assertSame('trunk_registers_inbound', $trunks[0]['issues'][0]['code']);
+        // The gateway signs in here, so it comes in (switched off) with its login, not skipped.
+        self::assertSame('new', $trunks[0]['status']);
+        self::assertSame('receive', $trunks[0]['payload']['registration']);
+        self::assertSame('both', $trunks[0]['payload']['auth_mode']);
+        self::assertSame('kept-secret', $trunks[0]['payload']['secret']);
         $codes = array_column($trunks[0]['issues'], 'code');
+        self::assertContains('trunk_receives_registration', $codes);
         self::assertNotContains('trunk_host_missing', $codes);
 
         $noHost = (new TrunksMapper())->map(
@@ -211,6 +265,8 @@ final class Block7MapperTest extends TestCase
             [],
         );
         $row = $items[0]['payload'];
+        self::assertFalse($row['enabled']);
+        self::assertContains('trunk_starts_off', array_column($items[0]['issues'], 'code'));
         self::assertSame(5080, $row['port']);
         self::assertSame('tcp', $row['transport']);
         self::assertSame('rfc4733', $row['dtmf_mode']);

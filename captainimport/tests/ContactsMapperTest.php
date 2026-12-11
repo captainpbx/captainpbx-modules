@@ -239,33 +239,23 @@ final class ContactsMapperTest extends TestCase
         }
         self::assertSame(1, $staffN);
         self::assertContains('staff_duplicate', $codes);
-        self::assertSame([], $private);
-        self::assertCount(1, $external);
-        $suggestion = null;
-        foreach ($items as $item) {
-            self::assertNotSame('login:jane.doe', $item['payload']['owner_ref'] ?? null);
-            foreach ($item['issues'] as $issue) {
-                if (($issue['code'] ?? '') === 'owner_name_match') {
-                    $suggestion = $issue;
-                }
-            }
+        // Only one person matches the list name, so the list and its contacts come in owned by them.
+        self::assertNotSame([], $private);
+        foreach ($private as $item) {
+            self::assertSame('login:jane.doe', $item['payload']['owner_ref'] ?? null);
         }
-        self::assertNotNull($suggestion);
-        self::assertSame('warning', $suggestion['severity']);
-        self::assertSame('login:jane.doe', $suggestion['suggestion']['owner_ref'] ?? null);
+        self::assertCount(1, $external);
+        self::assertContains('owner_from_list_name', $codes);
+        self::assertNotContains('owner_not_imported', $codes);
         $newLists = array_values(array_filter(
             $items,
             static fn (array $row): bool => $row['kind'] === 'contact_list' && $row['status'] === 'new',
         ));
-        $newNames = array_map(static fn (array $row): string => (string) $row['payload']['name'], $newLists);
-        self::assertNotContains('Contacts for jane.doe', $newNames);
-        self::assertContains('Partners', $newNames);
-        $held = array_values(array_filter(
-            $items,
-            static fn (array $row): bool => $row['kind'] === 'contact_list' && $row['status'] === 'skip' && ($row['payload']['name'] ?? '') === 'Contacts for jane.doe',
-        ));
-        self::assertCount(1, $held);
-        self::assertEqualsCanonicalizing(['contact:501', 'contact:504'], $held[0]['payload']['member_keys']);
+        $byName = array_column(array_map(static fn (array $row): array => ['n' => (string) $row['payload']['name'], 'row' => $row], $newLists), 'row', 'n');
+        self::assertArrayHasKey('Partners', $byName);
+        self::assertArrayHasKey('Contacts for jane.doe', $byName);
+        self::assertSame('login:jane.doe', $byName['Contacts for jane.doe']['payload']['owner_ref']);
+        self::assertEqualsCanonicalizing(['contact:501', 'contact:504'], $byName['Contacts for jane.doe']['payload']['member_keys']);
         self::assertContains('number_matches_desk', $codes);
     }
 
@@ -280,24 +270,23 @@ final class ContactsMapperTest extends TestCase
         }
     }
 
-    public function testGroupNameSuggestsJaneDoeForConfirmation(): void
+    public function testGroupNameMakesJaneDoeTheOwner(): void
     {
         $items = $this->privateFlat('Contacts for jane.doe', [
             ['kind' => 'person', 'natural_key' => 'login:jane.doe', 'payload' => ['username' => 'jane.doe', 'display_name' => 'Jane'], 'status' => 'new', 'issues' => []],
         ]);
-        $suggestion = null;
+        $note = null;
         foreach ($items as $item) {
-            self::assertNotSame('new', $item['status'] ?? null);
-            self::assertNotSame('login:jane.doe', $item['payload']['owner_ref'] ?? null);
+            self::assertSame('new', $item['status'] ?? null);
+            self::assertSame('login:jane.doe', $item['payload']['owner_ref'] ?? null);
             foreach ($item['issues'] as $issue) {
-                if (($issue['code'] ?? '') === 'owner_name_match') {
-                    $suggestion = $issue;
+                if (($issue['code'] ?? '') === 'owner_from_list_name') {
+                    $note = $issue;
                 }
             }
         }
-        self::assertNotNull($suggestion);
-        self::assertSame('warning', $suggestion['severity']);
-        self::assertSame('login:jane.doe', $suggestion['suggestion']['owner_ref'] ?? null);
+        self::assertNotNull($note);
+        self::assertSame('info', $note['severity']);
     }
 
     public function testTwoOwnerNameMatchesSuggestNothing(): void

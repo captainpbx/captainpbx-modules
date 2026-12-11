@@ -83,6 +83,39 @@ final class Block8ApplyFlowTest extends ApiTestCase
         self::assertTrue($blockedCustom);
 
         $csrf = $this->approve($id, 'desks', $csrf, $queue);
+        // Leave the call handling rows that must be fixed out with one call instead of fixing them.
+        $checked = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/handling/validate', [], [], $csrf);
+        $csrf = (string) ($checked['csrf'] ?? $csrf);
+        self::assertGreaterThan(0, (int) $checked['blockers']);
+        // Review list: server-side filter tabs, counts, search and type filter.
+        $base = '/api/v1/captainimport/jobs/' . $id . '/items?step=handling';
+        $all = $this->api('GET', $base . '&per_page=1');
+        $facets = $all['facets'];
+        self::assertSame($facets['all'], $all['total']);
+        self::assertCount(1, $all['items']);
+        self::assertSame($facets['all'], $facets['attention'] + $facets['warnings'] + $facets['skipped'] + $facets['ready']);
+        self::assertSame($facets['all'], array_sum($all['kinds']));
+        $must = $this->api('GET', $base . '&filter=attention&per_page=200');
+        self::assertGreaterThan(0, $must['total']);
+        foreach ($must['items'] as $row) {
+            self::assertContains($row['status'], ['blocked', 'failed']);
+        }
+        $found = $this->api('GET', $base . '&q=odd');
+        self::assertContains('Odd', array_column(array_column($found['items'], 'payload'), 'name'));
+        self::assertLessThan($facets['all'], $found['total']);
+        $queues = $this->api('GET', $base . '&kind=queue');
+        self::assertSame(['queue'], array_values(array_unique(array_column($queues['items'], 'kind'))));
+        $out = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/handling/skip', ['all_blocked' => true, 'skip' => true], [], $csrf);
+        self::assertResponseIsSuccessful();
+        $csrf = (string) $out['csrf'];
+        self::assertGreaterThan(0, $out['changed']);
+        $checked = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/handling/validate', [], [], $csrf);
+        $csrf = (string) ($checked['csrf'] ?? $csrf);
+        self::assertSame(0, (int) $checked['blockers']);
+        $after = $this->api('GET', $base . '&filter=skipped&per_page=1');
+        self::assertSame(0, $after['facets']['attention']);
+        self::assertGreaterThanOrEqual((int) $out['changed'], $after['facets']['skipped']);
+        self::assertSame($after['facets']['all'], $after['facets']['attention'] + $after['facets']['warnings'] + $after['facets']['skipped'] + $after['facets']['ready']);
         $csrf = $this->excludeBlockers($id, 'handling', $csrf);
         $csrf = $this->approve($id, 'handling', $csrf, $queue);
         $groups = $this->api('GET', '/api/v1/ringgroups')['ringgroups'] ?? [];
@@ -96,7 +129,18 @@ final class Block8ApplyFlowTest extends ApiTestCase
         $held = array_values(array_filter($after, static fn (array $item): bool => ($item['payload']['name'] ?? '') === 'Sales'));
         self::assertSame('blocked', $held[0]['status'] ?? null);
         self::assertContains('dest_unresolved', array_column($held[0]['issues'] ?? [], 'code'));
-        self::assertSame([], $this->api('GET', '/api/v1/queues')['queues'] ?? null);
+        $queues = $this->api('GET', '/api/v1/queues')['queues'] ?? [];
+        self::assertSame(['Support'], array_column($queues, 'name'));
+        $support = $queues[0];
+        self::assertSame(120, (int) $support['max_wait']);
+        self::assertSame('SUP:', $support['cid_prefix']);
+        self::assertSame('yes', $support['announce_position']);
+        self::assertSame('once', $support['announce_holdtime']);
+        self::assertTrue((bool) $support['enabled']);
+        foreach (['timeout', 'full', 'empty'] as $which) {
+            self::assertSame('extension', $support['dest_' . $which . '_type'] ?? null, $which);
+            self::assertNotSame('', (string) ($support['dest_' . $which . '_id'] ?? ''), $which);
+        }
 
         $csrf = $this->excludeBlockers($id, 'inbound', $csrf);
         $csrf = $this->approve($id, 'inbound', $csrf, $queue);
@@ -254,8 +298,15 @@ final class Block8ApplyFlowTest extends ApiTestCase
             'modulejson/Queues.json' => json_encode([
                 'module' => 'queues',
                 'configs' => [
-                    'queues_config' => [['extension' => '700', 'descr' => 'Sales']],
+                    'queues_config' => [
+                        ['extension' => '700', 'descr' => 'Sales'],
+                        // Failover destination and max wait sit on the queue row in real backups.
+                        ['extension' => '701', 'descr' => 'Support', 'dest' => 'ext-local,1001,1', 'maxwait' => '120', 'grppre' => 'SUP:'],
+                    ],
                     'queues_details' => [
+                        ['id' => '701', 'keyword' => 'member', 'data' => 'Local/1001@from-queue/n,3'],
+                        ['id' => '701', 'keyword' => 'announce-position', 'data' => 'yes'],
+                        ['id' => '701', 'keyword' => 'announce-holdtime', 'data' => 'once'],
                         ['id' => '700', 'keyword' => 'strategy', 'data' => 'ringall'],
                         ['id' => '700', 'keyword' => 'member', 'data' => 'Local/1001@from-queue/n,0'],
                         ['id' => '700', 'keyword' => 'dest', 'data' => 'ivr-99,s,1'],
