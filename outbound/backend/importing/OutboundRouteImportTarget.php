@@ -68,7 +68,8 @@ final class OutboundRouteImportTarget implements ImportTarget
         $resolved = count(array_filter((array) ($record['trunk_ids'] ?? []), static fn (mixed $id): bool => trim((string) $id) !== ''));
         foreach ($refsIn as $ref) {
             $id = $refs->get(trim((string) $ref));
-            if ($id !== null && $id !== '' && $id !== 'pending') {
+            // 'pending' = a trunk an earlier, saved import step creates before routes are written.
+            if ($id !== null && $id !== '') {
                 $resolved++;
             }
         }
@@ -103,7 +104,7 @@ final class OutboundRouteImportTarget implements ImportTarget
             return new ImportOutcome(ImportOutcome::SKIPPED, '');
         }
 
-        return $this->tenants->run($tenant, function () use ($name, $patterns, $trunkIds, $mode): ImportOutcome {
+        return $this->tenants->run($tenant, function () use ($record, $name, $patterns, $trunkIds, $mode): ImportOutcome {
             foreach ($this->routes->list() as $row) {
                 if ((string) ($row['name'] ?? '') === $name) {
                     return new ImportOutcome(
@@ -117,6 +118,10 @@ final class OutboundRouteImportTarget implements ImportTarget
                 'patterns' => $patterns,
                 'trunk_ids' => $trunkIds,
                 'enabled' => true,
+                'emergency' => !empty($record['emergency']),
+                'priority' => max(1, (int) ($record['priority'] ?? 100)),
+                'outbound_cid' => trim((string) ($record['outbound_cid'] ?? '')),
+                'cid_mode' => (string) ($record['cid_mode'] ?? 'keep_extension'),
             ]);
 
             return new ImportOutcome(ImportOutcome::CREATED, (string) $created['id']);
