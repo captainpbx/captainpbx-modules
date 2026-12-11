@@ -64,7 +64,9 @@ final class VmGreetingImportTarget implements ImportTarget
 
     public function validate(TenantContext $tenant, array $record, ImportRefs $refs): array
     {
-        if ($this->mailboxId($tenant, (string) ($record['mailbox'] ?? '')) === null) {
+        $number = trim((string) ($record['mailbox'] ?? ''));
+        // A mailbox that an earlier, saved import step creates counts too; it exists before greetings are written.
+        if ($this->mailboxId($tenant, $number) === null && ($number === '' || $refs->get('mailbox:number:' . $number) === null)) {
             return [new ImportIssue(ImportIssue::BLOCKER, 'mailbox_not_imported', 'mailbox', [
                 'mailbox' => (string) ($record['mailbox'] ?? ''),
             ])];

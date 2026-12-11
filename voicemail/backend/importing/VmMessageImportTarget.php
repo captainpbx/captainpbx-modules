@@ -64,7 +64,7 @@ final class VmMessageImportTarget implements ImportTarget
     public function validate(TenantContext $tenant, array $record, ImportRefs $refs): array
     {
         $issues = [];
-        if ($this->mailbox($tenant, $record, $refs) === null) {
+        if ($this->mailbox($tenant, $record, $refs) === null && !$this->comingWithImport($record, $refs)) {
             $issues[] = new ImportIssue(ImportIssue::BLOCKER, 'mailbox_not_imported', 'mailbox', [
                 'mailbox' => (string) ($record['mailbox'] ?? ''),
             ]);
@@ -147,6 +147,18 @@ final class VmMessageImportTarget implements ImportTarget
     public function finish(TenantContext $tenant): void
     {
         $this->apply->markPending();
+    }
+
+    /**
+     * The mailbox is not here yet but an earlier, saved import step creates it before messages are written.
+     *
+     * @param array<string, mixed> $record
+     */
+    private function comingWithImport(array $record, ImportRefs $refs): bool
+    {
+        $number = trim((string) ($record['mailbox'] ?? ''));
+
+        return $number !== '' && $refs->get('mailbox:number:' . $number) !== null;
     }
 
     /**

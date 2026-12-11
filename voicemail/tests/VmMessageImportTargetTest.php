@@ -85,6 +85,16 @@ final class VmMessageImportTargetTest extends ImportTargetHttpContractTestCase
         self::assertSame('new', $row['folder']);
     }
 
+    public function testMailboxFromASavedImportStepIsNotABlocker(): void
+    {
+        $target = $this->target();
+        $record = ['mailbox' => '4999', 'extension_ref' => 'number:4999', 'folder' => 'INBOX'];
+        self::assertSame(['mailbox_not_imported'], array_map(static fn ($i): string => $i->code, $target->validate($this->ctxA, $record, new ImportRefs())));
+        $refs = new ImportRefs();
+        $refs->put('mailbox:number:4999', 'pending');
+        self::assertSame([], $target->validate($this->ctxA, $record, $refs));
+    }
+
     private function wav(): string
     {
         $pcm = str_repeat("\0", 160);
