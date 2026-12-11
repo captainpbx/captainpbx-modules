@@ -283,12 +283,12 @@ final class CaptainImportHttpTest extends ApiTestCase
         $early = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/sync', [], [], (string) $saved['csrf']);
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
         self::assertStringNotContainsString($secret, (string) $this->client->getResponse()->getContent());
-        self::assertSame('confirm', $early['fields']['host_key'][0] ?? null);
+        self::assertSame('Confirm this first, then try again.', $early['fields']['host_key'][0] ?? null);
 
         $pulled = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/ssh/pull', [], [], (string) ($early['csrf'] ?? $saved['csrf']));
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
         self::assertStringNotContainsString($secret, (string) $this->client->getResponse()->getContent());
-        self::assertSame('confirm', $pulled['fields']['host_key'][0] ?? null);
+        self::assertSame('Confirm this first, then try again.', $pulled['fields']['host_key'][0] ?? null);
 
         $this->api('POST', '/api/v1/tenants', ['name' => 'Import SSH B', 'slug' => 'import-ssh-b'], [], (string) ($pulled['csrf'] ?? $saved['csrf']));
         $other = json_decode((string) $this->client->getResponse()->getContent(), true);

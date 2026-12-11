@@ -707,7 +707,7 @@ final class UserHttpTest extends ApiTestCase
         ], [], $csrf);
         self::assertResponseStatusCodeSame(422);
         $denied = json_decode((string) $this->client->getResponse()->getContent(), true);
-        self::assertSame(['unique'], $denied['fields']['username'] ?? null);
+        self::assertSame(['This value is already in use'], $denied['fields']['username'] ?? null);
     }
 
     public function testTwoTenantsMayShareUsernameAndLoginWithSlug(): void
@@ -762,7 +762,7 @@ final class UserHttpTest extends ApiTestCase
         ], [], $csrf);
         self::assertResponseStatusCodeSame(422);
         $denied = json_decode((string) $this->client->getResponse()->getContent(), true);
-        self::assertSame(['unique'], $denied['fields']['username'] ?? null);
+        self::assertSame(['This value is already in use'], $denied['fields']['username'] ?? null);
     }
 
     private function asAdminInNewTenant(string $slug, string $name): string

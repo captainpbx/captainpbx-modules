@@ -40,7 +40,7 @@ final class RoutesHttpTest extends ApiTestCase
             'outbound_proxy' => 'not a uri',
         ], [], $csrf);
         self::assertResponseStatusCodeSame(422);
-        self::assertContains('format', $badProxy['fields']['outbound_proxy'] ?? []);
+        self::assertContains('This value has the wrong format', $badProxy['fields']['outbound_proxy'] ?? []);
 
         $proxied = $this->api('POST', '/api/v1/trunks', [
             'name' => 'SBC carrier',
@@ -59,7 +59,7 @@ final class RoutesHttpTest extends ApiTestCase
         // A gateway that signs in here: no host needed, no REGISTER sent, inbound auth required.
         $noLogin = $this->api('POST', '/api/v1/trunks', ['name' => 'Gateway', 'registration' => 'receive', 'auth_mode' => 'none', 'match_hosts' => ['10.0.0.9']], [], $csrf);
         self::assertResponseStatusCodeSame(422);
-        self::assertContains('receive_needs_credentials', $noLogin['fields']['registration'] ?? []);
+        self::assertContains('A trunk that the provider registers to needs a username and password.', $noLogin['fields']['registration'] ?? []);
         $gateway = $this->api('POST', '/api/v1/trunks', [
             'name' => 'Gateway',
             'registration' => 'receive',

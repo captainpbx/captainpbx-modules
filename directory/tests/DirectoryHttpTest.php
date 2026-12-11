@@ -347,7 +347,7 @@ final class DirectoryHttpTest extends ApiTestCase
             'primary_number' => '15557000',
         ], [], $csrf);
         self::assertResponseStatusCodeSame(422);
-        self::assertSame(['unique'], $dupCompany['fields']['primary_number'] ?? null);
+        self::assertSame(['This value is already in use'], $dupCompany['fields']['primary_number'] ?? null);
 
         $internal = $this->api('POST', '/api/v1/directory/contacts', [
             'kind' => 'internal',
@@ -355,7 +355,7 @@ final class DirectoryHttpTest extends ApiTestCase
             'primary_number' => '2101',
         ], [], $csrf);
         self::assertResponseStatusCodeSame(422);
-        self::assertSame(['immutable_internal'], $internal['fields']['kind'] ?? null);
+        self::assertSame(['Staff appear automatically from extensions. Add them on Extensions, not here.'], $internal['fields']['kind'] ?? null);
 
         $alice = $this->api('POST', '/api/v1/users', [
             'username' => 'alice',
