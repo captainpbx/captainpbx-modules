@@ -130,6 +130,14 @@ final class QueueImportTarget implements ImportTarget
             $patch['dest_' . $which . '_type'] = $resolved['type'];
             $patch['dest_' . $which . '_id'] = $resolved['id'];
             $patch['dest_' . $which . '_arg'] = $resolved['arg'];
+            if ($which === 'timeout' && !empty($record['failover_all'])) {
+                // One failover destination covered timeout, queue full and nobody available.
+                foreach (['full', 'empty'] as $also) {
+                    $patch['dest_' . $also . '_type'] = $resolved['type'];
+                    $patch['dest_' . $also . '_id'] = $resolved['id'];
+                    $patch['dest_' . $also . '_arg'] = $resolved['arg'];
+                }
+            }
         }
         if (!empty($record['operator_destination'])) {
             $patch['dest_timeout_type'] = (string) ($record['destination_type'] ?? 'hangup');
@@ -215,11 +223,20 @@ final class QueueImportTarget implements ImportTarget
             'members' => $members,
             'max_wait' => (int) ($record['max_wait'] ?? 0),
             'dest_timeout_type' => $timeout !== '' ? $timeout : 'hangup',
+            'dest_full_type' => !empty($record['failover_all']) && $timeout !== '' ? $timeout : 'hangup',
+            'dest_empty_type' => !empty($record['failover_all']) && $timeout !== '' ? $timeout : 'hangup',
             'enabled' => empty($record['dest_timeout_deferred']) && empty($record['dest_key_deferred']),
         ];
-        foreach (['weight', 'timeout', 'retry', 'wrapuptime', 'maxlen', 'joinempty', 'leavewhenempty', 'servicelevel', 'ringinuse', 'autopause', 'timeoutrestart', 'memberdelay', 'reportholdtime', 'penaltymemberslimit', 'exit_key'] as $key) {
+        foreach (['weight', 'timeout', 'retry', 'wrapuptime', 'maxlen', 'joinempty', 'leavewhenempty', 'servicelevel', 'ringinuse', 'autopause', 'timeoutrestart', 'memberdelay', 'reportholdtime', 'penaltymemberslimit', 'exit_key', 'cid_prefix', 'ring_instead', 'recording', 'autopausebusy', 'autopauseunavail', 'autopausedelay', 'announce_frequency', 'min_announce_frequency', 'periodic_announce_frequency', 'announce_position_limit', 'announce_round_seconds', 'announce_holdtime', 'announce_position'] as $key) {
             if (array_key_exists($key, $record) && $record[$key] !== '') {
                 $out[$key] = $record[$key];
+            }
+        }
+        foreach (['announce_prompt_ref' => 'announce_prompt_id', 'agent_announce_prompt_ref' => 'agent_announce_prompt_id', 'moh_ref' => 'moh_class_id'] as $from => $to) {
+            $ref = trim((string) ($record[$from] ?? ''));
+            $found = $ref !== '' ? (string) ($refs->get($ref) ?? '') : '';
+            if ($found !== '' && $found !== 'pending') {
+                $out[$to] = $found;
             }
         }
         $keyRef = trim((string) ($record['dest_key_ref'] ?? ''));

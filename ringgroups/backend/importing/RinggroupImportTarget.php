@@ -97,6 +97,8 @@ final class RinggroupImportTarget implements ImportTarget
             'cid_prefix' => (string) ($record['cid_prefix'] ?? ''),
             'alert_info' => (string) ($record['alert_info'] ?? ''),
             'recording' => (string) ($record['recording'] ?? 'never'),
+            'announcement_prompt_id' => $this->ref($record, 'announcement_ref', $refs),
+            'moh_class_id' => $this->ref($record, 'moh_ref', $refs),
             'member_ids' => $members,
             'destination_type' => $this->destType($record),
             'destination_id' => $this->destId($tenant, $record, $refs),
@@ -209,6 +211,15 @@ final class RinggroupImportTarget implements ImportTarget
         }
 
         return array_values(array_unique($ids));
+    }
+
+    /** @param array<string, mixed> $record */
+    private function ref(array $record, string $key, ImportRefs $refs): ?string
+    {
+        $ref = trim((string) ($record[$key] ?? ''));
+        $id = $ref !== '' ? (string) ($refs->get($ref) ?? '') : '';
+
+        return $id !== '' && $id !== 'pending' ? $id : null;
     }
 
     /** @param array<string, mixed> $record */
