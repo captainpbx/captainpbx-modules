@@ -18,6 +18,7 @@ final class Block7ApplyFlowTest extends ApiTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->installModule('captainimport');
         $this->prevDataDir = getenv('CAPTAIN_DATADIR');
         $this->dataDir = sys_get_temp_dir() . '/ci-b7-' . bin2hex(random_bytes(4));
         mkdir($this->dataDir, 0700, true);

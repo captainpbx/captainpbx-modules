@@ -16,6 +16,12 @@ use Symfony\Component\HttpFoundation\RequestStack;
 
 final class ImportWorkerIdentityTest extends ApiTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->installModule('captainimport');
+    }
+
     public function testUpsertFromJobHandlerWithoutHttpSession(): void
     {
         $this->createPlatformAdmin();
