@@ -34,7 +34,27 @@ type UserRow = {
   teams?: TeamLink[];
   tenant_name?: string | null;
   mfa_enabled?: boolean;
-};
+} & Partial<Record<DetailKey, string | null>>;
+
+const DETAIL_KEYS = [
+  'first_name',
+  'last_name',
+  'title',
+  'department',
+  'company',
+  'mobile_phone',
+  'work_phone',
+  'home_phone',
+  'fax_number',
+  'locale',
+  'timezone',
+  'notes',
+] as const;
+type DetailKey = (typeof DETAIL_KEYS)[number];
+
+function emptyDetails(): Record<DetailKey, string> {
+  return Object.fromEntries(DETAIL_KEYS.map((key) => [key, ''])) as Record<DetailKey, string>;
+}
 
 type MfaPolicy = {
   mode: string;
@@ -60,6 +80,7 @@ type Draft = {
   email: string;
   password: string;
   role: string;
+  details: Record<DetailKey, string>;
 };
 
 function emptyDraft(): Draft {
@@ -69,8 +90,29 @@ function emptyDraft(): Draft {
     email: '',
     password: '',
     role: 'tenant_user',
+    details: emptyDetails(),
   };
 }
+
+const AUTOCOMPLETE: Partial<Record<DetailKey, string>> = {
+  first_name: 'given-name',
+  last_name: 'family-name',
+  title: 'organization-title',
+  company: 'organization',
+  mobile_phone: 'tel',
+  work_phone: 'tel',
+  home_phone: 'tel',
+  fax_number: 'tel',
+};
+
+const TIMEZONES: string[] = (() => {
+  try {
+    const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
+    return intl.supportedValuesOf ? intl.supportedValuesOf('timeZone') : [];
+  } catch {
+    return [];
+  }
+})();
 
 function generateSecret(): string {
   const bytes = new Uint8Array(8);
@@ -258,6 +300,7 @@ export function UsersPage() {
       email: row.email ?? '',
       password: '',
       role: row.roles[0] ?? 'tenant_user',
+      details: Object.fromEntries(DETAIL_KEYS.map((key) => [key, row[key] ?? ''])) as Record<DetailKey, string>,
     });
     void loadPassword(row.id);
   }
@@ -313,6 +356,9 @@ export function UsersPage() {
         email: draft.email.trim(),
         role: draft.role,
       };
+      for (const key of DETAIL_KEYS) {
+        body[key] = draft.details[key].trim();
+      }
       if (password !== '' && password !== passwordOriginal) {
         body.password = password;
       }
@@ -527,7 +573,12 @@ export function UsersPage() {
                       />
                     </td>
                     {showOrg ? <td>{row.tenant_name ?? '—'}</td> : null}
-                    <td>{row.display_name}</td>
+                    <td>
+                      {row.display_name}
+                      {row.title || row.department ? (
+                        <div className="users-row-sub">{[row.title, row.department].filter((v) => v).join(' · ')}</div>
+                      ) : null}
+                    </td>
                     <td>{row.username}</td>
                     <td>
                       {(row.extensions ?? [])
@@ -666,6 +717,36 @@ export function UsersPage() {
                 </select>
               </Field>
             </Fields>
+            <h3 className="users-edit-section">{t('label.profile_details')}</h3>
+            <p className="users-toolbar-help">{t('help.profile_details')}</p>
+            <Fields compact>
+              {DETAIL_KEYS.map((key) => (
+                <Field key={key} name={key} label={t('label.' + key)} help={t('help.' + key)}>
+                  {key === 'notes' ? (
+                    <textarea
+                      rows={3}
+                      maxLength={2000}
+                      value={draft.details[key]}
+                      onChange={(e) => setDraftField('details', { ...draft.details, [key]: e.target.value })}
+                    />
+                  ) : (
+                    <input
+                      type={key.endsWith('_phone') || key === 'fax_number' ? 'tel' : 'text'}
+                      list={key === 'timezone' ? 'users-timezones' : undefined}
+                      value={draft.details[key]}
+                      placeholder={t('placeholder.' + key) !== 'placeholder.' + key ? t('placeholder.' + key) : undefined}
+                      autoComplete={AUTOCOMPLETE[key]}
+                      onChange={(e) => setDraftField('details', { ...draft.details, [key]: e.target.value })}
+                    />
+                  )}
+                </Field>
+              ))}
+            </Fields>
+            <datalist id="users-timezones">
+              {TIMEZONES.map((zone) => (
+                <option key={zone} value={zone} />
+              ))}
+            </datalist>
             <p className="users-edit-ext">
               {t('label.linked_extension')}:{' '}
               {(editing.extensions ?? []).map((link) => extLabel(link)).join(', ') || '—'}

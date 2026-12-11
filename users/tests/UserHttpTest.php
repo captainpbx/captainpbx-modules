@@ -647,7 +647,47 @@ final class UserHttpTest extends ApiTestCase
         self::assertSame('pat.lee', $login['user']['username'] ?? null);
     }
 
-    public function testUpdateUserRejectsDuplicateUsername(): void
+    public function testProfileDetailsSaveSearchAndClear(): void
+    {
+        $csrf = $this->asAdminInNewTenant('details-org', 'Details Org');
+        $created = $this->api('POST', '/api/v1/users', [
+            'username' => 'robin.ng',
+            'password' => 'web-pass-xx1',
+            'first_name' => 'Robin',
+            'last_name' => 'Ng',
+            'title' => 'Dispatcher',
+            'department' => 'Operations',
+            'mobile_phone' => '+44 7700 900123',
+            'locale' => 'en_GB',
+            'timezone' => 'Europe/London',
+            'notes' => 'Night shift.',
+        ], [], $csrf);
+        self::assertResponseStatusCodeSame(201);
+        $user = $created['user'];
+        self::assertSame('Robin Ng', $user['display_name']);
+        self::assertSame('Robin', $user['first_name']);
+        self::assertSame('Dispatcher', $user['title']);
+        self::assertSame('en-GB', $user['locale']);
+        self::assertSame('Europe/London', $user['timezone']);
+        self::assertNull($user['work_phone']);
+        $csrf = (string) $created['csrf'];
+
+        $found = $this->api('GET', '/api/v1/users?q=dispatch');
+        self::assertContains('robin.ng', array_column($found['users'] ?? $found['items'] ?? [], 'username'));
+
+        $this->api('PATCH', '/api/v1/users/' . $user['id'], ['timezone' => 'Nowhere/City'], [], $csrf);
+        self::assertResponseStatusCodeSame(422);
+        $this->api('PATCH', '/api/v1/users/' . $user['id'], ['mobile_phone' => 'call me'], [], $csrf);
+        self::assertResponseStatusCodeSame(422);
+
+        $cleared = $this->api('PATCH', '/api/v1/users/' . $user['id'], ['title' => '', 'department' => 'Support'], [], $csrf);
+        self::assertResponseIsSuccessful();
+        self::assertNull($cleared['user']['title']);
+        self::assertSame('Support', $cleared['user']['department']);
+        self::assertSame('Robin', $cleared['user']['first_name']);
+    }
+
+        public function testUpdateUserRejectsDuplicateUsername(): void
     {
         $csrf = $this->asAdminInNewTenant('dup-user', 'Dup User');
         $alice = $this->api('POST', '/api/v1/users', [

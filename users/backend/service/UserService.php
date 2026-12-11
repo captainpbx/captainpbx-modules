@@ -37,6 +37,26 @@ use CaptainPbx\CaptainCore\Telephony\ExtensionLookup;
 
 final class UserService implements UserLookup
 {
+    /**
+     * Optional person details on the profile, with their maximum length.
+     */
+    public const DETAILS = [
+        'first_name' => 64,
+        'last_name' => 64,
+        'title' => 128,
+        'department' => 128,
+        'company' => 128,
+        'mobile_phone' => 32,
+        'work_phone' => 32,
+        'home_phone' => 32,
+        'fax_number' => 32,
+        'locale' => 16,
+        'timezone' => 64,
+        'notes' => 2000,
+    ];
+
+    private const PHONE_FIELDS = ['mobile_phone', 'work_phone', 'home_phone', 'fax_number'];
+
     public function __construct(
         private readonly ProfileRepository $profiles,
         private readonly UserIdentityBinder $identities,
@@ -205,18 +225,22 @@ final class UserService implements UserLookup
         );
         $username = strtolower(trim((string) $payload['username']));
         $email = isset($payload['email']) ? strtolower(trim((string) $payload['email'])) : null;
-        $display = trim((string) ($payload['display_name'] ?? $username));
+        $details = $this->details($payload);
+        $display = trim((string) ($payload['display_name'] ?? ''));
+        if ($display === '') {
+            $display = $this->nameFromParts($details) ?? $username;
+        }
         $roleKey = (string) ($payload['role'] ?? RoleCatalog::TENANT_USER);
         $accountId = $this->provisioner->createAccount($username, $email === '' ? null : $email, (string) $payload['password'], $ctx->tenantId());
         $userId = Ulid::generate();
         try {
-            $this->tx->run(function () use ($userId, $accountId, $display, $ctx, $roleKey): void {
+            $this->tx->run(function () use ($userId, $accountId, $display, $details, $ctx, $roleKey): void {
                 $this->profiles->insert([
                     'id' => $userId,
                     'auth_account_id' => $accountId,
                     'display_name' => $display,
                     'status' => 'active',
-                ]);
+                ] + $details);
                 $this->factory->global('users_user_identities')->insert([
                     'user_id' => $userId,
                     'identity_id' => $accountId,
@@ -281,6 +305,7 @@ final class UserService implements UserLookup
             }
             $profilePatch['status'] = $status;
         }
+        $profilePatch += $this->details($payload);
         if ($profilePatch !== []) {
             $this->profiles->update($id, $profilePatch);
         }
@@ -752,6 +777,87 @@ final class UserService implements UserLookup
     }
 
     /**
+     * Validates and normalizes the optional details present in $payload. Absent keys are left out;
+     * an empty value clears the field.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, string|null>
+     */
+    private function details(array $payload): array
+    {
+        $out = [];
+        $errors = [];
+        foreach (self::DETAILS as $field => $max) {
+            if (!array_key_exists($field, $payload)) {
+                continue;
+            }
+            $raw = $payload[$field];
+            if ($raw !== null && !is_scalar($raw)) {
+                $errors[$field] = ['string'];
+                continue;
+            }
+            $value = trim((string) $raw);
+            if ($field !== 'notes') {
+                $value = (string) preg_replace('/\s+/u', ' ', $value);
+            }
+            if ($value === '') {
+                $out[$field] = null;
+                continue;
+            }
+            if (mb_strlen($value) > $max) {
+                $errors[$field] = ['max'];
+                continue;
+            }
+            if (in_array($field, self::PHONE_FIELDS, true) && preg_match('/^[0-9+*#().\/ x-]{2,32}$/i', $value) !== 1) {
+                $errors[$field] = ['phone'];
+                continue;
+            }
+            if ($field === 'locale') {
+                if (preg_match('/^[a-z]{2,3}(?:[-_][A-Za-z]{2,4})?$/', $value) !== 1) {
+                    $errors[$field] = ['invalid'];
+                    continue;
+                }
+                $value = str_replace('_', '-', $value);
+            }
+            if ($field === 'timezone' && !in_array($value, \DateTimeZone::listIdentifiers(), true)) {
+                $errors[$field] = ['timezone'];
+                continue;
+            }
+            $out[$field] = $value;
+        }
+        if ($errors !== []) {
+            throw new ValidationException($errors);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, string|null> $details
+     */
+    private function nameFromParts(array $details): ?string
+    {
+        $name = trim(($details['first_name'] ?? '') . ' ' . ($details['last_name'] ?? ''));
+
+        return $name !== '' ? mb_substr($name, 0, 128) : null;
+    }
+
+    /**
+     * @param array<string, mixed> $profile
+     * @return array<string, string|null>
+     */
+    private function publicDetails(array $profile): array
+    {
+        $out = [];
+        foreach (array_keys(self::DETAILS) as $field) {
+            $value = $profile[$field] ?? null;
+            $out[$field] = $value === null || $value === '' ? null : (string) $value;
+        }
+
+        return $out;
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     private function publicUser(string $accountId, ?TenantContext $ctx = null, bool $compact = false): ?array
@@ -773,6 +879,7 @@ final class UserService implements UserLookup
             'email' => $account['email'],
             'display_name' => $profile['display_name'],
             'status' => $profile['status'],
+            ...$this->publicDetails($profile),
             'is_platform_admin' => $headerTenant
                 ? false
                 : ($this->identities->isPlatformAdmin($accountId)
@@ -957,13 +1064,17 @@ final class UserService implements UserLookup
         $term = '%' . $q . '%';
         $where .= ' AND ('
             . 'p.' . $this->qi('display_name') . ' LIKE ?'
+            . ' OR COALESCE(p.' . $this->qi('first_name') . ', \'\') LIKE ?'
+            . ' OR COALESCE(p.' . $this->qi('last_name') . ', \'\') LIKE ?'
+            . ' OR COALESCE(p.' . $this->qi('title') . ', \'\') LIKE ?'
+            . ' OR COALESCE(p.' . $this->qi('department') . ', \'\') LIKE ?'
+            . ' OR COALESCE(p.' . $this->qi('mobile_phone') . ', \'\') LIKE ?'
             . ' OR a.' . $this->qi('username') . ' LIKE ?'
             . ' OR COALESCE(a.' . $this->qi('email') . ', \'\') LIKE ?'
             . ' OR COALESCE(e.' . $this->qi('number') . ', \'\') LIKE ?';
-        $params[] = $term;
-        $params[] = $term;
-        $params[] = $term;
-        $params[] = $term;
+        for ($i = 0; $i < 9; $i++) {
+            $params[] = $term;
+        }
         if ($includeOrgName) {
             $where .= ' OR COALESCE(tn.' . $this->qi('name') . ', \'\') LIKE ?'
                 . ' OR COALESCE(tn.' . $this->qi('slug') . ', \'\') LIKE ?';

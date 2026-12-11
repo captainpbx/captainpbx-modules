@@ -164,6 +164,12 @@ final class PersonImportTarget implements ImportTarget
                 'role' => (string) ($record['role'] ?? RoleCatalog::TENANT_USER),
                 'status' => (string) ($record['status'] ?? 'active'),
             ];
+            foreach (array_keys(UserService::DETAILS) as $field) {
+                $value = trim((string) ($record[$field] ?? ''));
+                if ($value !== '') {
+                    $payload[$field] = $value;
+                }
+            }
             if ($payload['password'] === '') {
                 $payload['password'] = bin2hex(random_bytes(8)) . 'Aa1!';
             }
@@ -177,7 +183,7 @@ final class PersonImportTarget implements ImportTarget
                 return new ImportOutcome(ImportOutcome::UNCHANGED, $existing->id);
             }
             if ($mode === ImportMode::MergeEmpty) {
-                foreach (['display_name', 'email', 'status'] as $field) {
+                foreach (['display_name', 'email', 'status', ...array_keys(UserService::DETAILS)] as $field) {
                     $cur = $existing->values[$field] ?? null;
                     if ($cur !== null && $cur !== '') {
                         unset($payload[$field]);
@@ -207,11 +213,17 @@ final class PersonImportTarget implements ImportTarget
     public function restore(TenantContext $tenant, string $id, array $snapshot): void
     {
         $this->tenants->run($tenant, function () use ($id, $snapshot): void {
-            $this->users->update($id, [
+            $patch = [
                 'display_name' => $snapshot['display_name'] ?? '',
                 'email' => $snapshot['email'] ?? null,
                 'status' => $snapshot['status'] ?? 'active',
-            ]);
+            ];
+            foreach (array_keys(UserService::DETAILS) as $field) {
+                if (array_key_exists($field, $snapshot)) {
+                    $patch[$field] = $snapshot[$field];
+                }
+            }
+            $this->users->update($id, $patch);
         });
     }
 

@@ -1,0 +1,21 @@
+module: users
+version: "007"
+name: profile_details
+alter:
+  - table: users_profiles
+    add:
+      first_name: { type: string, length: 64, nullable: true }
+      last_name: { type: string, length: 64, nullable: true }
+      title: { type: string, length: 128, nullable: true }
+      department: { type: string, length: 128, nullable: true }
+      company: { type: string, length: 128, nullable: true }
+      mobile_phone: { type: string, length: 32, nullable: true }
+      work_phone: { type: string, length: 32, nullable: true }
+      home_phone: { type: string, length: 32, nullable: true }
+      fax_number: { type: string, length: 32, nullable: true }
+      locale: { type: string, length: 16, nullable: true }
+      timezone: { type: string, length: 64, nullable: true }
+      notes: { type: string, length: 2000, nullable: true }
+indexes:
+  users_profiles:
+    - [last_name, first_name]
