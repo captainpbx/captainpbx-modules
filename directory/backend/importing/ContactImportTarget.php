@@ -79,9 +79,8 @@ final class ContactImportTarget implements ImportTarget
                     [],
                     ['choices' => ['reassign', 'skip']],
                 );
-            } elseif ($owner === 'pending') {
-                $issues[] = new ImportIssue(ImportIssue::BLOCKER, 'waiting_on_person', 'owner_ref');
             }
+            // 'pending' means the owner is saved in the people step; Go live writes people first, so it resolves then.
         }
 
         return $issues;

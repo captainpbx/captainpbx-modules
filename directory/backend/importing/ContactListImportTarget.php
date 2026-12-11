@@ -72,9 +72,8 @@ final class ContactListImportTarget implements ImportTarget
             $owner = $this->ownerId($record, $refs);
             if ($owner === null) {
                 $issues[] = new ImportIssue(ImportIssue::BLOCKER, 'owner_not_imported', 'owner_ref', [], ['choices' => ['reassign', 'skip']]);
-            } elseif ($owner === 'pending') {
-                $issues[] = new ImportIssue(ImportIssue::BLOCKER, 'waiting_on_person', 'owner_ref');
             }
+            // 'pending' means the owner is saved in the people step; Go live writes people first, so it resolves then.
         }
 
         return $issues;
