@@ -8,6 +8,7 @@ Outbound routes: ordered dial patterns that rewrite the number and try a sequenc
 
 - Trunks are picked through Core's `TrunkDirectory` port.
 - Patterns are checked in order; the first match wins.
+- A pattern can also be limited to callers whose extension number matches `match_cid` (dial-pattern letters, e.g. `4XXX`). Routes that share a dial pattern are tried in route order, and the first one that fits the caller is used.
 - Calling Policy can restrict which routes a user may use.
 - Non-emergency trunk Dial flags include `${CAPTAIN_GREET_OPT}` (`U(greet^out)`) so an answer greeting (Sounds) can play to the far party after they pick up. Emergency routes are unchanged.
 

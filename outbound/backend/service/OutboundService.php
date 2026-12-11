@@ -195,10 +195,19 @@ final class OutboundService
         $row['patterns'] = array_map(static fn (array $p): array => [
             'match' => (string) $p['match_pattern'], 'prepend' => (string) $p['prepend'],
             'prefix_remove' => (string) $p['prefix_remove'], 'strip' => (int) $p['strip_count'],
+            'match_cid' => (string) ($p['match_cid'] ?? ''),
         ], $patterns);
         $links = $this->factory->tenant('outbound_route_trunks', $ctx)->filter([['route_id', '=', $row['id']]], 'sort_order');
         $row['trunk_ids'] = array_values(array_map(static fn (array $r): string => (string) $r['trunk_id'], $links));
         return $row;
+    }
+
+    private function prepend(string $raw): string
+    {
+        $raw = trim($raw);
+        $digits = preg_replace('/\D+/', '', $raw) ?? '';
+
+        return (str_starts_with($raw, '+') ? '+' : '') . $digits;
     }
 
     /** @return array{0: array<string, mixed>, 1: list<array<string, mixed>>, 2: list<string>} */
@@ -217,15 +226,22 @@ final class OutboundService
             if ($match === '' || preg_match('/^[0-9A-Z+*#!.XNZ\[\]-]+$/i', $match) !== 1) {
                 throw new ValidationException(['patterns' => ['invalid']]);
             }
+            // Optional: only callers whose extension number matches this pattern use this line of the route.
+            $cid = ltrim(trim((string) ($pattern['match_cid'] ?? '')), '_');
+            if ($cid !== '' && preg_match('/^[0-9A-Z+*#!.XNZ\[\]-]+$/i', $cid) !== 1) {
+                throw new ValidationException(['patterns' => ['invalid_caller_match']]);
+            }
             $cleanPatterns[] = [
-                'match' => $match, 'prepend' => preg_replace('/\D+/', '', (string) ($pattern['prepend'] ?? '')) ?? '',
+                'match_cid' => strtoupper($cid),
+                'match' => $match, // A leading + is kept (international format); otherwise digits only.
+                'prepend' => $this->prepend((string) ($pattern['prepend'] ?? '')),
                 'prefix_remove' => preg_replace('/\D+/', '', (string) ($pattern['prefix_remove'] ?? '')) ?? '',
                 'strip' => max(0, min(32, (int) ($pattern['strip'] ?? 0))),
             ];
         }
         $cleanTrunks = [];
         foreach (array_values(array_unique(array_map('strval', $trunkIds))) as $id) {
-            $this->trunks->assertUsable($id, $this->current->context()->isTenant() ? $this->current->requireTenant() : throw new ValidationException(['tenant' => ['required']]));
+            $this->trunks->assertRoutable($id, $this->current->context()->isTenant() ? $this->current->requireTenant() : throw new ValidationException(['tenant' => ['required']]));
             $cleanTrunks[] = $id;
         }
         $cidMode = (string) ($payload['cid_mode'] ?? $old['cid_mode'] ?? 'keep_extension');
@@ -278,7 +294,7 @@ final class OutboundService
         $this->deleteWhere($p, 'route_id', $id);
         $this->deleteWhere($t, 'route_id', $id);
         foreach ($patterns as $i => $row) {
-            $p->insert(['route_id' => $id, 'match_pattern' => $row['match'], 'prepend' => $row['prepend'], 'prefix_remove' => $row['prefix_remove'], 'strip_count' => $row['strip'], 'sort_order' => $i]);
+            $p->insert(['route_id' => $id, 'match_pattern' => $row['match'], 'prepend' => $row['prepend'], 'prefix_remove' => $row['prefix_remove'], 'strip_count' => $row['strip'], 'match_cid' => $row['match_cid'] !== '' ? $row['match_cid'] : null, 'sort_order' => $i]);
         }
         foreach ($trunkIds as $i => $trunkId) $t->insert(['route_id' => $id, 'trunk_id' => $trunkId, 'sort_order' => $i]);
     }

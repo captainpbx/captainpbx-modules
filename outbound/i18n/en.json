@@ -2,7 +2,7 @@
   "action.save_route": "Save route",
   "help.also_send_email_edit_the_message_under_the_email": "Also send email. Edit the message under the Email template tab. SMTP is under Captain Bridge → Email.",
   "help.asterisk_style_pattern_e_g_9nxxxxxx_911_or": "Asterisk-style pattern, e.g. 9NXXXXXX, 911, or +!.",
-  "help.digits_added_in_front_before_sending_to_the_trun": "Digits added in front before sending to the trunk.",
+  "help.digits_added_in_front_before_sending_to_the_trun": "Digits added in front before sending to the trunk. It may start with + for international format.",
   "help.disabled_routes_are_skipped_during_dialplan_matc": "Disabled routes are skipped during dialplan matching.",
   "help.exact_prefix_to_strip_e_g_the_access_digit_9": "Exact prefix to strip (e.g. the access digit 9).",
   "help.keep_the_extension_s_outbound_cid_use_the_trunk_": "Keep the extension’s outbound CID, use the trunk default, or force a number on this route.",
@@ -41,5 +41,8 @@
   "placeholder.ops_example_com": "ops@example.com",
   "toast.could_not_preview_email": "Could not preview email",
   "toast.outbound_route_deleted": "Outbound route deleted",
-  "toast.template_applied_review_patterns_and_pick_trunks": "Template applied — review patterns and pick trunks."
+  "toast.template_applied_review_patterns_and_pick_trunks": "Template applied — review patterns and pick trunks.",
+  "label.match_cid": "Only for callers",
+  "help.match_cid": "Leave empty for everyone. Otherwise only callers whose extension number matches this pattern use this line, e.g. 4XXX or 4001. When several routes have the same pattern, the first one in the list that fits the caller is used.",
+  "placeholder.match_cid": "Everyone"
 }

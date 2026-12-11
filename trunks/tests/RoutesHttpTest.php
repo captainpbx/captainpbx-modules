@@ -56,6 +56,21 @@ final class RoutesHttpTest extends ApiTestCase
         self::assertSame('sip:45.32.221.150', $proxied['trunk']['outbound_proxy']);
         $csrf = (string) $proxied['csrf'];
 
+        // A gateway that signs in here: no host needed, no REGISTER sent, inbound auth required.
+        $noLogin = $this->api('POST', '/api/v1/trunks', ['name' => 'Gateway', 'registration' => 'receive', 'auth_mode' => 'none', 'match_hosts' => ['10.0.0.9']], [], $csrf);
+        self::assertResponseStatusCodeSame(422);
+        self::assertContains('receive_needs_credentials', $noLogin['fields']['registration'] ?? []);
+        $gateway = $this->api('POST', '/api/v1/trunks', [
+            'name' => 'Gateway',
+            'registration' => 'receive',
+            'auth_mode' => 'outbound',
+            'username' => 'gw-1',
+            'secret' => 'correct-horse-gateway',
+        ], [], $csrf);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('both', $gateway['trunk']['auth_mode']);
+        $csrf = (string) $gateway['csrf'];
+
         $extension = $this->api('POST', '/api/v1/extensions', ['number' => '1001', 'display_name' => 'Alice'], [], $csrf);
         self::assertResponseStatusCodeSame(201);
         $csrf = (string) $extension['csrf'];
@@ -83,6 +98,24 @@ final class RoutesHttpTest extends ApiTestCase
         ], [], $csrf);
         self::assertResponseStatusCodeSame(201);
         $csrf = (string) $outbound['csrf'];
+        // Same dial pattern, only for callers whose extension is 10XX: one dialplan entry, caller checked first.
+        $boss = $this->api('POST', '/api/v1/outbound-routes', [
+            'name' => 'Desks 10XX',
+            'priority' => 1,
+            'patterns' => [['match' => '9NXXXXXX', 'prefix_remove' => '9', 'match_cid' => '10XX', 'prepend' => '+1 ']],
+            'trunk_ids' => [$trunk['trunk']['id']],
+        ], [], $csrf);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('10XX', $boss['route']['patterns'][0]['match_cid'] ?? null);
+        self::assertSame('+1', $boss['route']['patterns'][0]['prepend'] ?? null);
+        $csrf = (string) $boss['csrf'];
+        $bad = $this->api('POST', '/api/v1/outbound-routes', [
+            'name' => 'Bad caller',
+            'patterns' => [['match' => '9NXXXXXX', 'match_cid' => 'not a number']],
+            'trunk_ids' => [$trunk['trunk']['id']],
+        ], [], $csrf);
+        self::assertResponseStatusCodeSame(422);
+        $csrf = (string) ($bad['csrf'] ?? $csrf);
 
         $this->api('POST', '/api/v1/asterisk/apply', [], [], $csrf);
         self::assertResponseIsSuccessful();
@@ -98,6 +131,8 @@ final class RoutesHttpTest extends ApiTestCase
         self::assertStringContainsString('retry_interval=60', $pjsip);
         self::assertStringContainsString('max_retries=10', $pjsip);
         self::assertStringContainsString('qualify_frequency=0', $pjsip);
+        self::assertStringContainsString("type=aor\nmax_contacts=1\nremove_existing=yes\n", $pjsip);
+        self::assertSame(2, substr_count($pjsip, 'type=registration'));
         self::assertStringContainsString('qualify_frequency=60', $pjsip);
         self::assertStringContainsString('qualify_timeout=3', $pjsip);
         self::assertSame(1, substr_count($pjsip, 'outbound_proxy=sip:45.32.221.150:5060'));
@@ -107,6 +142,9 @@ final class RoutesHttpTest extends ApiTestCase
         self::assertStringContainsString('[tenant-carrier-lab-inbound]', $dialplan);
         self::assertStringContainsString('Goto(tenant-carrier-lab-extensions,1001,1)', $dialplan);
         self::assertStringContainsString('[tenant-carrier-lab-outbound]', $dialplan);
+        self::assertSame(1, substr_count($dialplan, 'exten => _9NXXXXXX,1,NoOp(CaptainPBX outbound)'));
+        self::assertStringContainsString('GotoIf($[${REGEX("^10[0-9][0-9]$" ${IF($["${CAPTAIN_EXTEN}" != ""]?${CAPTAIN_EXTEN}:${CALLERID(num)})})}]?:r1)', $dialplan);
+        self::assertStringContainsString('same => n(r1),NoOp(Route Dial 9)', $dialplan);
     }
 
     public function testDisableAndDeleteTrunkStillApply(): void

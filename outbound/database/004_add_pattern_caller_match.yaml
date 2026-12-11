@@ -1,0 +1,7 @@
+module: outbound
+version: "004"
+name: add_pattern_caller_match
+alter:
+  - table: outbound_patterns
+    add:
+      match_cid: { type: string, length: 64, nullable: true }

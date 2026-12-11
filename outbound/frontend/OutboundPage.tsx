@@ -5,7 +5,7 @@ import { useT } from '@captaincore/i18n';
 import { Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, Modal, Page, Table, Tabs, Toggle, useToast, usePageLoading } from '@captaincore/ui';
 import './outbound.css';
 
-type Pattern = { match: string; prepend: string; prefix_remove: string; strip: number };
+type Pattern = { match: string; prepend: string; prefix_remove: string; strip: number; match_cid?: string };
 type Trunk = { id: string; name: string; enabled: boolean; direction: string };
 type AlertVar = { key: string; label: string; example: string; help: string };
 type Row = {
@@ -264,7 +264,8 @@ export function OutboundPage() {
     }));
   }
 
-  const usableTrunks = trunks.filter((trunk) => trunk.enabled && ['both', 'outbound'].includes(trunk.direction));
+  const usableTrunks = trunks.filter((trunk) => ['both', 'outbound'].includes(trunk.direction));
+  const anyTrunkOff = form.trunk_ids.some((id) => usableTrunks.find((trunk) => trunk.id === id)?.enabled === false);
 
   return (
     <Page
@@ -454,6 +455,13 @@ export function OutboundPage() {
                         onChange={(e) => patchPattern(i, { prefix_remove: e.target.value })}
                       />
                     </Field>
+                    <Field name={`cid-${i}`} label={t('label.match_cid')} help={t('help.match_cid')}>
+                      <input
+                        value={pattern.match_cid ?? ''}
+                        placeholder={t('placeholder.match_cid')}
+                        onChange={(e) => patchPattern(i, { match_cid: e.target.value })}
+                      />
+                    </Field>
                     <Field name={`strip-${i}`} label={t('label.strip')} help={t('help.number_of_leading_digits_to_remove_after_matchin')}>
                       <input
                         type="number"
@@ -483,7 +491,7 @@ export function OutboundPage() {
                 </p>
                 <div className="outbound-trunks">
                   {usableTrunks.length === 0 ? (
-                    <Alert tone="warning">No enabled outbound trunks yet. Create a trunk first.</Alert>
+                    <Alert tone="warning">No outbound trunks yet. Create a trunk first.</Alert>
                   ) : (
                     usableTrunks.map((trunk) => (
                       <label key={trunk.id} className={form.trunk_ids.includes(trunk.id) ? 'is-on' : undefined}>
@@ -493,11 +501,15 @@ export function OutboundPage() {
                           onChange={() => toggleTrunk(trunk.id)}
                         />
                         <span>{trunk.name}</span>
+                        {trunk.enabled ? null : <Badge tone="muted">Off</Badge>}
                         <small>#{form.trunk_ids.indexOf(trunk.id) + 1 || '—'}</small>
                       </label>
                     ))
                   )}
                 </div>
+                {anyTrunkOff ? (
+                  <Alert tone="info">Calls skip trunks that are off. Switch them on in Trunks when you are ready.</Alert>
+                ) : null}
               </section>
             ) : null}
 
