@@ -353,7 +353,8 @@ export function TrunksPage() {
 
   const ipAuth = String(form.auth_mode) === 'none';
   const sendsRegister =
-    String(form.registration) === 'send' || ['outbound', 'both'].includes(String(form.auth_mode));
+    String(form.registration) === 'send' ||
+    (String(form.registration) !== 'receive' && ['outbound', 'both'].includes(String(form.auth_mode)));
   const missingTrunk = view.kind === 'edit' && !loading && rows.length > 0 && !editing;
 
   if (view.kind === 'new' || view.kind === 'edit') {
@@ -431,7 +432,11 @@ export function TrunksPage() {
                         </Field>
                       </>
                     ) : null}
-                    <Field name="registration" label="Registration" help="Send = Asterisk REGISTERs to the provider. None = static IP peer (typical for IP auth).">
+                    <Field
+                      name="registration"
+                      label="Registration"
+                      help="Send = this system registers to the provider. Provider registers to us = the provider or a gateway signs in here with this trunk's username and password. None = fixed IP peer (typical for IP auth)."
+                    >
                       <select
                         value={String(form.registration)}
                         onChange={(e) => {
@@ -446,6 +451,7 @@ export function TrunksPage() {
                       >
                         <option value="none">None</option>
                         <option value="send">Send REGISTER</option>
+                        <option value="receive">Provider registers to us</option>
                       </select>
                     </Field>
                     {ipAuth || String(form.identify_by) === 'ip' ? (

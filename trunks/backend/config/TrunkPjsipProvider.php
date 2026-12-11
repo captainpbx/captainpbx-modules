@@ -42,8 +42,14 @@ final class TrunkPjsipProvider implements ConfigProvider
             // INVITE sip:number@proxy. Putting outbound_proxy on the endpoint
             // cannot work: pjsip.conf treats ; as a comment, so ;lr never loads
             // and PJSIP rewrites RURI to INVITE sip:proxy (number only in Route).
+            $receives = (string) $row['registration'] === 'receive';
             $contact = $proxy !== '' ? $proxy : "sip:$host:$port";
-            $body .= "[$ep]\ntype=aor\ncontact=$contact\n";
+            if ($receives) {
+                // The far end registers to us; calls go to whatever contact it registered.
+                $body .= "[$ep]\ntype=aor\nmax_contacts=1\nremove_existing=yes\n";
+            } else {
+                $body .= "[$ep]\ntype=aor\ncontact=$contact\n";
+            }
             // Always write qualify_frequency, including 0. Omitting the line
             // leaves Asterisk at its AOR default (60) and pjsip reload will
             // not clear a previous 60.
@@ -85,8 +91,8 @@ final class TrunkPjsipProvider implements ConfigProvider
                 $body .= "\n";
             }
             // Older Express saves stored registration=none on credential trunks. Still REGISTER.
-            $sendReg = (string) $row['registration'] === 'send'
-                || ($hasAuth && in_array($mode, ['outbound', 'both'], true));
+            $sendReg = !$receives && ((string) $row['registration'] === 'send'
+                || ($hasAuth && in_array($mode, ['outbound', 'both'], true)));
             if ($sendReg) {
                 $reg = EndpointName::trunkRegistration($slug, $id);
                 $client = (string) $row['client_uri_user'] ?: (string) $row['username'];

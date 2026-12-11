@@ -113,8 +113,9 @@ final class TrunkService implements TrunkDirectory
         foreach ($this->store->records($context)->all() as $row) {
             $id = (string) $row['id'];
             $mode = (string) ($row['auth_mode'] ?? '');
+            $receives = (string) ($row['registration'] ?? '') === 'receive';
             $sendsRegister = (string) ($row['registration'] ?? '') === 'send'
-                || in_array($mode, ['outbound', 'both'], true);
+                || (!$receives && in_array($mode, ['outbound', 'both'], true));
             $out[] = [
                 'id' => $id,
                 'name' => (string) $row['name'],
@@ -134,6 +135,17 @@ final class TrunkService implements TrunkDirectory
     {
         $this->assertUsable($trunkId, $context);
         return EndpointName::trunk($this->tenants->slug($context->tenantId()) ?? '', $trunkId);
+    }
+
+    /**
+     * A route may list a trunk that is switched off; calls skip it until it is switched on again.
+     */
+    public function assertRoutable(string $trunkId, TenantContext $context): void
+    {
+        $row = $this->store->require($context, $trunkId);
+        if (!in_array((string) $row['direction'], ['both', 'outbound'], true)) {
+            throw new ValidationException(['trunk_ids' => ['unavailable']]);
+        }
     }
 
     public function assertUsable(string $trunkId, TenantContext $context): void
@@ -179,7 +191,8 @@ final class TrunkService implements TrunkDirectory
         $host = trim((string) $get('host'));
         $authMode = (string) $get('auth_mode', 'outbound');
         $match = $this->jsonList($get('match_hosts', []));
-        if ($name === '' || $host === '') {
+        $receiving = strtolower(trim((string) $get('registration'))) === 'receive';
+        if ($name === '' || ($host === '' && !$receiving)) {
             throw new ValidationException(['name' => $name === '' ? ['required'] : [], 'host' => $host === '' ? ['required'] : []]);
         }
         if ($authMode === 'none' && $match === []) {
@@ -205,10 +218,20 @@ final class TrunkService implements TrunkDirectory
         }
         $regDefault = in_array($authMode, ['outbound', 'both'], true) ? 'send' : 'none';
         $identifyDefault = $needsAuth ? 'username' : 'ip';
-        $registration = $enum($get('registration', $regDefault), ['none', 'send'], $regDefault);
+        $registration = $enum($get('registration', $regDefault), ['none', 'send', 'receive'], $regDefault);
         $authModeNorm = $enum($authMode, ['none', 'outbound', 'inbound', 'both'], 'outbound');
+        // Receive: the provider (or a gateway) registers to us with the trunk's username and password, so it must
+        // authenticate inbound and we never send our own REGISTER.
+        if ($registration === 'receive') {
+            if (!$needsAuth) {
+                throw new ValidationException(['registration' => ['receive_needs_credentials']]);
+            }
+            if ($authModeNorm === 'outbound') {
+                $authModeNorm = 'both';
+            }
+        }
         $sendsRegister = $registration === 'send'
-            || ($needsAuth && in_array($authModeNorm, ['outbound', 'both'], true));
+            || ($registration !== 'receive' && $needsAuth && in_array($authModeNorm, ['outbound', 'both'], true));
         return [
             'name' => $name, 'role' => 'tenant',
             'direction' => $enum($get('direction', 'both'), ['both', 'inbound', 'outbound'], 'both'),

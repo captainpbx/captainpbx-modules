@@ -60,7 +60,7 @@ final class TrunkImportTarget implements ImportTarget
     public function validate(TenantContext $tenant, array $record, ImportRefs $refs): array
     {
         $issues = [];
-        if (trim((string) ($record['host'] ?? '')) === '') {
+        if (trim((string) ($record['host'] ?? '')) === '' && (string) ($record['registration'] ?? '') !== 'receive') {
             $issues[] = new ImportIssue(ImportIssue::BLOCKER, 'trunk_host_missing', 'host');
         }
         if (trim((string) ($record['username'] ?? '')) === '' || trim((string) ($record['secret'] ?? '')) === '') {
@@ -77,7 +77,7 @@ final class TrunkImportTarget implements ImportTarget
         }
         $name = trim((string) ($record['name'] ?? ''));
         $host = trim((string) ($record['host'] ?? ''));
-        if ($name === '' || $host === '') {
+        if ($name === '' || ($host === '' && (string) ($record['registration'] ?? '') !== 'receive')) {
             return new ImportOutcome(ImportOutcome::SKIPPED, '');
         }
 
@@ -115,7 +115,7 @@ final class TrunkImportTarget implements ImportTarget
                 'registration' => (string) ($record['registration'] ?? 'send'),
                 'match_hosts' => is_array($record['match_hosts'] ?? null) ? $record['match_hosts'] : [],
                 'direction' => (string) ($record['direction'] ?? 'both'),
-                'enabled' => !isset($record['enabled']) || !empty($record['enabled']),
+                'enabled' => !array_key_exists('enabled', $record) || !empty($record['enabled']),
                 'notes' => $prefix !== '' ? 'Dial prefix ' . $prefix : '',
             ]);
 
