@@ -49,5 +49,6 @@
   "usage.in": "In",
   "usage.out": "Out",
   "usage.see_history": "Watch",
-  "usage.history": "Watch"
+  "usage.history": "Watch",
+  "validation.receive_needs_credentials": "A trunk that the provider registers to needs a username and password."
 }

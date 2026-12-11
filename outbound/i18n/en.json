@@ -44,5 +44,6 @@
   "toast.template_applied_review_patterns_and_pick_trunks": "Template applied — review patterns and pick trunks.",
   "label.match_cid": "Only for callers",
   "help.match_cid": "Leave empty for everyone. Otherwise only callers whose extension number matches this pattern use this line, e.g. 4XXX or 4001. When several routes have the same pattern, the first one in the list that fits the caller is used.",
-  "placeholder.match_cid": "Everyone"
+  "placeholder.match_cid": "Everyone",
+  "validation.invalid_caller_match": "Use dial-pattern letters for the caller match, for example 4XXX or 4001."
 }
