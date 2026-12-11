@@ -85,7 +85,7 @@ Staging SQLite: Contact Manager `configs.data` is `contactmanager_flat` (group b
 
 - Implements Core `JobTypeProvider` / `JobHandler`
 - Owns wizard mapping; writes go through Core `ImportTarget` in groups, users, extensions, devices, voicemail, directory, sounds, moh, trunks, outbound, callingpolicy, businesshours, ringgroups, queues, ivr, conferences, paging, parking, featurecodes, inbound
-- Contributes job metadata to Captain Vault (`DataPackContributor`) — not staging archives
+- Contributes job metadata to Captain Vault (`DataPackContributor`), not staging archives
 
 ## Requirements
 

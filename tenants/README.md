@@ -28,7 +28,7 @@ The full contract is in [`docs/openapi.yaml`](docs/openapi.yaml), and a running 
 | POST | `/api/v1/tenants/select` |
 | GET | `/api/v1/tenants/{id}` |
 | PATCH | `/api/v1/tenants/{id}` |
-| DELETE | `/api/v1/tenants/{id}` — in one database transaction, removes each person, then every tenant-scoped row, then the organization row. The media folder and that organization's import job folders are removed after that commit. A job-folder symlink is unlinked and not followed. A person who belongs to no other organization is deleted, including the login, so that email can be used again. A platform user keeps their account. |
+| DELETE | `/api/v1/tenants/{id}`: in one database transaction, removes each person, then every tenant-scoped row, then the organization row. The media folder and that organization's import job folders are removed after that commit. A job-folder symlink is unlinked and not followed. A person who belongs to no other organization is deleted, including the login, so that email can be used again. A platform user keeps their account. |
 | POST | `/api/v1/tenants/{id}/disable` |
 | POST | `/api/v1/tenants/{id}/enable` |
 
