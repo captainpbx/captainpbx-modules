@@ -19,6 +19,7 @@ final class CdrRecordImportTarget implements ImportTarget
     public function __construct(
         private readonly RecordsFactory $factory,
         private readonly TenantWork $tenants,
+        private readonly CdrBulkImport $bulk,
     ) {
     }
 
@@ -143,60 +144,7 @@ final class CdrRecordImportTarget implements ImportTarget
 
     public function finish(TenantContext $tenant): void
     {
-        $this->tenants->run($tenant, function () use ($tenant): void {
-            $this->rebuild($tenant);
-        });
-    }
-
-    private function rebuild(TenantContext $tenant): void
-    {
-        $days = [];
-        foreach ($this->factory->tenant('cdr_records', $tenant)->all() as $row) {
-            $day = substr((string) ($row['start_at'] ?? ''), 0, 10);
-            if ($day === '') {
-                continue;
-            }
-            $bucket = $days[$day] ?? [
-                'calls' => 0,
-                'answered' => 0,
-                'talk' => 0,
-                'inbound' => 0,
-                'outbound' => 0,
-                'internal' => 0,
-                'missed' => 0,
-            ];
-            $bucket['calls']++;
-            $answered = strtoupper((string) ($row['disposition'] ?? '')) === 'ANSWERED';
-            if ($answered) {
-                $bucket['answered']++;
-            }
-            $bucket['talk'] += (int) ($row['billsec'] ?? 0);
-            $dir = (string) ($row['direction'] ?? '');
-            if (isset($bucket[$dir]) && $dir !== 'calls' && $dir !== 'answered' && $dir !== 'talk' && $dir !== 'missed') {
-                $bucket[$dir]++;
-            }
-            if ($dir === 'inbound' && !$answered) {
-                $bucket['missed']++;
-            }
-            $days[$day] = $bucket;
-        }
-        $table = $this->factory->tenant('cdr_report_daily', $tenant);
-        foreach ($table->all() as $existing) {
-            $table->delete((string) $existing['id']);
-        }
-        foreach ($days as $day => $bucket) {
-            $table->insert([
-                'day' => $day,
-                'calls' => $bucket['calls'],
-                'answered' => $bucket['answered'],
-                'failed' => max(0, $bucket['calls'] - $bucket['answered']),
-                'talk_seconds' => $bucket['talk'],
-                'inbound' => $bucket['inbound'],
-                'outbound' => $bucket['outbound'],
-                'internal' => $bucket['internal'],
-                'missed' => $bucket['missed'],
-            ]);
-        }
+        $this->bulk->rebuildDaily($tenant);
     }
 
     private function nullable(string $value): ?string

@@ -1,0 +1,10 @@
+module: cdr
+version: "007"
+name: cdr_import_job
+alter:
+  - table: cdr_records
+    add:
+      import_job_id: { type: string, length: 26, nullable: true }
+indexes:
+  cdr_records:
+    - [tenant_id, import_job_id]
