@@ -394,6 +394,20 @@ paths:
       responses:
         '200':
           description: Item list with facets (row counts per filter) and kinds (row counts per type)
+  /api/v1/captainimport/jobs/{id}/plan:
+    get:
+      summary: Import plan - what the backup holds by area, and what happens to every module in it
+      operationId: getImportPlan
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: >-
+            areas (key, count, review step), summary (modules per status), modules (id, area,
+            status imported|partial|not_supported|not_needed|empty, reason, rows copied, left_behind
+            key => rows, options_left), custom (custom files and custom dialplan files found)
+        '404':
+          description: Job not found
   /api/v1/captainimport/jobs/{id}/people:
     get:
       summary: People in an import, searched, filtered, sorted and paged on the server

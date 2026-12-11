@@ -173,6 +173,15 @@ final class ModuleJsonStager
     /** @var array<string, array<string, true>> */
     private array $skipped = [];
 
+    /** @var array<string, array<string, int>> */
+    private array $dropped = [];
+
+    /** @var array<string, int> */
+    private array $moduleRows = [];
+
+    /** Module being ingested, for per-module row counts. */
+    private string $module = '';
+
     public function __construct(
         private readonly StagingDatabase $staging,
     ) {
@@ -181,6 +190,8 @@ final class ModuleJsonStager
     public function resetSkipped(): void
     {
         $this->skipped = [];
+        $this->dropped = [];
+        $this->moduleRows = [];
     }
 
     /**
@@ -205,6 +216,7 @@ final class ModuleJsonStager
     public function ingest(\PDO $pdo, array $doc, string $entryName = ''): void
     {
         $module = $this->moduleId($doc, $entryName);
+        $this->module = $module;
         if ($module !== '') {
             $this->staging->insert($pdo, 'staged_modules', ['module' => $module]);
         }
@@ -245,7 +257,7 @@ final class ModuleJsonStager
         }
         if ($module === 'userman' && strcasecmp($key, 'usermantables') === 0) {
             if (!is_array($value)) {
-                $this->skip($module, $key);
+                $this->skip($module, $key, $value);
 
                 return;
             }
@@ -255,7 +267,7 @@ final class ModuleJsonStager
                 }
                 $table = $this->allow($module, $inner);
                 if ($table === null) {
-                    $this->skip($module, 'usermantables.' . $inner);
+                    $this->skip($module, 'usermantables.' . $inner, $rows);
                     continue;
                 }
                 $this->rows($pdo, $table, $rows);
@@ -289,13 +301,13 @@ final class ModuleJsonStager
             return;
         }
         if (strcasecmp($key, 'astdb') === 0 || strcasecmp($key, 'astdbConfigs') === 0) {
-            $this->skip($module, $key);
+            $this->skip($module, $key, $value);
 
             return;
         }
         $table = $this->allow($module, $key);
         if ($table === null) {
-            $this->skip($module, $key);
+            $this->skip($module, $key, $value);
 
             return;
         }
@@ -308,7 +320,7 @@ final class ModuleJsonStager
     private function coreUsers(\PDO $pdo, mixed $users): void
     {
         if (!is_array($users)) {
-            $this->skip('core', 'Users');
+            $this->skip('core', 'Users', $users);
 
             return;
         }
@@ -330,11 +342,11 @@ final class ModuleJsonStager
                 }
             }
         }
-        foreach ($users as $inner => $_) {
+        foreach ($users as $inner => $rest) {
             if (!is_string($inner) || $inner === 'users' || $inner === 'astdbConfigs') {
                 continue;
             }
-            $this->skip('core', 'Users.' . $inner);
+            $this->skip('core', 'Users.' . $inner, $rest);
         }
     }
 
@@ -521,7 +533,7 @@ final class ModuleJsonStager
     private function unpackTables(\PDO $pdo, string $module, mixed $value): void
     {
         if (!is_array($value) || ($value !== [] && array_is_list($value))) {
-            $this->skip($module, 'tables');
+            $this->skip($module, 'tables', $value);
 
             return;
         }
@@ -534,7 +546,7 @@ final class ModuleJsonStager
                 $table = strtolower($inner);
             }
             if ($table === null) {
-                $this->skip($module, 'tables.' . $inner);
+                $this->skip($module, 'tables.' . $inner, $rows);
                 continue;
             }
             $this->rows($pdo, $table, $rows);
@@ -547,7 +559,7 @@ final class ModuleJsonStager
     private function queuePenalty(\PDO $pdo, mixed $value): void
     {
         if (!is_array($value)) {
-            $this->skip('queues', 'astdb');
+            $this->skip('queues', 'astdb', $value);
 
             return;
         }
@@ -637,6 +649,9 @@ final class ModuleJsonStager
             }
         }
         $this->staging->insert($pdo, $table, $row);
+        if ($this->module !== '') {
+            $this->moduleRows[$this->module] = ($this->moduleRows[$this->module] ?? 0) + 1;
+        }
     }
 
     /**
@@ -665,8 +680,54 @@ final class ModuleJsonStager
         return $map[$lower] ?? null;
     }
 
-    private function skip(string $module, string $key): void
+    private function skip(string $module, string $key, mixed $value = null): void
     {
         $this->skipped[$module][$key] = true;
+        $this->dropped[$module][$key] = ($this->dropped[$module][$key] ?? 0) + self::size($value);
+    }
+
+    /** Rows (for a list or a map of rows) or values (for a map of settings) a dropped key held; 0 when empty. */
+    public static function size(mixed $value): int
+    {
+        if (is_array($value)) {
+            $n = 0;
+            foreach ($value as $inner) {
+                $n += is_array($inner) ? ($inner === [] ? 0 : 1) : ($inner === null || $inner === '' || $inner === false ? 0 : 1);
+            }
+
+            return $n;
+        }
+
+        return $value === null || $value === '' || $value === false ? 0 : 1;
+    }
+
+    /**
+     * What each module held that was not copied: module => key => rows or values.
+     *
+     * @return array<string, array<string, int>>
+     */
+    public function dropped(): array
+    {
+        $out = $this->dropped;
+        foreach ($out as &$keys) {
+            ksort($keys);
+        }
+        unset($keys);
+        ksort($out);
+
+        return $out;
+    }
+
+    /**
+     * Rows copied into staging, per module.
+     *
+     * @return array<string, int>
+     */
+    public function moduleRows(): array
+    {
+        $out = $this->moduleRows;
+        ksort($out);
+
+        return $out;
     }
 }

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, formatApiError } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import { Alert, Button, Page, usePageLoading, useToast, useViewOnly } from '@captaincore/ui';
+import { PlanStep } from './steps/PlanStep';
 import { GoLiveStep } from './steps/GoLiveStep';
 import { IdentityStep } from './steps/IdentityStep';
 import { SourceStep } from './steps/SourceStep';
@@ -110,7 +111,10 @@ export function CaptainImportPage() {
       .finally(() => finishLoading());
   }, [finishLoading]);
 
-  const reviewSteps = [...REVIEW, 'golive'];
+  const reviewSteps = ['plan', ...REVIEW, 'golive'];
+  const planKey = job ? `captainimport.plan.${job.id}` : '';
+  const [planSeenTick, setPlanSeenTick] = useState(0);
+  const planSeen = useMemo(() => planKey !== '' && window.localStorage.getItem(planKey) === '1', [planKey, planSeenTick]);
   const stageStatus = job?.steps?.find((step) => step.key === 'stage')?.status ?? 'locked';
   const foundStatus = job?.steps?.find((step) => step.key === 'found')?.status ?? 'locked';
   const reading = ['queued', 'running'].includes(foundStatus) || ['queued', 'running'].includes(stageStatus);
@@ -121,7 +125,11 @@ export function CaptainImportPage() {
   const currentKey = committing || finished
     ? 'golive'
     : ready
-      ? (reviewSteps.includes(job?.current_step ?? '') ? (job?.current_step as string) : 'teams')
+      ? reviewSteps.includes(job?.current_step ?? '') && job?.current_step !== 'teams'
+        ? (job?.current_step as string)
+        : planSeen
+          ? 'teams'
+          : 'plan'
       : '';
   const currentIndex = Math.max(0, reviewSteps.indexOf(currentKey));
   const openKey = viewKey !== null && !committing && !finished && reviewSteps.indexOf(viewKey) < currentIndex ? viewKey : currentKey;
@@ -142,7 +150,18 @@ export function CaptainImportPage() {
   }, [reading, committing]);
 
   const stepPanel =
-    openKey === 'golive' ? (
+    openKey === 'plan' && job ? (
+      <PlanStep
+        jobId={job.id}
+        position={{ n: 1, total: reviewSteps.length }}
+        seen={planSeen}
+        onContinue={() => {
+          window.localStorage.setItem(planKey, '1');
+          setPlanSeenTick((n) => n + 1);
+          setViewKey(null);
+        }}
+      />
+    ) : openKey === 'golive' ? (
       <GoLiveStep job={job as Job} onChanged={reload} />
     ) : openKey !== '' && job ? (
       <IdentityStep
@@ -160,7 +179,11 @@ export function CaptainImportPage() {
         const row = job.steps?.find((s) => s.key === key);
         const status = row?.status ?? 'locked';
         const state =
-          key === 'golive'
+          key === 'plan'
+            ? planSeen || currentIndex > 0
+              ? 'done'
+              : 'current'
+            : key === 'golive'
             ? finished
               ? 'done'
               : committing

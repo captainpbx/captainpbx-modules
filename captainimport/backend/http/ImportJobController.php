@@ -20,6 +20,7 @@ use CaptainPbx\Modules\CaptainImport\Service\ImportDecisionService;
 use CaptainPbx\Modules\CaptainImport\Service\ImportGoliveService;
 use CaptainPbx\Modules\CaptainImport\Service\ImportJobService;
 use CaptainPbx\Modules\CaptainImport\Service\ImportMapService;
+use CaptainPbx\Modules\CaptainImport\Service\ImportPlanService;
 use CaptainPbx\Modules\CaptainImport\Service\ImportScanService;
 use CaptainPbx\Modules\CaptainImport\Service\ImportSshService;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -41,6 +42,7 @@ final class ImportJobController
         private readonly TenantProvisioner $organizations,
         private readonly ImportSshService $ssh,
         private readonly ImportGoliveService $golive,
+        private readonly ImportPlanService $plans,
         private readonly Authorizer $authorizer,
         private readonly AuthSession $session,
         private readonly CsrfTokenManager $csrf,
@@ -424,6 +426,14 @@ final class ImportJobController
             ...$this->jobs->skip($id, $step, $keys, !empty($payload['all_blocked']), !array_key_exists('skip', $payload) || !empty($payload['skip'])),
             'csrf' => $this->csrf->token(),
         ]);
+    }
+
+    #[Route('/api/v1/captainimport/jobs/{id}/plan', methods: ['GET'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]
+    public function plan(string $id): JsonResponse
+    {
+        $this->authorizer->authorize($this->session->requireIdentity(), 'captainimport.read');
+
+        return new JsonResponse($this->plans->plan($id));
     }
 
     #[Route('/api/v1/captainimport/jobs/{id}/items', methods: ['GET'], priority: 20, requirements: ['id' => '[0-9A-HJKMNP-TV-Z]{26}'])]

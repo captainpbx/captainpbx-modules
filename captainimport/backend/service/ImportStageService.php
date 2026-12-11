@@ -198,6 +198,8 @@ final class ImportStageService
                 'objects' => $n,
                 'tables' => $this->staging->counts($pdo),
                 'skipped_keys' => $this->json->skipped(),
+                'dropped' => $this->json->dropped(),
+                'module_rows' => $this->json->moduleRows(),
             ]);
 
             return 'staged=' . $n;

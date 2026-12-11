@@ -59,6 +59,19 @@ final class FormatAIdentityFlowTest extends ApiTestCase
         self::assertSame(409, $this->client->getResponse()->getStatusCode());
         $this->drain($queue);
 
+        // Import plan: built from the scan and staging alone, before any step is mapped.
+        $plan = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/plan');
+        self::assertResponseIsSuccessful();
+        $mods = array_column($plan['modules'], null, 'id');
+        self::assertSame('imported', $mods['queues']['status'] ?? null);
+        self::assertSame('not_supported', $mods['dynroute']['status'] ?? null);
+        self::assertSame(['entries' => 2], $mods['dynroute']['left_behind']);
+        self::assertGreaterThan(0, (int) ($mods['core']['rows'] ?? 0));
+        self::assertContains('queues', array_column($plan['areas'], 'key'));
+        self::assertSame(count($plan['modules']), array_sum($plan['summary']));
+        $this->api('GET', '/api/v1/captainimport/jobs/01J0000000000000000000000Z/plan');
+        self::assertResponseStatusCodeSame(404);
+
         $teams = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/teams/map', [], [], $csrf);
         self::assertResponseIsSuccessful();
         $people = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/people/map', [], [], $csrf);
@@ -411,6 +424,12 @@ final class FormatAIdentityFlowTest extends ApiTestCase
                         '1001' => ['numbers' => ['CF' => '2000', 'CFB' => '2001', 'CFU' => '2002'], 'ringtimer' => '25'],
                         'POLY2002' => ['numbers' => ['CF' => '18005550100']],
                     ],
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'modulejson/Dynroute.json' => json_encode([
+                'module' => 'dynroute',
+                'configs' => [
+                    'entries' => [['id' => '1', 'name' => 'Lookup'], ['id' => '2', 'name' => 'Second']],
                 ],
             ], JSON_THROW_ON_ERROR),
             'modulejson/Donotdisturb.json' => json_encode([

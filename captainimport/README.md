@@ -11,6 +11,7 @@ The module places no calls. Imported call history is stored as records only.
 ## Good to know
 
 - The page is for a platform administrator (system view), not inside one organization. The wizard uploads a backup in pieces into the inbox, or chooses a file already there. The next step opens the organization. The name is suggested from the backup and can be edited. An organization with that name is reused; otherwise it is created without the usual user, extension, and device caps. The import then runs inside it. People come in as regular users; administrator rights are given afterwards. Favorites are not imported. Saving a step keeps the rows in the import tables. The last step writes them. Start over returns to the first screen and leaves the backup file in the inbox. A remote pull is not offered on the page.
+- After the backup is read, the first step is the **Import plan** (read-only). It shows what comes across by area (people, extensions, queues, routes, files and so on), and every old-system module with what happens to it: imported, partly, not imported, not needed (server, security and report settings), or not set up (installed but empty). Partly and not imported list what is left behind, with row counts. Custom files and custom dialplan files are counted and flagged; they are not imported. Statuses come from `CoverageRegistry`. A module not listed there counts as not imported. Dropped module keys and their row counts are recorded while staging (`dropped`, `module_rows` on the stage step); a backup staged before that shows key names only.
 - Writes go through Core `ImportTarget` / `ImportMediaTarget`.
 - Host work (SSH, rsync, mysqldump, tar) is system agent verbs, never PHP `shell_exec`.
 - An SSH password or private key is stored encrypted and removed when the import is cancelled or deleted. Test only reads the server key. Login happens after that key is confirmed, and only with that key. Pull and sync run as a background job, one allowlisted folder or database at a time, and report progress. rsync does not keep remote owners, links, or device files. Exit 23 and 24 are a warning. The asterisk database dump is stored encrypted and the plaintext file is removed. A later sync copies only voicemail, call history, and recordings newer than the last pull, and updates existing calls instead of duplicating them.
@@ -37,6 +38,7 @@ Base path `/api/v1/captainimport`. Session cookie plus CSRF on writes; API token
 | Method | Path |
 | --- | --- |
 | GET | `/api/v1/captainimport/jobs` |
+| GET | `/api/v1/captainimport/jobs/{id}/plan` |
 | POST | `/api/v1/captainimport/jobs` |
 | GET | `/api/v1/captainimport/jobs/{id}` |
 | POST | `/api/v1/captainimport/jobs/{id}/cancel` |

@@ -1866,3 +1866,74 @@
 .ci-table tbody tr.ci-row.is-off .ci-title {
   color: var(--captain-color-muted);
 }
+
+/* ===== Import plan ===== */
+.ci-plan-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ci-plan-section h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.ci-plan-areas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 8px;
+}
+.ci-plan-area {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-surface);
+}
+.ci-plan-area-count {
+  font-size: 1.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.ci-plan-area-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.ci-plan-area-step {
+  font-size: 0.75rem;
+  color: var(--captain-color-muted);
+}
+.ci-plan-table td {
+  vertical-align: top;
+}
+.ci-plan-left {
+  max-width: 360px;
+}
+.ci-plan-left-item {
+  display: inline-block;
+  margin: 0 6px 4px 0;
+  padding: 1px 8px;
+  border-radius: var(--captain-radius-pill);
+  background: var(--captain-color-chip);
+  font-size: 0.78rem;
+}
+.ci-plan-why {
+  color: var(--captain-color-muted);
+  font-size: 0.85rem;
+  max-width: 320px;
+}
+.ci-table tbody tr.ci-row.is-plan-partial td:first-child {
+  box-shadow: inset 3px 0 0 var(--captain-color-warning);
+}
+.ci-table tbody tr.ci-row.is-plan-not_supported td:first-child {
+  box-shadow: inset 3px 0 0 var(--captain-color-danger);
+}
+.ci-table tbody tr.ci-row.is-plan-empty td,
+.ci-table tbody tr.ci-row.is-plan-not_needed td {
+  color: var(--captain-color-muted);
+}
