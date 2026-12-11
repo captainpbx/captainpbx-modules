@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { api, formatApiError } from '@captaincore/api';
+import { api, errorCodes, formatApiError } from '@captaincore/api';
 import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 import { useT } from '@captaincore/i18n';
 import { Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, Page, Table, Tabs, Toggle, useToast, usePageLoading } from '@captaincore/ui';
@@ -223,14 +223,7 @@ export function TrunksPage() {
   }
 
   function saveError(res: { status: number; data: Record<string, unknown> }): string {
-    const fields = res.data.fields;
-    const codes = (key: string): string[] => {
-      if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
-        return [];
-      }
-      const raw = (fields as Record<string, unknown>)[key];
-      return Array.isArray(raw) ? raw.map(String) : [];
-    };
+    const codes = (key: string): string[] => errorCodes(res.data, key);
     if (codes('name').includes('required')) {
       return t('error.name_required');
     }

@@ -708,6 +708,7 @@ final class UserHttpTest extends ApiTestCase
         self::assertResponseStatusCodeSame(422);
         $denied = json_decode((string) $this->client->getResponse()->getContent(), true);
         self::assertSame(['This value is already in use'], $denied['fields']['username'] ?? null);
+        self::assertSame(['unique'], $denied['codes']['username'] ?? null);
     }
 
     public function testTwoTenantsMayShareUsernameAndLoginWithSlug(): void

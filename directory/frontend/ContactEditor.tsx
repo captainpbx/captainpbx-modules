@@ -70,7 +70,8 @@ export function contactSaveError(
   data: Record<string, unknown>,
   t: (key: string) => string,
 ): string {
-  const fields = (data.fields ?? {}) as Record<string, unknown>;
+  // codes holds the raw values; fields holds readable text.
+  const fields = (data.codes ?? data.fields ?? {}) as Record<string, unknown>;
   const codes: string[] = [];
   for (const value of Object.values(fields)) {
     if (Array.isArray(value)) {

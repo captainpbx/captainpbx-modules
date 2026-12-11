@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, type FormEvent, type ReactNode } from 'react';
-import { api, type AuthUser, type Tenant } from '@captaincore/api';
+import { api, errorCodes, type AuthUser, type Tenant } from '@captaincore/api';
 import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 import { useT } from '@captaincore/i18n';
 import { Alert, Badge, Button, Confirm, Field, Fields, Modal, Page, Pagination, Spinner, Table, Tabs, Toggle, Toolbar, useToast } from '@captaincore/ui';
@@ -99,10 +99,10 @@ function apiMessage(
     if (typeof applyMsg === 'string' && applyMsg.trim() !== '') {
       return applyMsg;
     }
-    if (fields?.number?.includes('unique')) {
+    if (errorCodes(res.data, 'number').includes('unique')) {
       return t('error.numberUnique');
     }
-    if (fields?.password?.includes('too_short')) {
+    if (errorCodes(res.data, 'password').includes('too_short')) {
       return t('error.userPasswordShort');
     }
     if (fields?.count) {

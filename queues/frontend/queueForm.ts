@@ -29,7 +29,7 @@ export function parseSupervisorSeats(data: Record<string, unknown> | undefined):
       return { used, max };
     }
   }
-  const fields = data.fields;
+  const fields = data.codes ?? data.fields;
   if (fields && typeof fields === 'object' && !Array.isArray(fields)) {
     const raw = (fields as Record<string, unknown>).supervisor_seats;
     if (Array.isArray(raw) && raw.length >= 2) {

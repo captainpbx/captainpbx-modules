@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api } from '@captaincore/api';
+import { api, errorCodes } from '@captaincore/api';
 import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 import { useT } from '@captaincore/i18n';
 import {
@@ -41,16 +41,12 @@ function queueSaveError(
   t: (key: string, vars?: Record<string, string | number>) => string,
   seats?: SupervisorSeats | null,
 ): string {
-  const fields = data.fields;
-  if (fields && typeof fields === 'object' && !Array.isArray(fields)) {
-    const members = (fields as Record<string, unknown>).members;
-    if (Array.isArray(members) && members.includes('supervisor_cap')) {
-      const fromErr = parseSupervisorSeats(data);
-      return t('error.supervisor_cap', {
-        used: fromErr?.used ?? seats?.used ?? '—',
-        max: fromErr?.max ?? seats?.max ?? '—',
-      });
-    }
+  if (errorCodes(data, 'members').includes('supervisor_cap')) {
+    const fromErr = parseSupervisorSeats(data);
+    return t('error.supervisor_cap', {
+      used: fromErr?.used ?? seats?.used ?? '—',
+      max: fromErr?.max ?? seats?.max ?? '—',
+    });
   }
   return errText(data, t('save_failed'));
 }

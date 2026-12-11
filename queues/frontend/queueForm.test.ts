@@ -13,6 +13,10 @@ describe('supervisor seats', () => {
     expect(parseSupervisorSeats({
       fields: { members: ['supervisor_cap'], supervisor_seats: ['4', '5'] },
     })).toEqual({ used: 4, max: 5 });
+    expect(parseSupervisorSeats({
+      fields: { supervisor_seats: ['Validation failed', 'Validation failed'] },
+      codes: { members: ['supervisor_cap'], supervisor_seats: ['3', '5'] },
+    })).toEqual({ used: 3, max: 5 });
     expect(parseSupervisorSeats({})).toBeNull();
   });
 

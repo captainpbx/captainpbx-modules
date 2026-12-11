@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, formatApiError } from '@captaincore/api';
+import { api, errorCodes, formatApiError } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import { Alert, BootSplash, Button } from '@captaincore/ui';
 import { PortalAgentDesk } from './PortalAgentDesk';
@@ -147,15 +147,12 @@ export function PortalQueuesPage({ liveQueues = {}, presenceByExt = {}, connecte
     });
     setBusy('');
     if (!res.ok) {
-      const fields = res.data.fields;
-      const codes = fields && typeof fields === 'object' && !Array.isArray(fields)
-        ? (fields as Record<string, unknown>).extension_id
-        : null;
-      if (Array.isArray(codes) && codes.includes('not_on_call')) {
+      const codes = errorCodes(res.data, 'extension_id');
+      if (codes.includes('not_on_call')) {
         setError(t('queues.coach.need_call'));
-      } else if (Array.isArray(codes) && codes.includes('supervisor_phone')) {
+      } else if (codes.includes('supervisor_phone')) {
         setError(t('queues.coach.no_phone'));
-      } else if (Array.isArray(codes) && codes.includes('self')) {
+      } else if (codes.includes('self')) {
         setError(t('queues.coach.self'));
       } else {
         setError(errText(res.data) || t('queues.coach.failed'));
