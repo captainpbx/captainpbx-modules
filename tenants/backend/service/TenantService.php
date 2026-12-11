@@ -22,6 +22,7 @@ use CaptainPbx\CaptainCore\Tenancy\TenantAuthorization;
 use CaptainPbx\CaptainCore\Tenancy\TenantNotFoundException;
 use CaptainPbx\CaptainCore\Tenancy\TenantDataPurge;
 use CaptainPbx\CaptainCore\Tenancy\TenantSelection;
+use CaptainPbx\CaptainCore\Tenancy\TenantProvisioner;
 use CaptainPbx\CaptainCore\Tenancy\TenantSip;
 use CaptainPbx\CaptainCore\Config\ApplyState;
 use CaptainPbx\CaptainCore\Telephony\SipIdentityRemap;
@@ -30,7 +31,7 @@ use DateTimeZone;
 use Exception;
 use Symfony\Component\HttpFoundation\Exception\SessionNotFoundException;
 
-final class TenantService
+final class TenantService implements TenantProvisioner
 {
     private const RESERVED_SLUGS = [
         'system',
@@ -94,6 +95,74 @@ final class TenantService
         $this->tenantAuthz->assertCanUseTenant($identity, $id);
 
         return $this->publicRow($row);
+    }
+
+    /**
+     * @return array{id: string, name: string, slug: string}|null
+     */
+    public function findByName(string $name): ?array
+    {
+        $want = $this->nameKey($name);
+        if ($want === '') {
+            return null;
+        }
+        foreach ($this->tenants->all() as $row) {
+            if ($this->nameKey((string) ($row['name'] ?? '')) === $want) {
+                return ['id' => (string) $row['id'], 'name' => (string) $row['name'], 'slug' => (string) $row['slug']];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Opens the organization for a full-system import. An organization with the same name is reused, so starting
+     * an import over does not create another copy. A new one gets high limits so the import is never capped;
+     * a platform admin can lower them afterwards.
+     *
+     * @return array{id: string, name: string, slug: string, reused: bool}
+     */
+    public function provision(string $name): array
+    {
+        $existing = $this->findByName($name);
+        if ($existing !== null) {
+            return $existing + ['reused' => true];
+        }
+        $base = $this->slugFromName($name);
+        for ($i = 0; $i < 40; $i++) {
+            $slug = $i === 0 ? $base : substr($base, 0, 58) . '-' . ($i + 1);
+            try {
+                $row = $this->create([
+                    'name' => $name,
+                    'slug' => $slug,
+                    'max_users' => 100000,
+                    'max_extensions' => 100000,
+                    'max_devices' => 100000,
+                    'max_supervisors' => 100000,
+                    'max_concurrent_calls' => 10000,
+                    'voicemail_max_mb' => 102400,
+                ], true);
+
+                return [
+                    'id' => (string) $row['id'],
+                    'name' => (string) $row['name'],
+                    'slug' => (string) $row['slug'],
+                    'reused' => false,
+                ];
+            } catch (ValidationException $e) {
+                $errors = $e->errors();
+                if (!isset($errors['slug']) && !isset($errors['sip_domain'])) {
+                    throw $e;
+                }
+            }
+        }
+
+        throw new ValidationException(['slug' => ['unique']]);
+    }
+
+    private function nameKey(string $name): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $name)));
     }
 
     /**
@@ -550,6 +619,22 @@ final class TenantService
         } catch (\Throwable) {
             return 0;
         }
+    }
+
+    private function slugFromName(string $name): string
+    {
+        $slug = strtolower(trim($name));
+        $slug = preg_replace('/[^a-z0-9]+/', '-', $slug) ?? '';
+        $slug = trim($slug, '-');
+        if ($slug === '' || preg_match('/^[a-z]/', $slug) !== 1) {
+            $slug = 'org-' . $slug;
+        }
+        $slug = trim(substr($slug, 0, 60), '-');
+        if ($slug === '' || in_array($slug, self::RESERVED_SLUGS, true)) {
+            $slug = 'org';
+        }
+
+        return $slug;
     }
 
     private function nextShortCode(): string
