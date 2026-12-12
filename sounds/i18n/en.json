@@ -65,7 +65,7 @@
   "page.greetings_empty": "No answer greetings yet",
   "body.greetings_empty": "No answer greetings yet. Play a short message to people your teams call, before you are connected.",
   "body.greeting_info": "Emergency numbers never play a greeting. Call recording is set on the Recordings page. If you use a greeting as your recording notice, set Recordings → Recording notice to Off so callers do not hear two messages.",
-  "body.tts_unavailable": "Type to speech needs a speech voice. Set one up in Captain AI.",
+  "body.tts_unavailable": "Text to speech is not turned on for this organization. A platform administrator turns it on under System, Captain AI, Tenants.",
   "body.tts_failed": "Speech could not be made. Try again or record it.",
   "action.add_greeting": "New greeting",
   "action.recording_notice": "Recording notice",

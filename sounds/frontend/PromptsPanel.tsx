@@ -257,7 +257,7 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
             onSave={saveMedia}
             speech={{
               label: t('prompts.tts'),
-              disabled: busy || ttsText.trim() === '' || name.trim() === '',
+              disabled: busy || !ttsOn || ttsText.trim() === '' || name.trim() === '',
               onSave: saveTts,
               content: (
                 <Fields>
@@ -273,7 +273,7 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
                       maxLength={500}
                       value={ttsText}
                       onChange={(e) => setTtsText(e.target.value)}
-                      disabled={busy}
+                      disabled={busy || !ttsOn}
                     />
                   </Field>
                   {voices.length > 0 ? (

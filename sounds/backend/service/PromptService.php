@@ -396,7 +396,7 @@ final class PromptService implements PromptLookup
     private function writeTtsWav(TenantContext $ctx, string $id, string $text, string $voice): void
     {
         if (!$this->speech->available($ctx->tenantId())) {
-            throw new ValidationException(['tts' => ['Speech could not be made. Try again or record it.']]);
+            throw new ValidationException(['tts' => ['Text to speech is not turned on for this organization. A platform administrator can turn on Captain AI for it.']]);
         }
         $dir = $this->paths->ensureDir($this->paths->promptsDir($ctx->tenantId(), $id));
         $target = $dir . '/prompt.wav';
