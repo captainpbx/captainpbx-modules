@@ -520,9 +520,14 @@ final class CaptainAiTenantService
             return;
         }
         @unlink($real);
-        $debug = preg_replace('/\.json$/', '.deepgram.json', $real);
-        if (is_string($debug) && $debug !== $real && is_file($debug) && str_starts_with($debug, $root . DIRECTORY_SEPARATOR)) {
-            @unlink($debug);
+        $base = substr($real, 0, -5);
+        if (!str_ends_with($real, '.json') || preg_match('/\.[a-z0-9]+$/', basename($base)) === 1) {
+            return;
+        }
+        foreach (glob($base . '.*.json') ?: [] as $sidecar) {
+            if (preg_match('/\.[a-z0-9]+\.json$/', $sidecar) === 1 && is_file($sidecar)) {
+                @unlink($sidecar);
+            }
         }
     }
 

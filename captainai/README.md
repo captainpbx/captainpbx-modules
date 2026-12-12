@@ -7,6 +7,8 @@ Captain AI adds transcription, sentiment and summaries on top of call recordings
 ## Good to know
 
 - Providers are drivers. Credentials are encrypted with Core's `SecretBox`.
+- Each provider says what it can do: transcribe, speak, or run voice agents. Text to speech (Captain Remind, Captain Code, Sounds prompts) uses the default provider when it can speak, else the first that can. Voices come from that provider; a saved voice it does not have becomes one of the same language. Voice agents use a provider that can run them. Summaries and sentiment are left out when a provider or language does not give them.
+- The raw provider answer is kept beside each transcript as `{uuid}.{driver}.json` and removed with it.
 - Work runs as background jobs, never inside a web request.
 - Every vendor request is saved once as a usage record: who, what, vendor, amount, estimated cost and result.
 - Monthly caps count used and waiting minutes from the database. Stop at cap can be turned off to only raise an alert.

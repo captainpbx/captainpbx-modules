@@ -8,6 +8,7 @@ use CaptainPbx\CaptainCore\Database\Connection;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Notification\NotificationCenter;
 use CaptainPbx\CaptainCore\Notification\NotificationSeverity;
+use CaptainPbx\Modules\CaptainAi\Transcription\ElevenLabsDriver;
 
 /** Once a day, compares yesterday's records (UTC) with what the vendor counted. It changes no record. */
 final class CaptainAiUsageCheck
@@ -52,8 +53,14 @@ final class CaptainAiUsageCheck
     public function testKey(string $vendorId): string
     {
         $key = $this->vendors->keyOf($vendorId);
+        if ($key === '') {
+            return 'no_access';
+        }
 
-        return $key === '' ? 'no_access' : $this->client->check($key);
+        return match ($this->vendors->driverOf($vendorId)) {
+            'elevenlabs' => (new ElevenLabsDriver($key))->checkKey(),
+            default => $this->client->check($key),
+        };
     }
 
     /** @return list<array<string, mixed>> newest first */

@@ -9,7 +9,7 @@ interface AiSttDriver
     public function id(): string;
 
     /**
-     * @param array{model?: string, language?: string, diarize?: bool, sentiment?: bool} $options
+     * @param array{model?: string, language?: string, diarize?: bool, multichannel?: bool, sentiment?: bool} $options
      * @return array{
      *   success: bool,
      *   utterances: list<array{speaker: string, start: float, end: float, text: string, sentiment?: string}>,

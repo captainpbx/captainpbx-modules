@@ -10,16 +10,23 @@ use CaptainPbx\CaptainCore\Media\SpeechSynthesizer;
 use CaptainPbx\CaptainCore\Media\SpeechUsageSource;
 
 /**
- * Text-to-speech through the default Captain AI vendor. Deepgram keys work for both speech-to-text
- * and text-to-speech (Aura voices), so no second credential is needed.
+ * Text-to-speech through the default Captain AI vendor, or the first one that can speak when the default
+ * only transcribes. The same key does speech-to-text and text-to-speech.
  *
- * Output is requested as 8 kHz, 16-bit mono WAV, which Asterisk plays without transcoding.
+ * Output is 8 kHz, 16-bit mono WAV, which Asterisk plays without transcoding.
  */
 final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
 {
     /** Text longer than this is refused rather than billed by surprise. */
     private const MAX_CHARS = 1800;
 
+    /** Account voices are read again after this long. */
+    private const VOICE_TTL = 21600;
+
+    /** Last good list, used while the vendor cannot be reached. */
+    private const VOICE_KEEP = 2592000;
+
+    /** Voices of the vendor that has no fixed list come from its account. */
     private const VOICES = [
         ['id' => 'aura-2-thalia-en', 'label' => 'Thalia (English, warm)', 'language' => 'en', 'gender' => 'female'],
         ['id' => 'aura-2-andromeda-en', 'label' => 'Andromeda (English, calm)', 'language' => 'en', 'gender' => 'female'],
@@ -39,8 +46,12 @@ final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
         private readonly AppLogger $log,
         private readonly CaptainAiUsageService $usage,
         private readonly SpeechVendorClient $client,
+        private readonly ?CaptainAiRedis $redis = null,
     ) {
     }
+
+    /** @var array<string, list<array{id: string, label: string, language: string, gender?: string}>> */
+    private array $accountVoices = [];
 
     /** @var array{module: string, type: string, id: string} */
     private array $source = ['module' => '', 'type' => '', 'id' => ''];
@@ -55,8 +66,7 @@ final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
 
     public function available(string $tenantId): bool
     {
-        $creds = $this->vendors->defaultCredentials();
-        if ($creds === null || $creds['driver'] !== 'deepgram') {
+        if ($this->vendors->speechCredentials() === null) {
             return false;
         }
 
@@ -65,7 +75,65 @@ final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
 
     public function voices(): array
     {
-        return self::VOICES;
+        $creds = $this->vendors->speechCredentials();
+        if ($creds === null || $creds['driver'] === 'deepgram') {
+            return self::VOICES;
+        }
+
+        return $this->accountVoicesOf($creds['driver'], $creds['api_key']);
+    }
+
+    /**
+     * A saved voice another vendor owns (or one since removed) becomes a voice of the same language,
+     * then the first one.
+     *
+     * @param list<array{id: string, label: string, language: string, gender?: string}> $voices
+     */
+    public static function pickVoice(array $voices, string $wanted): ?string
+    {
+        if ($voices === []) {
+            return null;
+        }
+        $ids = array_column($voices, 'id');
+        if ($wanted !== '' && in_array($wanted, $ids, true)) {
+            return $wanted;
+        }
+        if (preg_match('/-([a-z]{2})$/', $wanted, $m) === 1) {
+            foreach ($voices as $v) {
+                if (($v['language'] ?? '') === $m[1]) {
+                    return (string) $v['id'];
+                }
+            }
+        }
+
+        return (string) $ids[0];
+    }
+
+    /** @return list<array{id: string, label: string, language: string, gender?: string}> */
+    private function accountVoicesOf(string $driver, string $apiKey): array
+    {
+        $key = 'captainai:voices:' . $driver . ':' . substr(hash('sha256', $apiKey), 0, 16);
+        if (isset($this->accountVoices[$key])) {
+            return $this->accountVoices[$key];
+        }
+        $cached = $this->redis?->cacheGet($key);
+        $list = is_string($cached) ? json_decode($cached, true) : null;
+        if (!is_array($list)) {
+            $list = $this->client->accountVoices($apiKey, $driver);
+            if ($list !== null) {
+                $json = json_encode($list, JSON_THROW_ON_ERROR);
+                $this->redis?->cacheSet($key, $json, self::VOICE_TTL);
+                $this->redis?->cacheSet($key . ':last', $json, self::VOICE_KEEP);
+            } else {
+                $this->log->warning('captainai', 'speech', 'Voice list could not be read from the vendor', ['driver' => $driver]);
+                $last = $this->redis?->cacheGet($key . ':last');
+                $list = is_string($last) ? json_decode($last, true) : null;
+            }
+        }
+        $list = is_array($list) ? array_values(array_filter($list, 'is_array')) : [];
+        $this->accountVoices[$key] = $list;
+
+        return $list;
     }
 
     public function synthesize(string $tenantId, string $text, string $voice, string $destPath): bool
@@ -74,14 +142,18 @@ final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
         if ($text === '' || mb_strlen($text) > self::MAX_CHARS || !$this->available($tenantId)) {
             return false;
         }
-        $creds = $this->vendors->defaultCredentials();
+        $creds = $this->vendors->speechCredentials();
         if ($creds === null) {
             return false;
         }
-        if (!in_array($voice, array_column(self::VOICES, 'id'), true)) {
-            $voice = self::VOICES[0]['id'];
+        $picked = self::pickVoice($creds['driver'] === 'deepgram' ? self::VOICES : $this->accountVoicesOf($creds['driver'], $creds['api_key']), $voice);
+        if ($picked === null) {
+            $this->log->warning('captainai', 'speech', 'Text-to-speech has no voice to use', ['tenant_id' => $tenantId, 'driver' => $creds['driver']]);
+
+            return false;
         }
-        $r = $this->client->speak($creds['api_key'], $voice, $text);
+        $voice = $picked;
+        $r = $this->client->speak($creds['api_key'], $voice, $text, $creds['driver']);
         try {
             $this->usage->record($tenantId, [
                 'request_key' => 'tts:' . Ulid::generate(),

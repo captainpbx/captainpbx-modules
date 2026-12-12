@@ -31,6 +31,9 @@ type CatalogVendor = {
   name: string;
   blurb: string;
   available: boolean;
+  stt?: boolean;
+  speech?: boolean;
+  voice_agents?: boolean;
   default_model: string;
   models: string[];
 };
@@ -117,7 +120,7 @@ const emptyForm = (driver: string, name: string, model: string): VendorForm => (
   driver,
   label: name,
   api_key: '',
-  model: model || 'nova-3',
+  model,
   language: 'en',
   enabled: true,
   is_default: true,
@@ -308,7 +311,10 @@ export function CaptainAiPlatformPage() {
   const price = (n: number | null, currency: string): string => (n === null ? t('usage.no_price') : `${n} ${currency}`);
   const show = (p: Part): boolean => part === 'all' || part === p;
   const catalogEntry = form ? catalog.find((c) => c.driver === form.driver) : undefined;
-  const models = catalogEntry?.models?.length ? catalogEntry.models : [form?.model || 'nova-3'];
+  const models = catalogEntry?.models?.length ? catalogEntry.models : form?.model ? [form.model] : [];
+  const can = (driver: string, feature: 'speech' | 'voice_agents'): boolean =>
+    catalog.find((c) => c.driver === driver)?.[feature] !== false;
+  const agentVendors = vendors.filter((v) => can(v.driver, 'voice_agents'));
 
   return (
     <Page title={t('page.platform_title')} lede={t('page.platform_lede')} loading={loading}>
@@ -480,7 +486,9 @@ export function CaptainAiPlatformPage() {
                       ['label.model', stt.model],
                       ['label.language', stt.language],
                       ['label.price_minute', price(stt.price_minute, stt.currency)],
-                      ['label.price_kchar', price(stt.price_kchar, stt.currency)],
+                      ...(can(stt.driver, 'speech')
+                        ? ([['label.price_kchar', price(stt.price_kchar, stt.currency)]] as [string, string][])
+                        : []),
                     ]}
                     onEdit={() => openEdit(stt, 'transcription')}
                   />
@@ -499,8 +507,8 @@ export function CaptainAiPlatformPage() {
             <>
               <Panel title={t('panel.agents_setup')}>
                 <p className="cai-hint">{t('hint.agents_setup')}</p>
-                {vendors.length === 0 ? <Alert tone="warning">{t('hint.agents_none')}</Alert> : null}
-                {vendors.map((v) => (
+                {agentVendors.length === 0 ? <Alert tone="warning">{t('hint.agents_none')}</Alert> : null}
+                {agentVendors.map((v) => (
                   <PartSetup
                     key={v.id}
                     vendor={v}
@@ -605,19 +613,21 @@ export function CaptainAiPlatformPage() {
                       onChange={(e) => setForm({ ...form, price_minute: e.target.value })}
                     />
                   </Field>
-                  <Field name="price_kchar" label={t('label.price_kchar')} help={t('help.price_kchar')}>
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={form.price_kchar}
-                      onChange={(e) => setForm({ ...form, price_kchar: e.target.value })}
-                    />
-                  </Field>
+                  {can(form.driver, 'speech') ? (
+                    <Field name="price_kchar" label={t('label.price_kchar')} help={t('help.price_kchar')}>
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={form.price_kchar}
+                        onChange={(e) => setForm({ ...form, price_kchar: e.target.value })}
+                      />
+                    </Field>
+                  ) : null}
                 </Fields>
               </section>
             ) : null}
-            {show('agents') ? (
+            {show('agents') && can(form.driver, 'voice_agents') ? (
               <section className="cai-form-part">
                 <h3>{t('part.agents')}</h3>
                 <Fields>

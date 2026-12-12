@@ -114,7 +114,7 @@ final class CaptainAiProcessor
         }
         try {
             $result = $driver->transcribe($transcribePath, [
-                'model' => (string) ($vendorRow['model'] ?? 'nova-3'),
+                'model' => (string) ($vendorRow['model'] ?? '') ?: $this->vendors->defaultModel((string) ($vendorRow['driver'] ?? '')),
                 'language' => $settings['language'] !== '' ? $settings['language'] : (string) ($vendorRow['language'] ?? 'en'),
                 'diarize' => $stereo === null && $settings['diarize'],
                 'multichannel' => $stereo !== null,
@@ -175,7 +175,7 @@ final class CaptainAiProcessor
         file_put_contents($transcriptPath, json_encode($doc, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
         if (is_array($result['raw'] ?? null)) {
             file_put_contents(
-                $dir . '/' . $uuid . '.deepgram.json',
+                $dir . '/' . $uuid . '.' . self::sidecarDriver((string) ($vendorRow['driver'] ?? '')) . '.json',
                 json_encode($result['raw'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
             );
         }
@@ -292,6 +292,14 @@ final class CaptainAiProcessor
     }
 
     /** A worker that died mid-request leaves its job running. Count the held minutes and close it. */
+    /** Raw vendor JSON is kept as {uuid}.{driver}.json beside the transcript. */
+    public static function sidecarDriver(string $driver): string
+    {
+        $clean = preg_replace('/[^a-z0-9]/', '', strtolower($driver));
+
+        return is_string($clean) && $clean !== '' ? $clean : 'vendor';
+    }
+
     private function closeStale(): void
     {
         $rows = $this->db->select(

@@ -12,6 +12,7 @@ class SttDriverFactory
     {
         return match ($driver) {
             'deepgram' => new DeepgramDriver($apiKey),
+            'elevenlabs' => new ElevenLabsDriver($apiKey),
             default => throw new RuntimeException('Unsupported driver'),
         };
     }

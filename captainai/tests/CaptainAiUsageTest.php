@@ -55,7 +55,7 @@ final class FakeSpeechClient extends SpeechVendorClient
     /** @var array<string, mixed> */
     public array $answer = [];
 
-    public function speak(string $apiKey, string $model, string $text): array
+    public function speak(string $apiKey, string $voice, string $text, string $driver = 'deepgram'): array
     {
         return $this->answer;
     }

@@ -13,6 +13,8 @@ use RuntimeException;
 
 final class CaptainAiVendorService
 {
+    private const NO_AGENTS = 'Voice agents need a vendor that supports them. Turn voice agents off for this vendor.';
+
     public function __construct(
         private readonly RecordsFactory $factory,
         private readonly SecretBox $secrets,
@@ -33,22 +35,31 @@ final class CaptainAiVendorService
                 'name' => 'Deepgram',
                 'blurb' => 'Nova speech-to-text with diarization. First supported Captain AI vendor.',
                 'available' => true,
+                'stt' => true,
+                'speech' => true,
+                'voice_agents' => true,
                 'default_model' => 'nova-3',
                 'models' => ['nova-3', 'nova-2', 'nova-2-phonecall'],
             ],
             [
                 'driver' => 'elevenlabs',
                 'name' => 'ElevenLabs',
-                'blurb' => 'Speech-to-text and voice AI. Coming in a later Captain AI release.',
-                'available' => false,
-                'default_model' => '',
-                'models' => [],
+                'blurb' => 'Scribe speech-to-text with speaker labels, and text-to-speech with the voices on your account. Voice agents stay on another vendor for now.',
+                'available' => true,
+                'stt' => true,
+                'speech' => true,
+                'voice_agents' => false,
+                'default_model' => 'scribe_v2',
+                'models' => ['scribe_v2', 'scribe_v3'],
             ],
             [
                 'driver' => 'openai',
                 'name' => 'OpenAI Whisper',
                 'blurb' => 'Whisper-class transcription via API. Coming in a later Captain AI release.',
                 'available' => false,
+                'stt' => false,
+                'speech' => false,
+                'voice_agents' => false,
                 'default_model' => '',
                 'models' => [],
             ],
@@ -57,6 +68,9 @@ final class CaptainAiVendorService
                 'name' => 'Google Speech-to-Text',
                 'blurb' => 'Cloud Speech-to-Text. Coming in a later Captain AI release.',
                 'available' => false,
+                'stt' => false,
+                'speech' => false,
+                'voice_agents' => false,
                 'default_model' => '',
                 'models' => [],
             ],
@@ -65,10 +79,39 @@ final class CaptainAiVendorService
                 'name' => 'Amazon Transcribe',
                 'blurb' => 'AWS Transcribe. Coming in a later Captain AI release.',
                 'available' => false,
+                'stt' => false,
+                'speech' => false,
+                'voice_agents' => false,
                 'default_model' => '',
                 'models' => [],
             ],
         ];
+    }
+
+    /** @return array<string, mixed>|null */
+    public function catalogEntry(string $driver): ?array
+    {
+        $driver = strtolower(trim($driver));
+        foreach ($this->catalog() as $entry) {
+            if ($entry['driver'] === $driver) {
+                return $entry;
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether a driver can do one job: stt, speech or voice_agents. */
+    public function supports(string $driver, string $feature): bool
+    {
+        $entry = $this->catalogEntry($driver);
+
+        return $entry !== null && !empty($entry['available']) && !empty($entry[$feature]);
+    }
+
+    public function defaultModel(string $driver): string
+    {
+        return (string) ($this->catalogEntry($driver)['default_model'] ?? '');
     }
 
     /** @return list<array<string, mixed>> */
@@ -90,8 +133,12 @@ final class CaptainAiVendorService
     public function create(array $payload): array
     {
         $driver = strtolower(trim((string) ($payload['driver'] ?? 'deepgram')));
-        if ($driver !== 'deepgram') {
-            throw new RuntimeException('Unsupported driver (v1 supports deepgram)');
+        $entry = $this->catalogEntry($driver);
+        if ($entry === null || !$this->supports($driver, 'stt')) {
+            throw new RuntimeException('This vendor is not supported yet');
+        }
+        if (!empty($payload['voice_agents']) && !$this->supports($driver, 'voice_agents')) {
+            throw new RuntimeException(self::NO_AGENTS);
         }
         if ($this->findRowByDriver($driver) !== null) {
             throw new RuntimeException('This vendor is already configured — edit the existing entry');
@@ -106,10 +153,10 @@ final class CaptainAiVendorService
         }
         $id = $this->factory->system('captainai_vendors')->insert([
             'driver' => $driver,
-            'label' => trim((string) ($payload['label'] ?? 'Deepgram')) ?: 'Deepgram',
+            'label' => trim((string) ($payload['label'] ?? '')) ?: (string) $entry['name'],
             'enabled' => !isset($payload['enabled']) || !empty($payload['enabled']) ? 1 : 0,
             'config_enc' => $this->secrets->encrypt(json_encode(['api_key' => $apiKey], JSON_THROW_ON_ERROR)),
-            'model' => trim((string) ($payload['model'] ?? 'nova-3')) ?: 'nova-3',
+            'model' => trim((string) ($payload['model'] ?? '')) ?: (string) $entry['default_model'],
             'language' => trim((string) ($payload['language'] ?? 'en')) ?: 'en',
             'diarize' => 1,
             'is_default' => $isDefault ? 1 : 0,
@@ -141,6 +188,9 @@ final class CaptainAiVendorService
             $patch['enabled'] = !empty($payload['enabled']) ? 1 : 0;
         }
         if (array_key_exists('voice_agents', $payload)) {
+            if (!empty($payload['voice_agents']) && !$this->supports((string) ($row['driver'] ?? ''), 'voice_agents')) {
+                throw new RuntimeException(self::NO_AGENTS);
+            }
             $patch['voice_agents'] = !empty($payload['voice_agents']) ? 1 : 0;
         }
         // Diarization is always on with transcription (not operator-configurable).
@@ -213,6 +263,34 @@ final class CaptainAiVendorService
     }
 
     /**
+     * Vendor used for text-to-speech: the default, unless it cannot speak; then the first enabled one that can.
+     *
+     * @return array{driver: string, api_key: string, row: array<string, mixed>}|null
+     */
+    public function speechCredentials(): ?array
+    {
+        $default = $this->defaultRow();
+        $rows = $default !== null ? [$default] : [];
+        foreach ($this->factory->system('captainai_vendors')->all() as $row) {
+            if (!empty($row['enabled'])) {
+                $rows[] = $row;
+            }
+        }
+        foreach ($rows as $row) {
+            $driver = strtolower((string) ($row['driver'] ?? ''));
+            if (!$this->supports($driver, 'speech')) {
+                continue;
+            }
+            $key = (string) ($this->decryptConfig($row)['api_key'] ?? '');
+            if ($key !== '') {
+                return ['driver' => $driver, 'api_key' => $key, 'row' => $row];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Vendor used for voice agents. Null until one is switched on for them.
      *
      * @return array{driver: string, api_key: string, models: array<string, string>}|null
@@ -220,6 +298,9 @@ final class CaptainAiVendorService
     public function agentCredentials(): ?array
     {
         foreach ($this->factory->system('captainai_vendors')->where(['enabled' => 1, 'voice_agents' => 1]) as $row) {
+            if (!$this->supports((string) $row['driver'], 'voice_agents')) {
+                continue;
+            }
             $key = (string) ($this->decryptConfig($row)['api_key'] ?? '');
             if ($key !== '') {
                 return ['driver' => strtolower((string) $row['driver']), 'api_key' => $key, 'models' => self::agentModels($row)];
@@ -249,6 +330,13 @@ final class CaptainAiVendorService
         $row = $this->findRowByDriver($driver);
 
         return $row === null ? null : ['price_minute_micros' => $row['price_agent_minute_micros'] ?? null, 'currency' => $row['currency'] ?? ''];
+    }
+
+    public function driverOf(string $id): string
+    {
+        $row = $this->factory->system('captainai_vendors')->find($id) ?? throw new RuntimeException('Unknown vendor');
+
+        return strtolower((string) ($row['driver'] ?? ''));
     }
 
     /** The saved key of one vendor. Never sent to a browser. */
@@ -389,7 +477,7 @@ final class CaptainAiVendorService
             'driver' => (string) ($row['driver'] ?? ''),
             'label' => (string) ($row['label'] ?? ''),
             'enabled' => !empty($row['enabled']),
-            'model' => (string) ($row['model'] ?? 'nova-3'),
+            'model' => (string) ($row['model'] ?? '') ?: $this->defaultModel((string) ($row['driver'] ?? '')),
             'language' => (string) ($row['language'] ?? 'en'),
             'diarize' => !empty($row['diarize']),
             'is_default' => !empty($row['is_default']),
