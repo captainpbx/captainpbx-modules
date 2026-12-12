@@ -89,11 +89,16 @@ final class TemplateRenderer
         }
 
         $lines = ['Transcription', ''];
-        $lines[] = 'Sentiment: ' . ($sentiment !== '' ? $sentiment : '—');
-        $lines[] = '';
-        $lines[] = 'Summary:';
-        $lines[] = $summary !== '' ? $summary : '—';
-        $lines[] = '';
+        // Not every vendor or language gives a summary or sentiment; leave the line out instead of a dash.
+        if ($sentiment !== '') {
+            $lines[] = 'Sentiment: ' . $sentiment;
+            $lines[] = '';
+        }
+        if ($summary !== '') {
+            $lines[] = 'Summary:';
+            $lines[] = $summary;
+            $lines[] = '';
+        }
         $lines[] = 'Full transcription:';
         $lines[] = $text !== '' ? $text : '—';
         $lines[] = '';
