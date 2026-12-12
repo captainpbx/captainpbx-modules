@@ -9,12 +9,9 @@ type Group = {
   vendor: string;
   model: string;
   unit: string;
-  currency: string;
   requests: number;
   quantity: number;
   cap_seconds: number;
-  cost_micros: number | null;
-  unpriced: number;
   not_ok: number;
 };
 
@@ -30,8 +27,6 @@ type Row = {
   vendor: string;
   model: string;
   vendor_request_id: string | null;
-  cost_micros: number | null;
-  currency: string;
   source_module: string;
   source_type: string;
   source_id: string;
@@ -99,10 +94,6 @@ export function UsagePanel({ scope, features, tenants = [] }: Props) {
     if (unit === 'seconds') return t('usage.minutes', { n: (quantity / 60).toFixed(1) });
     if (unit === 'characters') return t('usage.characters', { n: quantity.toLocaleString() });
     return t('usage.tokens', { n: quantity.toLocaleString() });
-  }
-
-  function cost(micros: number | null, currency: string): string {
-    return micros === null ? t('usage.no_price') : `${(micros / 1000000).toFixed(4)} ${currency}`;
   }
 
   function source(module: string): string {
@@ -175,20 +166,15 @@ export function UsagePanel({ scope, features, tenants = [] }: Props) {
           { key: 'requests', header: <ColHelp label={t('usage.requests')} help={t('help.usage.requests')} /> },
           { key: 'amount', header: <ColHelp label={t('usage.amount')} help={t('help.usage.amount')} /> },
           { key: 'cap', header: <ColHelp label={t('usage.cap')} help={t('help.usage.cap')} /> },
-          { key: 'cost', header: <ColHelp label={t('usage.cost')} help={t('help.usage.cost')} /> },
         ]}
         rows={(report?.groups ?? []).map((g) => ({
-          key: [g.feature, g.source_module, g.vendor, g.model, g.unit, g.currency].join('|'),
+          key: [g.feature, g.source_module, g.vendor, g.model, g.unit].join('|'),
           feature: t(`usage.feature.${g.feature}`),
           source: source(g.source_module),
           vendor: [g.vendor, g.model].filter(Boolean).join(' · ') || '—',
           requests: g.not_ok > 0 ? t('usage.requests_not_ok', { n: g.requests, bad: g.not_ok }) : g.requests,
           amount: amount(g.quantity, g.unit),
           cap: g.cap_seconds > 0 ? amount(g.cap_seconds, 'seconds') : '—',
-          cost:
-            g.cost_micros !== null && g.unpriced > 0
-              ? t('usage.cost_partial', { cost: cost(g.cost_micros, g.currency), n: g.unpriced })
-              : cost(g.cost_micros, g.currency),
         }))}
         empty={report && report.groups.length === 0 ? t('usage.empty') : undefined}
       />
@@ -200,7 +186,6 @@ export function UsagePanel({ scope, features, tenants = [] }: Props) {
           { key: 'feature', header: <ColHelp label={t('usage.feature')} help={t('help.usage.feature')} /> },
           { key: 'source', header: <ColHelp label={t('usage.source')} help={t('help.usage.source')} /> },
           { key: 'amount', header: <ColHelp label={t('usage.amount')} help={t('help.usage.amount')} /> },
-          { key: 'cost', header: <ColHelp label={t('usage.cost')} help={t('help.usage.cost')} /> },
           { key: 'request', header: <ColHelp label={t('usage.request_id')} help={t('help.usage.request_id')} /> },
           { key: 'result', header: <ColHelp label={t('usage.result')} help={t('help.usage.result')} /> },
         ]}
@@ -216,7 +201,6 @@ export function UsagePanel({ scope, features, tenants = [] }: Props) {
             </>
           ),
           amount: (r.estimated ? '≈ ' : '') + amount(r.quantity, r.unit),
-          cost: cost(r.cost_micros, r.currency),
           request: <span className="cai-usage-id">{r.vendor_request_id ?? '—'}</span>,
           result: (
             <Badge tone={r.result === 'success' ? 'ok' : r.result === 'failed' ? 'muted' : 'warn'}>

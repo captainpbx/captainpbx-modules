@@ -279,7 +279,6 @@ final class AgentSessions
                 'result' => $estimated ? 'unknown' : (str_starts_with($reason, 'vendor_') ? 'failed' : 'success'),
                 'vendor' => (string) $row['vendor'],
                 'vendor_request_id' => $vendorRequestId,
-                'vendor_row' => $this->vendors->agentPrices((string) $row['vendor']),
                 'source_module' => 'captainai',
                 'source_type' => 'agent_call',
                 'source_id' => (string) $row['session_id'],

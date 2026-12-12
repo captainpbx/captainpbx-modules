@@ -162,7 +162,6 @@ final class CaptainAiVendorService
             'is_default' => $isDefault ? 1 : 0,
             'voice_agents' => !empty($payload['voice_agents']) ? 1 : 0,
             ...self::models($payload),
-            ...self::prices($payload),
         ]);
 
         return $this->publicRow($this->factory->system('captainai_vendors')->find($id) ?? ['id' => $id]);
@@ -178,7 +177,7 @@ final class CaptainAiVendorService
         if ($row === null) {
             throw new RuntimeException('Unknown vendor');
         }
-        $patch = self::models($payload) + self::prices($payload);
+        $patch = self::models($payload);
         foreach (['label', 'model', 'language'] as $k) {
             if (array_key_exists($k, $payload)) {
                 $patch[$k] = trim((string) $payload[$k]);
@@ -324,14 +323,6 @@ final class CaptainAiVendorService
         return $out;
     }
 
-    /** @return array<string, mixed>|null price row for agent minutes, which are not priced like transcription */
-    public function agentPrices(string $driver): ?array
-    {
-        $row = $this->findRowByDriver($driver);
-
-        return $row === null ? null : ['price_minute_micros' => $row['price_agent_minute_micros'] ?? null, 'currency' => $row['currency'] ?? ''];
-    }
-
     public function driverOf(string $id): string
     {
         $row = $this->factory->system('captainai_vendors')->find($id) ?? throw new RuntimeException('Unknown vendor');
@@ -393,40 +384,6 @@ final class CaptainAiVendorService
     }
 
     /**
-     * Prices used to estimate cost. Empty clears a price.
-     *
-     * @param array<string, mixed> $payload
-     * @return array<string, int|string|null>
-     */
-    private static function prices(array $payload): array
-    {
-        $out = [];
-        foreach (['price_minute' => 'price_minute_micros', 'price_kchar' => 'price_kchar_micros', 'price_agent_minute' => 'price_agent_minute_micros'] as $in => $column) {
-            if (!array_key_exists($in, $payload)) {
-                continue;
-            }
-            $v = $payload[$in];
-            if ($v === null || $v === '') {
-                $out[$column] = null;
-                continue;
-            }
-            if (!is_numeric($v) || (float) $v < 0 || (float) $v > 1000) {
-                throw new RuntimeException('Use a price from 0 to 1000, or leave it empty');
-            }
-            $out[$column] = (int) round((float) $v * 1000000);
-        }
-        if (array_key_exists('currency', $payload)) {
-            $c = strtoupper(trim((string) $payload['currency']));
-            if ($c !== '' && preg_match('/^[A-Z]{3}$/', $c) !== 1) {
-                throw new RuntimeException('Use a three-letter currency code, for example USD');
-            }
-            $out['currency'] = $c !== '' ? $c : null;
-        }
-
-        return $out;
-    }
-
-    /**
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
@@ -481,12 +438,8 @@ final class CaptainAiVendorService
             'language' => (string) ($row['language'] ?? 'en'),
             'diarize' => !empty($row['diarize']),
             'is_default' => !empty($row['is_default']),
-            'price_minute' => isset($row['price_minute_micros']) ? (int) $row['price_minute_micros'] / 1000000 : null,
-            'price_kchar' => isset($row['price_kchar_micros']) ? (int) $row['price_kchar_micros'] / 1000000 : null,
-            'price_agent_minute' => isset($row['price_agent_minute_micros']) ? (int) $row['price_agent_minute_micros'] / 1000000 : null,
             'voice_agents' => !empty($row['voice_agents']),
             'agent_models' => self::agentModels($row),
-            'currency' => (string) ($row['currency'] ?? ''),
             'has_api_key' => trim((string) ($row['config_enc'] ?? '')) !== '',
         ];
     }

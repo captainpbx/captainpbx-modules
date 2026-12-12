@@ -23,6 +23,8 @@ final class CaptainAiUsageService
 
     private const TABLE = 'captainai_usage_records';
 
+    private const PLATFORM = 'captainai_platform_settings';
+
     private const EXPORT_LIMIT = 50000;
 
     public function __construct(
@@ -38,7 +40,7 @@ final class CaptainAiUsageService
      * @param array{
      *   request_key: string, feature: string, unit: string, quantity: int, result: string,
      *   cap_seconds?: int, estimated?: bool, vendor?: string, model?: string, key_owner?: string,
-     *   vendor_request_id?: ?string, vendor_row?: ?array<string, mixed>, source_module?: string,
+     *   vendor_request_id?: ?string, source_module?: string,
      *   source_type?: string, source_id?: string, linkedid?: ?string, user_id?: ?string, agent_id?: ?string
      * } $u
      */
@@ -52,7 +54,6 @@ final class CaptainAiUsageService
         $cut = static fn (string $k, int $n): string => mb_substr((string) ($u[$k] ?? ''), 0, $n);
         $opt = static fn (string $k, int $n): ?string => ($u[$k] ?? '') !== '' && ($u[$k] ?? null) !== null ? mb_substr((string) $u[$k], 0, $n) : null;
         $quantity = max(0, $u['quantity']);
-        [$cost, $currency] = self::cost($u['unit'], $quantity, $u['vendor_row'] ?? null);
         try {
             $records->insert([
                 'request_key' => $key,
@@ -68,8 +69,6 @@ final class CaptainAiUsageService
                 'model' => $cut('model', 64),
                 'key_owner' => ($u['key_owner'] ?? '') === 'tenant' ? 'tenant' : 'platform',
                 'vendor_request_id' => $opt('vendor_request_id', 96),
-                'cost_micros' => $cost,
-                'currency' => $currency,
                 'source_module' => $cut('source_module', 32),
                 'source_type' => $cut('source_type', 32),
                 'source_id' => $cut('source_id', 64),
@@ -86,31 +85,10 @@ final class CaptainAiUsageService
         }
         if ((int) ($u['cap_seconds'] ?? 0) > 0) {
             $this->alertIfNearCap($tenantId);
+            $this->alertIfPlatformNearCap();
         }
 
         return true;
-    }
-
-    /**
-     * Price set by the platform: per minute for seconds, per 1000 for characters. Null when no price is set.
-     *
-     * @param array<string, mixed>|null $vendor
-     * @return array{0: ?int, 1: string}
-     */
-    public static function cost(string $unit, int $quantity, ?array $vendor): array
-    {
-        $price = match ($unit) {
-            'seconds' => $vendor['price_minute_micros'] ?? null,
-            'characters' => $vendor['price_kchar_micros'] ?? null,
-            default => null,
-        };
-        $currency = strtoupper((string) ($vendor['currency'] ?? ''));
-        if ($price === null || $currency === '') {
-            return [null, ''];
-        }
-        $per = $unit === 'seconds' ? 60 : 1000;
-
-        return [min(2147483647, (int) round((int) $price * $quantity / $per)), $currency];
     }
 
     public function usedSeconds(string $tenantId, ?string $period = null): int
@@ -135,16 +113,18 @@ final class CaptainAiUsageService
     }
 
     /** Seconds held by work that is waiting or running. They go away with the job. */
-    public function reservedSeconds(string $tenantId): int
+    public function reservedSeconds(?string $tenantId): int
     {
+        $only = $tenantId !== null ? 'tenant_id = ? AND ' : '';
+        $params = $tenantId !== null ? [$tenantId] : [];
         $row = $this->db->selectOne(
-            "SELECT COALESCE(SUM(reserved_seconds), 0) AS s FROM captainai_jobs WHERE tenant_id = ? AND status IN ('queued', 'processing')",
-            [$tenantId],
+            "SELECT COALESCE(SUM(reserved_seconds), 0) AS s FROM captainai_jobs WHERE {$only}status IN ('queued', 'processing')",
+            $params,
         );
 
         $calls = $this->db->selectOne(
-            "SELECT COALESCE(SUM(granted_seconds), 0) AS s FROM captainai_agent_sessions WHERE tenant_id = ? AND status IN ('prepared', 'active')",
-            [$tenantId],
+            "SELECT COALESCE(SUM(granted_seconds), 0) AS s FROM captainai_agent_sessions WHERE {$only}status IN ('prepared', 'active')",
+            $params,
         );
 
         return (int) ($row['s'] ?? 0) + (int) ($calls['s'] ?? 0);
@@ -161,13 +141,67 @@ final class CaptainAiUsageService
         return $out;
     }
 
+    /** Monthly minutes for all organizations together, 0 for no limit. Always stops new work when reached. */
+    public function platformCapMinutes(): int
+    {
+        $row = $this->db->selectOne('SELECT monthly_minute_cap FROM ' . self::PLATFORM . ' ORDER BY id LIMIT 1');
+
+        return max(0, (int) ($row['monthly_minute_cap'] ?? 0));
+    }
+
+    public function setPlatformCapMinutes(int $minutes): void
+    {
+        $minutes = max(0, min(100000000, $minutes));
+        $rows = $this->factory->system(self::PLATFORM);
+        $existing = $rows->all()[0] ?? null;
+        if ($existing === null) {
+            $rows->insert(['monthly_minute_cap' => $minutes]);
+        } else {
+            $rows->update((string) $existing['id'], ['monthly_minute_cap' => $minutes]);
+        }
+    }
+
+    /** @return array{monthly_minute_cap: int, used_seconds: int, reserved_seconds: int} */
+    public function platformUsage(): array
+    {
+        return [
+            'monthly_minute_cap' => $this->platformCapMinutes(),
+            'used_seconds' => $this->platformUsedSeconds(),
+            'reserved_seconds' => $this->reservedSeconds(null),
+        ];
+    }
+
+    public function platformUsedSeconds(): int
+    {
+        $row = $this->db->selectOne('SELECT COALESCE(SUM(cap_seconds), 0) AS s FROM ' . self::TABLE . ' WHERE period = ?', [gmdate('Ym')]);
+
+        return (int) ($row['s'] ?? 0);
+    }
+
+    /** Seconds the platform cap still allows, or null when there is no platform cap. */
+    private function platformLeft(): ?int
+    {
+        $cap = $this->platformCapMinutes() * 60;
+
+        return $cap > 0 ? $cap - $this->platformUsedSeconds() - $this->reservedSeconds(null) : null;
+    }
+
+    /** Holds the platform row so organizations cannot overrun the platform cap together. */
+    private function lockPlatform(): void
+    {
+        if ($this->db->driver() === 'mysql') {
+            $this->db->selectOne('SELECT id FROM ' . self::PLATFORM . ' ORDER BY id LIMIT 1 FOR UPDATE');
+        }
+    }
+
     /**
-     * Checks the cap and runs $reserve while holding the organization's entitlement row, so two
+     * Checks the caps and runs $reserve while holding the platform and organization rows, so two
      * requests at once cannot both take the last minutes.
      */
     public function reserve(string $tenantId, int $seconds, callable $reserve): bool
     {
         return $this->db->transactional(function () use ($tenantId, $seconds, $reserve): bool {
+            $this->lockPlatform();
             $lock = $this->db->driver() === 'mysql' ? ' FOR UPDATE' : '';
             $row = $this->db->selectOne('SELECT entitled, monthly_minute_cap, hard_cap FROM captainai_tenant_entitlements WHERE subject_tenant_id = ?' . $lock, [$tenantId]);
             if ($row === null || empty($row['entitled']) || !$this->fits($tenantId, $row, $seconds)) {
@@ -187,6 +221,7 @@ final class CaptainAiUsageService
     public function reserveUpTo(string $tenantId, int $want, int $least, callable $reserve): bool
     {
         return $this->db->transactional(function () use ($tenantId, $want, $least, $reserve): bool {
+            $this->lockPlatform();
             $lock = $this->db->driver() === 'mysql' ? ' FOR UPDATE' : '';
             $row = $this->db->selectOne('SELECT entitled, monthly_minute_cap, hard_cap FROM captainai_tenant_entitlements WHERE subject_tenant_id = ?' . $lock, [$tenantId]);
             if ($row === null || empty($row['entitled'])) {
@@ -196,6 +231,10 @@ final class CaptainAiUsageService
             if ($cap > 0 && !empty($row['hard_cap'])) {
                 $want = min($want, $cap - $this->usedSeconds($tenantId) - $this->reservedSeconds($tenantId));
             }
+            $platformLeft = $this->platformLeft();
+            if ($platformLeft !== null) {
+                $want = min($want, $platformLeft);
+            }
 
             return $want >= $least && $reserve($want);
         });
@@ -204,6 +243,10 @@ final class CaptainAiUsageService
     /** @param array<string, mixed> $entitlement */
     public function fits(string $tenantId, array $entitlement, int $seconds): bool
     {
+        $platformLeft = $this->platformLeft();
+        if ($platformLeft !== null && $seconds > $platformLeft) {
+            return false;
+        }
         $cap = (int) ($entitlement['monthly_minute_cap'] ?? 0) * 60;
         if ($cap <= 0 || empty($entitlement['hard_cap'])) {
             return true;
@@ -228,16 +271,14 @@ final class CaptainAiUsageService
         );
         $groups = [];
         foreach ($this->db->select(
-            'SELECT feature, source_module, vendor, model, unit, currency, COUNT(*) AS requests, SUM(quantity) AS quantity, SUM(cap_seconds) AS cap_seconds,'
-            . ' SUM(cost_micros) AS cost_micros, SUM(CASE WHEN cost_micros IS NULL THEN 1 ELSE 0 END) AS unpriced,'
+            'SELECT feature, source_module, vendor, model, unit, COUNT(*) AS requests, SUM(quantity) AS quantity, SUM(cap_seconds) AS cap_seconds,'
             . " SUM(CASE WHEN result <> 'success' THEN 1 ELSE 0 END) AS not_ok FROM " . self::TABLE . $where
-            . ' GROUP BY feature, source_module, vendor, model, unit, currency ORDER BY feature, source_module',
+            . ' GROUP BY feature, source_module, vendor, model, unit ORDER BY feature, source_module',
             $params,
         ) as $g) {
-            foreach (['requests', 'quantity', 'cap_seconds', 'unpriced', 'not_ok'] as $k) {
+            foreach (['requests', 'quantity', 'cap_seconds', 'not_ok'] as $k) {
                 $g[$k] = (int) $g[$k];
             }
-            $g['cost_micros'] = $g['cost_micros'] === null ? null : (int) $g['cost_micros'];
             $groups[] = $g;
         }
 
@@ -254,7 +295,7 @@ final class CaptainAiUsageService
     public function csv(?string $tenantId, array $filters): string
     {
         [$where, $params] = $this->where($tenantId, $filters);
-        $cols = ['occurred_at', 'feature', 'result', 'quantity', 'unit', 'cap_seconds', 'estimated', 'vendor', 'model', 'key_owner', 'vendor_request_id', 'cost', 'currency', 'source_module', 'source_type', 'source_id', 'linkedid', 'user_id', 'agent_id', 'id'];
+        $cols = ['occurred_at', 'feature', 'result', 'quantity', 'unit', 'cap_seconds', 'estimated', 'vendor', 'model', 'key_owner', 'vendor_request_id', 'source_module', 'source_type', 'source_id', 'linkedid', 'user_id', 'agent_id', 'id'];
         if ($tenantId === null) {
             array_unshift($cols, 'tenant_id');
         }
@@ -264,7 +305,6 @@ final class CaptainAiUsageService
         }
         fputcsv($out, $cols, ',', '"', '');
         foreach ($this->db->select('SELECT * FROM ' . self::TABLE . $where . ' ORDER BY occurred_at DESC, id DESC LIMIT ' . self::EXPORT_LIMIT, $params) as $r) {
-            $r['cost'] = $r['cost_micros'] === null ? '' : number_format((int) $r['cost_micros'] / 1000000, 6, '.', '');
             fputcsv($out, array_map(static fn (string $c): string => self::cell((string) ($r[$c] ?? '')), $cols), ',', '"', '');
         }
         rewind($out);
@@ -335,8 +375,6 @@ final class CaptainAiUsageService
             'model' => (string) $r['model'],
             'key_owner' => (string) $r['key_owner'],
             'vendor_request_id' => $r['vendor_request_id'],
-            'cost_micros' => $r['cost_micros'] === null ? null : (int) $r['cost_micros'],
-            'currency' => (string) $r['currency'],
             'source_module' => (string) $r['source_module'],
             'source_type' => (string) $r['source_type'],
             'source_id' => (string) $r['source_id'],
@@ -346,6 +384,35 @@ final class CaptainAiUsageService
         ];
 
         return $withTenant ? ['tenant_id' => (string) $r['tenant_id']] + $out : $out;
+    }
+
+    private function alertIfPlatformNearCap(): void
+    {
+        try {
+            $cap = $this->platformCapMinutes() * 60;
+            if ($cap <= 0) {
+                return;
+            }
+            $used = $this->platformUsedSeconds();
+            $level = $used >= $cap ? 100 : ($used >= $cap * 0.8 ? 80 : 0);
+            if ($level === 0) {
+                return;
+            }
+            $this->notifications->publish(
+                $level === 100 ? 'Captain AI platform minutes are used up' : 'Captain AI platform minutes are almost used up',
+                $level === 100
+                    ? 'New AI work is stopped for every organization until next month or until the platform cap is raised.'
+                    : 'More than 80% of this month\'s platform minutes are used.',
+                $level === 100 ? NotificationSeverity::Critical : NotificationSeverity::Warning,
+                'captainai',
+                null,
+                null,
+                'captainai',
+                'captainai:platform-cap:' . gmdate('Ym') . ':' . $level,
+                meta: ['href' => '/captain-ai'],
+            );
+        } catch (\Throwable) {
+        }
     }
 
     /** Alerts never break the request that was just counted. */

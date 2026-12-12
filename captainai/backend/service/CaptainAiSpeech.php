@@ -165,7 +165,6 @@ final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
                 'vendor' => $creds['driver'],
                 'model' => $voice,
                 'vendor_request_id' => $r['request_id'],
-                'vendor_row' => $creds['row'],
                 'source_module' => $this->source['module'],
                 'source_type' => $this->source['type'],
                 'source_id' => $this->source['id'],

@@ -83,19 +83,43 @@ final class CaptainAiUsageTest extends ApiTestCase
         $this->csrf = (string) ($login['csrf'] ?? $this->csrfToken());
     }
 
-    public function testTheSameRequestIsCountedOnceAndCostIsEstimated(): void
+    public function testTheSameRequestIsCountedOnce(): void
     {
         $t = $this->tenant('a');
         $row = ['request_key' => 'stt:1:1', 'feature' => 'transcription', 'unit' => 'seconds', 'quantity' => 90, 'cap_seconds' => 90, 'result' => 'success',
-            'vendor' => 'deepgram', 'vendor_row' => ['price_minute_micros' => 4000, 'currency' => 'usd']];
+            'vendor' => 'deepgram'];
         self::assertTrue($this->usage()->record($t, $row));
         self::assertFalse($this->usage()->record($t, $row));
         self::assertSame(90, $this->usage()->usedSeconds($t));
-        $saved = $this->rows($t)[0];
-        self::assertSame(6000, (int) $saved['cost_micros']);
-        self::assertSame('USD', $saved['currency']);
-        self::assertSame([null, ''], CaptainAiUsageService::cost('seconds', 60, null), 'No price means unknown, not free.');
-        self::assertSame([500, 'EUR'], CaptainAiUsageService::cost('characters', 50, ['price_kchar_micros' => 10000, 'currency' => 'EUR']));
+        self::assertArrayNotHasKey('cost_micros', $this->rows($t)[0]);
+    }
+
+    public function testThePlatformCapStopsEveryOrganization(): void
+    {
+        $a = $this->tenant('a');
+        $b = $this->tenant('b');
+        $this->entitle($a, 0, true);
+        $this->entitle($b, 0, false);
+        $this->api('PUT', '/api/v1/captainai/platform/cap', ['monthly_minute_cap' => -1], [], $this->csrf);
+        self::assertResponseStatusCodeSame(409);
+        $r = $this->api('PUT', '/api/v1/captainai/platform/cap', ['monthly_minute_cap' => 2], [], $this->csrf);
+        self::assertResponseIsSuccessful();
+        self::assertSame(2, $r['platform_cap']['monthly_minute_cap']);
+
+        $this->usage()->record($a, ['request_key' => 'stt:a', 'feature' => 'transcription', 'unit' => 'seconds', 'quantity' => 70, 'cap_seconds' => 70, 'result' => 'success']);
+        self::assertTrue($this->usage()->reserve($b, 50, static function (): void {}), 'Under the platform cap.');
+        self::assertFalse($this->usage()->reserve($b, 51, static function (): void {}), 'A soft organization cap does not lift the platform cap.');
+        $granted = 0;
+        self::assertTrue($this->usage()->reserveUpTo($a, 600, 10, static function (int $s) use (&$granted): bool {
+            $granted = $s;
+
+            return true;
+        }));
+        self::assertSame(50, $granted, 'Agent calls get only what the platform has left.');
+        self::assertSame(70, $this->api('GET', '/api/v1/captainai/platform/overview')['platform_cap']['used_seconds']);
+
+        $this->api('PUT', '/api/v1/captainai/platform/cap', ['monthly_minute_cap' => 0], [], $this->csrf);
+        self::assertTrue($this->usage()->reserve($b, 5000, static function (): void {}), '0 means no platform limit.');
     }
 
     public function testCapAddsUsedAndReservedAndStopsAtTheLimit(): void
@@ -228,14 +252,15 @@ final class CaptainAiUsageTest extends ApiTestCase
         self::assertContains($this->client->getResponse()->getStatusCode(), [401, 403]);
     }
 
-    public function testVendorPricesAreCheckedAndShown(): void
+    public function testVendorsHaveNoPrices(): void
     {
-        $bad = $this->api('POST', '/api/v1/captainai/platform/vendors', ['driver' => 'deepgram', 'api_key' => 'k', 'currency' => 'dollars'], [], $this->csrf);
-        self::assertResponseStatusCodeSame(409, json_encode($bad) ?: '');
         $v = $this->api('POST', '/api/v1/captainai/platform/vendors', ['driver' => 'deepgram', 'api_key' => 'k', 'price_minute' => '0.0043', 'currency' => 'usd'], [], $this->csrf);
-        self::assertSame(0.0043, $v['vendor']['price_minute']);
-        self::assertSame('USD', $v['vendor']['currency']);
-        self::assertNull($v['vendor']['price_kchar']);
+        self::assertResponseIsSuccessful();
+        self::assertArrayNotHasKey('price_minute', $v['vendor']);
+        self::assertArrayNotHasKey('currency', $v['vendor']);
+        $report = $this->api('GET', '/api/v1/captainai/platform/usage');
+        self::assertResponseIsSuccessful();
+        self::assertStringNotContainsString('cost', (string) json_encode($report));
     }
 
     public function testOldUsageIsCarriedOverOnce(): void

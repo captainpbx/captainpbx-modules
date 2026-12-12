@@ -1,0 +1,8 @@
+module: captainai
+version: "014"
+name: platform_cap
+tables:
+  captainai_platform_settings:
+    kind: SYSTEM
+    columns:
+      monthly_minute_cap: { type: integer, default: 0 }

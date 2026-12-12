@@ -111,6 +111,19 @@ final class CaptainAiPlatformController
         return new JsonResponse(['entitlements' => $this->platform->saveEntitlement($tenantId, $request->toArray())]);
     }
 
+    #[Route('/api/v1/captainai/platform/cap', methods: ['PUT'], priority: 20)]
+    public function savePlatformCap(Request $request): JsonResponse
+    {
+        $this->authWrite();
+        $minutes = $request->toArray()['monthly_minute_cap'] ?? null;
+        if (!is_numeric($minutes) || (int) $minutes < 0) {
+            throw new ConflictException('Use a number of minutes, or 0 for no platform limit');
+        }
+        $this->usage->setPlatformCapMinutes((int) $minutes);
+
+        return new JsonResponse(['platform_cap' => $this->usage->platformUsage()]);
+    }
+
     #[Route('/api/v1/captainai/platform/usage', methods: ['GET'], priority: 20)]
     public function usage(Request $request): JsonResponse
     {

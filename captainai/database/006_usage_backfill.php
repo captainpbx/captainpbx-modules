@@ -85,11 +85,15 @@ return new class implements Migration, OwnsTables {
             'id' => Ulid::generate(), 'tenant_id' => $tenant, 'request_key' => $key, 'period' => $period,
             'occurred_at' => $at, 'feature' => 'transcription', 'unit' => 'seconds', 'quantity' => $seconds,
             'cap_seconds' => $seconds, 'estimated' => 1, 'result' => 'success', 'vendor' => (string) ($x['vendor'] ?? ''),
-            'model' => '', 'key_owner' => 'platform', 'currency' => '', 'source_module' => (string) ($x['source_module'] ?? ''),
+            'model' => '', 'key_owner' => 'platform', 'source_module' => (string) ($x['source_module'] ?? ''),
             'source_type' => (string) ($x['source_type'] ?? ''), 'source_id' => (string) ($x['source_id'] ?? ''),
             'linkedid' => $x['linkedid'] ?? null, 'user_id' => ($x['user_id'] ?? '') ?: null,
             'created_at' => gmdate('Y-m-d H:i:s'), 'updated_at' => gmdate('Y-m-d H:i:s'),
         ];
+        // Later dropped, but still required on databases that reach this step first.
+        if ($schema->hasColumn('captainai_usage_records', 'currency')) {
+            $row['currency'] = '';
+        }
         $schema->execute(
             'INSERT INTO captainai_usage_records (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')',
             array_values($row),

@@ -10,8 +10,8 @@ Captain AI adds transcription, sentiment and summaries on top of call recordings
 - Each provider says what it can do: transcribe, speak, or run voice agents. Text to speech (Captain Remind, Captain Code, Sounds prompts) uses the default provider when it can speak, else the first that can. Voices come from that provider; a saved voice it does not have becomes one of the same language. Voice agents use a provider that can run them. Summaries and sentiment are left out when a provider or language does not give them.
 - The raw provider answer is kept beside each transcript as `{uuid}.{driver}.json` and removed with it.
 - Work runs as background jobs, never inside a web request.
-- Every vendor request is saved once as a usage record: who, what, vendor, amount, estimated cost and result.
-- Monthly caps count used and waiting minutes from the database. Stop at cap can be turned off to only raise an alert.
+- Every vendor request is saved once as a usage record: who, what, vendor, amount and result. Prices and cost are left to the vendor's own billing.
+- Monthly caps count used and waiting minutes from the database. One platform cap covers all organizations together and always stops new work when reached; each organization also has its own cap, where stop at cap can be turned off to only raise an alert.
 - Text to speech is recorded in characters and does not use the minute cap.
 - Voice agents can remember callers: notes from earlier calls are given to the agent when the same number calls again. Staff can edit, switch off or forget a caller.
 - Every agent call is graded: reply time, audio and phone line quality are shown in the analysis and in the call record.
@@ -31,6 +31,7 @@ Base path `/api/v1/captainai`. The browser uses the session cookie and sends the
 | Method | Path |
 | --- | --- |
 | GET | `/api/v1/captainai/platform/entitlements` |
+| PUT | `/api/v1/captainai/platform/cap` |
 | PUT | `/api/v1/captainai/platform/entitlements/{tenantId}` |
 | GET | `/api/v1/captainai/platform/overview` |
 | GET | `/api/v1/captainai/platform/vendors` |
@@ -62,7 +63,7 @@ Base path `/api/v1/captainai`. The browser uses the session cookie and sends the
 
 ## Data
 
-Tables: `captainai_callers`, `captainai_conversations`, `captainai_jobs`, `captainai_tenant_entitlements`, `captainai_tenant_settings`, `captainai_usage_by_user`, `captainai_usage_ledger`, `captainai_user_policies`, `captainai_vendors`.
+Tables: `captainai_callers`, `captainai_conversations`, `captainai_jobs`, `captainai_platform_settings`, `captainai_tenant_entitlements`, `captainai_tenant_settings`, `captainai_usage_by_user`, `captainai_usage_ledger`, `captainai_user_policies`, `captainai_vendors`.
 
 Migrations are YAML and PHP files in [`database/`](database/) (13 so far), applied in order by `captain db migrate`. Tenant tables carry `tenant_id` and Core adds the tenant filter to every query.
 

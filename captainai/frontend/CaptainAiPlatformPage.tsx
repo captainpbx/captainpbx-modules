@@ -38,6 +38,8 @@ type CatalogVendor = {
   models: string[];
 };
 
+type PlatformCap = { monthly_minute_cap: number; used_seconds: number; reserved_seconds: number };
+
 type AgentModels = { listen: string; think_provider: string; think: string };
 
 type Vendor = {
@@ -48,12 +50,8 @@ type Vendor = {
   model: string;
   language: string;
   is_default: boolean;
-  price_minute: number | null;
-  price_kchar: number | null;
-  price_agent_minute: number | null;
   voice_agents: boolean;
   agent_models: AgentModels;
-  currency: string;
   has_api_key: boolean;
 };
 
@@ -76,12 +74,8 @@ type VendorForm = {
   language: string;
   enabled: boolean;
   is_default: boolean;
-  price_minute: string;
-  price_kchar: string;
-  price_agent_minute: string;
   voice_agents: boolean;
   agent_models: AgentModels;
-  currency: string;
 };
 
 /** Which settings the vendor window shows. */
@@ -124,12 +118,8 @@ const emptyForm = (driver: string, name: string, model: string): VendorForm => (
   language: 'en',
   enabled: true,
   is_default: true,
-  price_minute: '',
-  price_kchar: '',
-  price_agent_minute: '',
   voice_agents: false,
   agent_models: { listen: 'nova-3', think_provider: 'open_ai', think: 'gpt-4o-mini' },
-  currency: 'USD',
 });
 
 export function CaptainAiPlatformPage() {
@@ -143,6 +133,7 @@ export function CaptainAiPlatformPage() {
   const [catalog, setCatalog] = useState<CatalogVendor[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [ents, setEnts] = useState<Entitlement[]>([]);
+  const [platformCap, setPlatformCap] = useState<PlatformCap | null>(null);
   const [form, setForm] = useState<VendorForm | null>(null);
   const [part, setPart] = useState<Part>('all');
   const [busy, setBusy] = useState(false);
@@ -157,7 +148,8 @@ export function CaptainAiPlatformPage() {
       setError(!o.ok && o.status === 403 ? t('page.forbidden') : t('page.load_failed'));
       return;
     }
-    const ov = o.data as { catalog?: CatalogVendor[]; vendors: Vendor[]; queue_depth: number };
+    const ov = o.data as { catalog?: CatalogVendor[]; vendors: Vendor[]; queue_depth: number; platform_cap?: PlatformCap };
+    setPlatformCap(ov.platform_cap ?? null);
     setCatalog(ov.catalog ?? []);
     setVendors(ov.vendors ?? []);
     setQueueDepth(ov.queue_depth ?? 0);
@@ -185,12 +177,8 @@ export function CaptainAiPlatformPage() {
       language: v.language,
       enabled: v.enabled,
       is_default: v.is_default,
-      price_minute: v.price_minute === null ? '' : String(v.price_minute),
-      price_kchar: v.price_kchar === null ? '' : String(v.price_kchar),
-      price_agent_minute: v.price_agent_minute === null ? '' : String(v.price_agent_minute),
       voice_agents: v.voice_agents,
       agent_models: v.agent_models,
-      currency: v.currency || 'USD',
     });
   }
 
@@ -217,12 +205,8 @@ export function CaptainAiPlatformPage() {
       language: form.language,
       enabled: form.enabled,
       is_default: form.is_default,
-      price_minute: form.price_minute,
-      price_kchar: form.price_kchar,
-      price_agent_minute: form.price_agent_minute,
       voice_agents: form.voice_agents,
       agent_models: form.agent_models,
-      currency: form.currency,
       ...(form.api_key.trim() !== '' ? { api_key: form.api_key.trim() } : {}),
     };
     const res = form.id
@@ -279,6 +263,16 @@ export function CaptainAiPlatformPage() {
     toast.success(row.entitled ? t('toast.tenant_disabled') : t('toast.entitled'));
   }
 
+  async function savePlatformCap(minutes: number) {
+    const res = await api('PUT', '/api/v1/captainai/platform/cap', { monthly_minute_cap: minutes });
+    if (!res.ok) {
+      toast.error(t('toast.cap_failed'));
+      return;
+    }
+    setPlatformCap((res.data as { platform_cap: PlatformCap }).platform_cap);
+    toast.success(t('toast.platform_cap_saved'));
+  }
+
   async function saveCap(row: Entitlement, cap: number) {
     const res = await api('PUT', `/api/v1/captainai/platform/entitlements/${row.tenant_id}`, {
       entitled: row.entitled,
@@ -308,7 +302,6 @@ export function CaptainAiPlatformPage() {
   }
 
   const stt = vendors.find((v) => v.is_default && v.enabled) ?? vendors.find((v) => v.enabled) ?? null;
-  const price = (n: number | null, currency: string): string => (n === null ? t('usage.no_price') : `${n} ${currency}`);
   const show = (p: Part): boolean => part === 'all' || part === p;
   const catalogEntry = form ? catalog.find((c) => c.driver === form.driver) : undefined;
   const models = catalogEntry?.models?.length ? catalogEntry.models : form?.model ? [form.model] : [];
@@ -432,6 +425,36 @@ export function CaptainAiPlatformPage() {
         </TabPanel>
 
         <TabPanel id="tenants" current={tab}>
+          <Panel title={t('panel.platform_cap')}>
+            <p className="cai-hint">{t('hint.platform_cap')}</p>
+            <Fields>
+              <Field name="platform_cap" label={t('label.platform_cap')} help={t('help.platform_cap')}>
+                <input
+                  key={platformCap?.monthly_minute_cap ?? 0}
+                  type="number"
+                  min={0}
+                  defaultValue={platformCap?.monthly_minute_cap ?? 0}
+                  disabled={viewOnly}
+                  onBlur={(ev) => {
+                    if (viewOnly) return;
+                    const n = Math.floor(Number(ev.target.value));
+                    if (!Number.isNaN(n) && n >= 0 && n !== (platformCap?.monthly_minute_cap ?? 0)) void savePlatformCap(n);
+                  }}
+                />
+              </Field>
+            </Fields>
+            {platformCap ? (
+              <p className="cai-hint">
+                {platformCap.monthly_minute_cap > 0
+                  ? t('platform_cap.used', {
+                      used: (platformCap.used_seconds / 60).toFixed(1),
+                      cap: platformCap.monthly_minute_cap,
+                      waiting: (platformCap.reserved_seconds / 60).toFixed(1),
+                    })
+                  : t('platform_cap.none', { used: (platformCap.used_seconds / 60).toFixed(1) })}
+              </p>
+            ) : null}
+          </Panel>
           <Panel title={t('panel.entitlements')}>
             <p className="cai-hint">{t('hint.entitlements')}</p>
             <Table
@@ -485,10 +508,6 @@ export function CaptainAiPlatformPage() {
                     rows={[
                       ['label.model', stt.model],
                       ['label.language', stt.language],
-                      ['label.price_minute', price(stt.price_minute, stt.currency)],
-                      ...(can(stt.driver, 'speech')
-                        ? ([['label.price_kchar', price(stt.price_kchar, stt.currency)]] as [string, string][])
-                        : []),
                     ]}
                     onEdit={() => openEdit(stt, 'transcription')}
                   />
@@ -516,7 +535,6 @@ export function CaptainAiPlatformPage() {
                       ['label.voice_agents', t(v.voice_agents && v.enabled ? 'status.on' : 'status.off')],
                       ['label.think_model', v.agent_models.think],
                       ['label.listen_model', v.agent_models.listen],
-                      ['label.price_agent_minute', price(v.price_agent_minute, v.currency)],
                     ]}
                     onEdit={() => openEdit(v, 'agents')}
                   />
@@ -566,13 +584,6 @@ export function CaptainAiPlatformPage() {
                       placeholder={form.id ? '••••••••' : ''}
                     />
                   </Field>
-                  <Field name="currency" label={t('label.currency')} help={t('help.currency')}>
-                    <input
-                      maxLength={3}
-                      value={form.currency}
-                      onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })}
-                    />
-                  </Field>
                   <Field name="enabled" label={t('label.enabled')} help={t('help.enabled')}>
                     <Toggle checked={form.enabled} onChange={(enabled) => setForm({ ...form, enabled })} />
                   </Field>
@@ -604,26 +615,6 @@ export function CaptainAiPlatformPage() {
                   <Field name="language" label={t('label.language')} help={t('help.language')}>
                     <input value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })} />
                   </Field>
-                  <Field name="price_minute" label={t('label.price_minute')} help={t('help.price_minute')}>
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={form.price_minute}
-                      onChange={(e) => setForm({ ...form, price_minute: e.target.value })}
-                    />
-                  </Field>
-                  {can(form.driver, 'speech') ? (
-                    <Field name="price_kchar" label={t('label.price_kchar')} help={t('help.price_kchar')}>
-                      <input
-                        type="number"
-                        min={0}
-                        step="any"
-                        value={form.price_kchar}
-                        onChange={(e) => setForm({ ...form, price_kchar: e.target.value })}
-                      />
-                    </Field>
-                  ) : null}
                 </Fields>
               </section>
             ) : null}
@@ -646,15 +637,6 @@ export function CaptainAiPlatformPage() {
                   </Field>
                   <Field name="listen_model" label={t('label.listen_model')} help={t('help.listen_model')}>
                     <input value={form.agent_models.listen} maxLength={64} onChange={(e) => setModels({ listen: e.target.value })} />
-                  </Field>
-                  <Field name="price_agent_minute" label={t('label.price_agent_minute')} help={t('help.price_agent_minute')}>
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={form.price_agent_minute}
-                      onChange={(e) => setForm({ ...form, price_agent_minute: e.target.value })}
-                    />
                   </Field>
                 </Fields>
               </section>

@@ -35,6 +35,7 @@ final class CaptainAiPlatformService
             'entitled_tenants' => $entitled,
             'queue_depth' => $this->redis->queueDepth(),
             'supported' => $this->vendors->defaultRow() !== null,
+            'platform_cap' => $this->usage->platformUsage(),
         ];
     }
 
