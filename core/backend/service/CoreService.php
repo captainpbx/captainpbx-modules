@@ -61,7 +61,7 @@ final class CoreService
             $registered = 0;
         }
 
-        $alerts = $this->notifications->recentAlerts($identity->id, 10);
+        $alerts = $this->notifications->recentAlertsForIdentity($identity, $this->current->context()->tenantIdOrNull(), 10);
         $warnings = [];
         foreach ($health['services'] as $svc) {
             if (($svc['status'] ?? '') === 'down' || ($svc['status'] ?? '') === 'degraded') {
