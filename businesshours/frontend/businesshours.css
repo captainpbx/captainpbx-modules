@@ -1,11 +1,3 @@
-.bh-card {
-  overflow: hidden;
-  border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-lg);
-  background: var(--captain-color-surface);
-  box-shadow: var(--captain-shadow-sm);
-}
-
 .bh-flow {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
@@ -40,7 +32,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--captain-brand-primary) 16%, var(--captain-color-chip));
+  background: var(--captain-color-sunken);
   color: var(--captain-brand-primary);
   font-size: var(--captain-text-xs);
   font-weight: 600;
@@ -70,9 +62,9 @@
   align-items: center;
   margin: 0 0 0.85rem;
   padding: 0.7rem 0.85rem;
-  border: 1px solid color-mix(in srgb, var(--captain-brand-primary) 24%, var(--captain-color-line));
+  border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-lg);
-  background: color-mix(in srgb, var(--captain-brand-primary) 8%, var(--captain-color-chip));
+  background: var(--captain-color-sunken);
   color: var(--captain-color-text);
   font-size: var(--captain-text-sm);
 }
@@ -85,7 +77,6 @@
 .bh-actions,
 .bh-section-head,
 .bh-interval-head,
-.bh-foot,
 .bh-next {
   display: flex;
   gap: 0.4rem;
@@ -168,13 +159,6 @@
 .bh-next {
   justify-content: flex-end;
   margin-top: 0.85rem;
-}
-
-.bh-foot {
-  justify-content: space-between;
-  margin-top: 1rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--captain-color-line);
 }
 
 @media (max-width: 900px) {

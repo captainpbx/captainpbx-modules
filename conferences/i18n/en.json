@@ -1,8 +1,8 @@
 {
   "page.title": "Conferences",
-  "page.lede": "Numbered rooms people dial or transfer into. A directory number can ask for the room. Sync & Apply after you save.",
+  "page.lede": "Numbered rooms that people dial or are transferred into.",
   "page.analytics_title": "Conference Analytics",
-  "page.analytics_lede": "Pick a template and a date range, then Apply. The report loads only when you change a filter or press Apply — it does not refresh on its own.",
+  "page.analytics_lede": "Who met, when, and for how long.",
   "nav.conference-analytics": "Conference Analytics",
   "tpl.label": "Report templates",
   "tpl.overview": "Overview",
@@ -166,5 +166,6 @@
   "help.col.mix": "Play the saved room mix when one exists. This is the conference mix, not a per-person recording.",
   "help.report_from": "Start of the range. Use a preset or type a date and time, then Apply.",
   "label.report_to": "To",
-  "help.report_to": "End of the range. Sessions that started after this time are omitted."
+  "help.report_to": "End of the range. Sessions that started after this time are omitted.",
+  "status.off": "Switched off"
 }

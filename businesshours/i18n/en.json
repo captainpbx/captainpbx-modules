@@ -35,7 +35,7 @@
   "label.to_day_of_month": "To day of month",
   "label.to_month": "To month",
   "nav.businesshours": "Business Hours",
-  "page.lede": "A schedule is the calendar. A profile uses that calendar to send callers to the open or closed destination. Auto follows the schedule from the server clock. Give each profile a star code so a phone can force that profile open (*281), force it closed (*291), or follow the schedule again by dialing the same code a second time.",
+  "page.lede": "Set when you are open and where calls go when you are closed.",
   "page.title": "Business Hours",
   "page.title_2": "No schedules yet",
   "page.title_3": "No profiles yet",
@@ -49,8 +49,8 @@
   "toast.profile_deleted": "Profile deleted",
   "toast.schedule_deleted": "Schedule deleted",
   "toast.schedule_is_in_use_by_a_profile_or_could_not_be_": "Schedule is in use by a profile, or could not be deleted",
-  "page.lede_schedules": "A schedule is only the calendar — times and days you are open. It does not answer calls by itself. Profiles follow this calendar when Override is Auto. After you save one, open the Profiles tab to set open and closed destinations and a star code.",
-  "page.lede_profiles": "A profile is what Inbound and IVR pick. Auto follows the attached schedule from the server clock: a matching open window uses the When open destination, otherwise When closed. Each star code selects one profile from a phone (*281 / *291). Dial that code again to follow the schedule.",
+  "page.lede_schedules": "A schedule is a calendar of open times. It takes effect once a profile uses it.",
+  "page.lede_profiles": "A profile sends calls to one place while open and another while closed. Pick it in Inbound or IVR.",
   "page.hint_profile_basics": "Name the profile, attach a schedule, and set a star code so phones can choose this profile. Override Auto follows that schedule; Force open or Force closed ignore it until you return to Auto — or dial the star code again from a phone.",
   "page.hint_profile_modal": "Star code chooses which profile a phone toggles (*281). Auto follows the schedule; Force open or Force closed ignore the calendar until you return to Auto.",
   "flow.schedule_title": "Schedule",
@@ -62,5 +62,12 @@
   "flow.phone_title": "From a phone",
   "flow.phone": "*28n force open, *29n force closed. The same code again follows the schedule.",
   "help.when_open": "Used when Override is Auto (follow schedule) and any open window matches the server clock, or when Override is Force open — including *28 plus this profile’s star code from a phone. Typical choices: IVR menu, extension, or another destination.",
-  "help.when_closed": "Used when Override is Auto and no open window matches, the schedule is disabled, or Override is Force closed — including *29 plus this profile’s star code from a phone. Common choices: voicemail, hangup, busy, or another Business Hours profile (for example a holiday gate)."
+  "help.when_closed": "Used when Override is Auto and no open window matches, the schedule is disabled, or Override is Force closed — including *29 plus this profile’s star code from a phone. Common choices: voicemail, hangup, busy, or another Business Hours profile (for example a holiday gate).",
+  "status.on": "On",
+  "status.off": "Off",
+  "override.auto": "Follows the schedule",
+  "override.force_open": "Forced open",
+  "override.force_closed": "Forced closed",
+  "clock.now": "Server time {{time}}, {{zone}}",
+  "clock.hint": "Opening times use this clock, not the one on your computer. Click to refresh."
 }

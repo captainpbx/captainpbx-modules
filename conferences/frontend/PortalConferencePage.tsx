@@ -66,7 +66,7 @@ export function PortalConferencePage() {
                   <small>{m.caller_number}{m.muted ? ' · muted' : ''}{m.talking ? ' · talking' : ''}</small>
                 </div>
                 {r.can_manage ? (
-                  <div className="conf-row-actions">
+                  <div className="ax-row-actions">
                     <Button type="button" variant="ghost" onClick={() => void act(r.id, m.muted ? 'unmute' : 'mute', m.channel)}>
                       {m.muted ? t('action.unmute') : t('action.mute')}
                     </Button>

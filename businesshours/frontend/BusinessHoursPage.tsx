@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, formatApiError } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, CellSub, CellTitle, DestinationPicker, EmptyState, Field, Fields, Modal, Page, Table, Tabs, Toggle, useToast, type DestinationValue, usePageLoading } from '@captaincore/ui';
+import { askFirst, Alert, Button, CellSub, CellTitle, DestinationPicker, EmptyState, Field, Fields, Modal, Page, Table, Tabs, Toggle, useToast, type DestinationValue, usePageLoading } from '@captaincore/ui';
 import './businesshours.css';
 
 type Interval = {
@@ -52,8 +52,8 @@ type Clock = {
 };
 
 const PAGE_TABS = [
-  { id: 'schedules', label: '1. Schedules' },
-  { id: 'profiles', label: '2. Profiles' },
+  { id: 'schedules', label: 'Schedules' },
+  { id: 'profiles', label: 'Profiles' },
 ];
 
 const SCHEDULE_TABS = [
@@ -281,7 +281,7 @@ export function BusinessHoursPage() {
   }
 
   async function removeSchedule(row: Schedule): Promise<void> {
-    if (!window.confirm(`Delete schedule ${row.name}?`)) return;
+    if (!(await askFirst(`Delete schedule ${row.name}?`))) return;
     const res = await api('DELETE', `/api/v1/businesshours/schedules/${row.id}`, {});
     if (!res.ok) {
       toast.error(t('toast.schedule_is_in_use_by_a_profile_or_could_not_be_'));
@@ -292,7 +292,7 @@ export function BusinessHoursPage() {
   }
 
   async function removeProfile(row: Profile): Promise<void> {
-    if (!window.confirm(`Delete Business Hours profile ${row.name}?`)) return;
+    if (!(await askFirst(`Delete Business Hours profile ${row.name}?`))) return;
     if ((await api('DELETE', `/api/v1/businesshours/profiles/${row.id}`, {})).ok) {
       toast.success(t('toast.profile_deleted'));
       await reload();
@@ -315,6 +315,13 @@ export function BusinessHoursPage() {
       title={t('page.title')}
       lede={t('page.lede')}
       loading={loading}
+      meta={
+        clock ? (
+          <button type="button" className="ax-linkbtn ax-view-ok" title={t('clock.hint')} onClick={() => void refreshClock()}>
+            {t('clock.now', { time: clock.now_local, zone: clock.system_timezone || clock.timezone })}
+          </button>
+        ) : undefined
+      }
       actions={
         <>
           {tab === 'schedules' ? (
@@ -329,96 +336,56 @@ export function BusinessHoursPage() {
         </>
       }
     >
-      <ol className="bh-flow">
-        <li>
-          <strong>{t('flow.schedule_title')}</strong>
-          <span>{t('flow.schedule')}</span>
-        </li>
-        <li>
-          <strong>{t('flow.profile_title')}</strong>
-          <span>{t('flow.profile')}</span>
-        </li>
-        <li>
-          <strong>{t('flow.route_title')}</strong>
-          <span>{t('flow.route')}</span>
-        </li>
-        <li>
-          <strong>{t('flow.phone_title')}</strong>
-          <span>{t('flow.phone')}</span>
-        </li>
-      </ol>
-
-      {clock ? (
-        <div className="bh-clock">
-          <span>
-            System timezone: <strong>{clock.system_timezone || clock.timezone}</strong>
-          </span>
-          <span>
-            Server time now: <strong>{clock.now_local}</strong> ({clock.weekday})
-          </span>
-          {clock.os_timezone ? <span>Appliance OS: {clock.os_timezone}</span> : null}
-          <Button type="button" variant="secondary" onClick={() => void refreshClock()}>
-            Refresh time
-          </Button>
-          <span className="bh-clock-hint">
-            Open/closed checks use this server clock, not your browser. Change it under Captain Bridge → Timezone.
-          </span>
-        </div>
-      ) : null}
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <Tabs tabs={PAGE_TABS} current={tab} onChange={setTab} />
 
       {tab === 'schedules' ? (
         <>
-          <p className="bh-tab-lede">{t('page.lede_schedules')}</p>
+          <p className="ax-page-note">{t('page.lede_schedules')}</p>
           {schedules.length === 0 ? (
             <EmptyState title={t('page.title_2')} action={<Button variant="primary" onClick={() => openSchedule()}>Add schedule</Button>}>
               Start with something simple like Mon–Fri 09:00–17:00. You can add lunch breaks or holidays as extra open windows later.
             </EmptyState>
           ) : (
-            <div className="bh-card">
-              <Table>
-                <thead>
-                  <tr>
-                    <th>Schedule</th>
-                    <th>Open windows</th>
-                    <th>Status</th>
-                    <th />
+            <Table>
+              <thead>
+                <tr>
+                  <th>Schedule</th>
+                  <th>Open windows</th>
+                  <th>Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {schedules.map((row) => (
+                  <tr key={row.id}>
+                    <td>
+                      <CellTitle>{row.name}</CellTitle>
+                      {row.notes ? <CellSub>{row.notes}</CellSub> : null}
+                    </td>
+                    <td>
+                      {row.intervals.length}
+                    </td>
+                    <td>
+                      <span className={`ax-status is-${row.enabled ? 'ok' : 'off'}`}>{t(row.enabled ? 'status.on' : 'status.off')}</span>
+                    </td>
+                    <td className="is-end">
+                      <Button variant="secondary" viewOk onClick={() => openSchedule(row)}>
+                        Edit
+                      </Button>
+                      <Button variant="danger" onClick={() => void removeSchedule(row)}>
+                        Delete
+                      </Button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {schedules.map((row) => (
-                    <tr key={row.id}>
-                      <td>
-                        <CellTitle>{row.name}</CellTitle>
-                        {row.notes ? <CellSub>{row.notes}</CellSub> : null}
-                      </td>
-                      <td>
-                        <CellSub>
-                          {row.intervals.length} window{row.intervals.length === 1 ? '' : 's'}
-                        </CellSub>
-                      </td>
-                      <td>
-                        <Badge tone={row.enabled ? 'ok' : 'muted'}>{row.enabled ? 'Enabled' : 'Disabled'}</Badge>
-                      </td>
-                      <td className="bh-actions">
-                        <Button variant="secondary" viewOk onClick={() => openSchedule(row)}>
-                          Edit
-                        </Button>
-                        <Button variant="danger" onClick={() => void removeSchedule(row)}>
-                          Delete
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           )}
         </>
       ) : (
         <>
-          <p className="bh-tab-lede">{t('page.lede_profiles')}</p>
+          <p className="ax-page-note">{t('page.lede_profiles')} {t('flow.phone')}</p>
           {profiles.length === 0 ? (
             <EmptyState
               title={t('page.title_3')}
@@ -429,63 +396,61 @@ export function BusinessHoursPage() {
               }
             >
               {schedules.length === 0
-                ? 'Create a schedule on tab 1 first, then come back here.'
+                ? 'Create a schedule first, then come back here.'
                 : 'Choose a schedule, then set an open destination (for example an IVR) and a closed destination (for example voicemail or hangup).'}
             </EmptyState>
           ) : (
-            <div className="bh-card">
-              <Table>
-                <thead>
-                  <tr>
-                    <th>Profile</th>
-                    <th>Star code</th>
-                    <th>Schedule</th>
-                    <th>Open</th>
-                    <th>Closed</th>
-                    <th>Override</th>
-                    <th>Status</th>
-                    <th />
+            <Table>
+              <thead>
+                <tr>
+                  <th>Profile</th>
+                  <th>Star code</th>
+                  <th>Schedule</th>
+                  <th>Open</th>
+                  <th>Closed</th>
+                  <th>Override</th>
+                  <th>Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {profiles.map((row) => (
+                  <tr key={row.id}>
+                    <td>
+                      <CellTitle>{row.name}</CellTitle>
+                      {row.timezone ? <CellSub>{row.timezone}</CellSub> : <CellSub>System timezone</CellSub>}
+                    </td>
+                    <td>
+                      {row.code ? (
+                        <>
+                          <CellTitle>*28{row.code}</CellTitle>
+                          <CellSub>*29{row.code}</CellSub>
+                        </>
+                      ) : (
+                        <CellSub>—</CellSub>
+                      )}
+                    </td>
+                    <td>{row.schedule_name}</td>
+                    <td>{row.open_destination_label}</td>
+                    <td>{row.closed_destination_label}</td>
+                    <td>
+                      <span className={row.override === 'auto' ? undefined : 'ax-status is-warn'}>{t(`override.${row.override}`)}</span>
+                    </td>
+                    <td>
+                      <span className={`ax-status is-${row.enabled ? 'ok' : 'off'}`}>{t(row.enabled ? 'status.on' : 'status.off')}</span>
+                    </td>
+                    <td className="is-end">
+                      <Button variant="secondary" viewOk onClick={() => openProfile(row)}>
+                        Edit
+                      </Button>
+                      <Button variant="danger" onClick={() => void removeProfile(row)}>
+                        Delete
+                      </Button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {profiles.map((row) => (
-                    <tr key={row.id}>
-                      <td>
-                        <CellTitle>{row.name}</CellTitle>
-                        {row.timezone ? <CellSub>{row.timezone}</CellSub> : <CellSub>System timezone</CellSub>}
-                      </td>
-                      <td>
-                        {row.code ? (
-                          <>
-                            <CellTitle>*28{row.code}</CellTitle>
-                            <CellSub>*29{row.code}</CellSub>
-                          </>
-                        ) : (
-                          <CellSub>—</CellSub>
-                        )}
-                      </td>
-                      <td>{row.schedule_name}</td>
-                      <td>{row.open_destination_label}</td>
-                      <td>{row.closed_destination_label}</td>
-                      <td>
-                        <Badge tone={row.override === 'auto' ? 'muted' : 'warn'}>{row.override}</Badge>
-                      </td>
-                      <td>
-                        <Badge tone={row.enabled ? 'ok' : 'muted'}>{row.enabled ? 'Enabled' : 'Disabled'}</Badge>
-                      </td>
-                      <td className="bh-actions">
-                        <Button variant="secondary" viewOk onClick={() => openProfile(row)}>
-                          Edit
-                        </Button>
-                        <Button variant="danger" onClick={() => void removeProfile(row)}>
-                          Delete
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           )}
         </>
       )}
@@ -730,7 +695,7 @@ export function BusinessHoursPage() {
               </section>
             )}
 
-            <div className="bh-foot">
+            <div className="ax-form-foot">
               <Button type="button" variant="secondary" viewOk onClick={() => setEditSchedule(undefined)}>
                 Cancel
               </Button>
@@ -894,7 +859,7 @@ export function BusinessHoursPage() {
               </section>
             ) : null}
 
-            <div className="bh-foot">
+            <div className="ax-form-foot">
               <Button type="button" variant="secondary" viewOk onClick={() => setEditProfile(undefined)}>
                 Cancel
               </Button>

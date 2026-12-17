@@ -310,7 +310,22 @@ export function ConferencesPage() {
   };
 
   return (
-    <Page title={t('page.title')} lede={t('page.lede')} loading={loading}>
+    <Page
+      title={t('page.title')}
+      lede={t('page.lede')}
+      loading={loading}
+      actions={
+        tab === 'rooms' ? (
+          <Button variant="primary" disabled={viewOnly} onClick={() => { if (!viewOnly) { setForm(EMPTY_ROOM); setEdit(null); } }}>
+            {t('action.add_room')}
+          </Button>
+        ) : tab === 'directory' ? (
+          <Button variant="primary" disabled={viewOnly} onClick={() => { if (!viewOnly) { setDirForm({ name: '', number: '', greeting_prompt_id: '', digits: 4, dest_invalid_type: 'hangup', dest_invalid_id: null, dest_invalid_arg: null, enabled: true }); setDirEdit(null); } }}>
+            {t('action.add_directory')}
+          </Button>
+        ) : undefined
+      }
+    >
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <Tabs
         tabs={[
@@ -324,9 +339,6 @@ export function ConferencesPage() {
 
       {tab === 'rooms' ? (
         <>
-          <Button type="button" disabled={viewOnly} onClick={() => { if (!viewOnly) { setForm(EMPTY_ROOM); setEdit(null); } }}>
-            {t('action.add_room')}
-          </Button>
           {rooms.length === 0 ? (
             <EmptyState title={t('rooms.empty')}>{t('rooms.empty_hint')}</EmptyState>
           ) : (
@@ -335,24 +347,24 @@ export function ConferencesPage() {
                 { key: 'name', header: t('col.name') },
                 { key: 'number', header: t('col.number') },
                 { key: 'pin', header: t('col.pin') },
-                { key: 'actions', header: '' },
+                { key: 'actions', header: '', className: 'is-end' },
               ]}
               rows={rooms.map((r) => ({
                 key: r.id,
                 name: (
                   <>
                     <CellTitle>{r.name}</CellTitle>
-                    <CellSub>{r.enabled ? '' : t('label.enabled')}</CellSub>
+                    <CellSub>{r.enabled ? '' : t('status.off')}</CellSub>
                   </>
                 ),
                 number: r.number,
                 pin: r.user_pin || t('pin.none'),
                 actions: (
-                  <div className="conf-row-actions">
+                  <div className="ax-row-actions">
                     <Button type="button" variant="ghost" viewOk onClick={() => { setForm(roomToForm(r)); setEdit(r); }}>
                       {t('action.edit')}
                     </Button>
-                    <Button type="button" variant="ghost" disabled={viewOnly} onClick={() => { if (!viewOnly) void removeRoom(r); }}>
+                    <Button type="button" variant="danger" disabled={viewOnly} onClick={() => { if (!viewOnly) void removeRoom(r); }}>
                       {t('action.delete')}
                     </Button>
                   </div>
@@ -365,9 +377,6 @@ export function ConferencesPage() {
 
       {tab === 'directory' ? (
         <>
-          <Button type="button" disabled={viewOnly} onClick={() => { if (!viewOnly) { setDirForm({ name: '', number: '', greeting_prompt_id: '', digits: 4, dest_invalid_type: 'hangup', dest_invalid_id: null, dest_invalid_arg: null, enabled: true }); setDirEdit(null); } }}>
-            {t('action.add_directory')}
-          </Button>
           {directories.length === 0 ? (
             <EmptyState title={t('dir.empty')}>{t('dir.empty_hint')}</EmptyState>
           ) : (
@@ -375,14 +384,14 @@ export function ConferencesPage() {
               columns={[
                 { key: 'name', header: t('col.name') },
                 { key: 'number', header: t('col.number') },
-                { key: 'actions', header: '' },
+                { key: 'actions', header: '', className: 'is-end' },
               ]}
               rows={directories.map((d) => ({
                 key: d.id,
                 name: d.name,
                 number: d.number,
                 actions: (
-                  <div className="conf-row-actions">
+                  <div className="ax-row-actions">
                     <Button
                       type="button"
                       variant="ghost"
@@ -403,7 +412,7 @@ export function ConferencesPage() {
                     >
                       {t('action.edit')}
                     </Button>
-                    <Button type="button" variant="ghost" disabled={viewOnly} onClick={() => { if (!viewOnly) void api('DELETE', `/api/v1/conferences/directories/${d.id}`, {}).then(() => load()); }}>
+                    <Button type="button" variant="danger" disabled={viewOnly} onClick={() => { if (!viewOnly) void api('DELETE', `/api/v1/conferences/directories/${d.id}`, {}).then(() => load()); }}>
                       {t('action.delete')}
                     </Button>
                   </div>
@@ -426,7 +435,7 @@ export function ConferencesPage() {
                   {r.name} ({r.number})
                 </h2>
                 {r.can_manage ? (
-                  <div className="conf-row-actions">
+                  <div className="ax-row-actions">
                     <Button type="button" variant="secondary" disabled={viewOnly} onClick={() => void act(r.id, 'lock')}>{t('action.lock')}</Button>
                     <Button type="button" variant="secondary" disabled={viewOnly} onClick={() => void act(r.id, 'unlock')}>{t('action.unlock')}</Button>
                   </div>
@@ -444,7 +453,7 @@ export function ConferencesPage() {
                       </small>
                     </div>
                     {r.can_manage ? (
-                      <div className="conf-row-actions">
+                      <div className="ax-row-actions">
                         <Button type="button" variant="ghost" disabled={viewOnly} onClick={() => void act(r.id, m.muted ? 'unmute' : 'mute', { channel: m.channel })}>
                           {m.muted ? t('action.unmute') : t('action.mute')}
                         </Button>
