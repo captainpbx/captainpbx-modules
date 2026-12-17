@@ -673,7 +673,7 @@ export function SystemWatchPage({
       actions={
         <>
           <Button
-            variant="pill"
+            variant="secondary"
             viewOk
             disabled={refreshing}
             onClick={() => {
@@ -685,10 +685,10 @@ export function SystemWatchPage({
           >
             {refreshing ? t('action.refreshing') : t('action.refresh')}
           </Button>
-          <Button variant="pill" viewOk onClick={resetLayout}>{t('action.reset_layout')}</Button>
+          <Button variant="secondary" viewOk onClick={resetLayout}>{t('action.reset_layout')}</Button>
           <div className="pulse-catalog-wrap" ref={catalogRef}>
             <Button
-              variant="pill"
+              variant="secondary"
               viewOk
               aria-expanded={catalogOpen}
               aria-haspopup="true"
@@ -1093,7 +1093,7 @@ function SystemHealthPanel({ data }: { data: Record<string, unknown> }) {
     typeof data.mem_available_kb === 'number' ? (data.mem_available_kb as number) * 1024 : null;
 
   return (
-    <>
+    <div className="pulse-health">
       <div className="pulse-health-toolbar">
         <span className="pulse-health-label">{t('health.history')}</span>
         <RangeTabs range={range} onChange={setRange} />
@@ -1139,7 +1139,7 @@ function SystemHealthPanel({ data }: { data: Record<string, unknown> }) {
           onClose={() => setOpenMetric(null)}
         />
       ) : null}
-    </>
+    </div>
   );
 }
 
