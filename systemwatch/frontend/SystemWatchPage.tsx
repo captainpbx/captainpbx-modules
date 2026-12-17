@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { api } from '@captaincore/api';
+import { api, NOTIFICATIONS_CHANGED } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import { BRAND_CHANGE_EVENT, readBrandName, readBrandProduct } from '@captaincore/theme';
-import { Alert, BootSplash, Button, Page, Tabs } from '@captaincore/ui';
+import { Alert, BootSplash, Button, Page, Tabs, useToast } from '@captaincore/ui';
 import { NotesPanel } from './NotesPanel';
 import { EndpointAlertsPanel } from './EndpointAlertsPanel';
 import './systemwatch.css';
@@ -508,6 +508,8 @@ export function SystemWatchPage({
       }
     })();
 
+    const onAlerts = (): void => void loadWidget('alerts', genRef.current, true);
+    window.addEventListener(NOTIFICATIONS_CHANGED, onAlerts);
     const pollTimer = window.setInterval(() => {
       if (document.hidden) {
         return;
@@ -517,9 +519,10 @@ export function SystemWatchPage({
     }, POLL_MS);
     return () => {
       window.clearInterval(pollTimer);
+      window.removeEventListener(NOTIFICATIONS_CHANGED, onAlerts);
       genRef.current += 1;
     };
-  }, [loadWidgets, tenantId, t]);
+  }, [loadWidget, loadWidgets, tenantId, t]);
 
   function persistLayout(next: LayoutItem[]): void {
     const ordered = next.map((row) => ({ ...row, order: row.y * MAX_W + row.x }));
@@ -861,7 +864,21 @@ function AlertsPanel({
   onGo?: (path: string) => void;
 }) {
   const t = useT('systemwatch');
+  const toast = useToast();
+  const [busy, setBusy] = useState('');
   const items = asList<AlertRow>(data.items);
+
+  async function resolve(id: string): Promise<void> {
+    setBusy(id);
+    const res = await api('POST', `/api/v1/captaincore/notifications/${encodeURIComponent(id)}/dismiss`, {});
+    setBusy('');
+    if (!res.ok) {
+      toast.error(t('alerts.resolve_failed'));
+      return;
+    }
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
+  }
+
   if (items.length === 0) {
     return (
       <div className="pulse-alerts-empty">
@@ -883,11 +900,18 @@ function AlertsPanel({
               <strong>{a.title}</strong>
               {a.body ? <small>{a.body}</small> : null}
             </div>
-            {href && onGo ? (
-              <Button variant="secondary" viewOk onClick={() => onGo(href)}>
-                {action}
-              </Button>
-            ) : null}
+            <div className="ax-row-actions">
+              {href && onGo ? (
+                <Button variant="secondary" viewOk onClick={() => onGo(href)}>
+                  {action}
+                </Button>
+              ) : null}
+              {a.id ? (
+                <Button variant="secondary" disabled={busy !== ''} onClick={() => void resolve(String(a.id))}>
+                  {t('alerts.resolve')}
+                </Button>
+              ) : null}
+            </div>
           </li>
         );
       })}

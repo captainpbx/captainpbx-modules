@@ -134,5 +134,7 @@
   "notes.error_save": "Could not save the note.",
   "notes.error_update": "Could not update the note.",
   "notes.error_delete": "Could not delete the note.",
-  "health.history": "History"
+  "health.history": "History",
+  "alerts.resolve": "Resolve",
+  "alerts.resolve_failed": "Could not resolve this alert"
 }
