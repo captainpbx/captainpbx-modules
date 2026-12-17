@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@captaincore/api';
-import { ThemeSwitcher } from '@captaincore/Brand';
+import { TextSizeSwitcher, ThemeSwitcher } from '@captaincore/Brand';
 import { useI18n, useT } from '@captaincore/i18n';
 import { applyPreferenceBag, type ThemePreference } from '@captaincore/theme';
 import { Alert, Button, Field, Fields, Page, Panel, TabPanel, Tabs, Toggle, useToast } from '@captaincore/ui';
@@ -672,6 +672,9 @@ export function PortalSettingsPage({ extension, onToggle, presence, savingPresen
       <TabPanel id="account" current={tab} className="portal-settings-tab">
         <Panel title={t('settings.account')}>
           <ThemeSwitcher busy={Boolean(busy.theme)} onPersist={persistTheme} />
+          <TextSizeSwitcher onPersist={async (size) => {
+            await api('PUT', '/api/v1/auth/preferences', { text_size: size });
+          }} />
           <Field name="language" label={t('settings.language')}>
             <select
               value={i18n.locale}

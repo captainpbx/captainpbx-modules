@@ -20,6 +20,8 @@ final class PreferenceService implements AccountPreferences
 {
     public const THEMES = ['light', 'dark', 'system'];
 
+    public const TEXT_SIZES = ['small', 'standard', 'large', 'extra'];
+
     private const NOTES_MAX = 8000;
     private const LAYOUT_MAX = 48;
 
@@ -83,6 +85,13 @@ final class PreferenceService implements AccountPreferences
                 throw new ValidationException(['theme' => ['invalid']]);
             }
             $next['theme'] = $theme;
+        }
+        if (array_key_exists('text_size', $payload)) {
+            $size = is_string($payload['text_size']) ? $payload['text_size'] : '';
+            if (!in_array($size, self::TEXT_SIZES, true)) {
+                throw new ValidationException(['text_size' => ['invalid']]);
+            }
+            $next['text_size'] = $size;
         }
         if (array_key_exists('language', $payload)) {
             $language = is_string($payload['language']) ? trim($payload['language']) : '';
@@ -160,6 +169,9 @@ final class PreferenceService implements AccountPreferences
 
         return [
             'theme' => is_string($theme) && in_array($theme, self::THEMES, true) ? $theme : 'system',
+            'text_size' => is_string($stored['text_size'] ?? null) && in_array($stored['text_size'], self::TEXT_SIZES, true)
+                ? $stored['text_size']
+                : 'standard',
             'language' => $this->normalizeLanguage($stored['language'] ?? ''),
             'sidebar_collapsed' => $this->asBool($stored['sidebar_collapsed'] ?? false),
             'pulse_layout' => $this->normalizeLayout($stored['pulse_layout'] ?? []),

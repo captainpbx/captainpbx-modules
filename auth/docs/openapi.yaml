@@ -235,7 +235,7 @@ paths:
             schema:
               type: object
               additionalProperties: true
-              description: Request payload
+              description: Preference fields. text_size is small, standard, large, or extra.
 
       responses:
         '200':

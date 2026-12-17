@@ -168,6 +168,7 @@ final class AuthHttpTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $got = json_decode((string) $this->client->getResponse()->getContent(), true);
         self::assertSame('light', $got['preferences']['theme']);
+        self::assertSame('standard', $got['preferences']['text_size']);
         self::assertSame('', $got['preferences']['language']);
         self::assertFalse($got['preferences']['sidebar_collapsed']);
         self::assertSame([], $got['preferences']['pulse_layout']);
