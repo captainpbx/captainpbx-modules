@@ -382,10 +382,7 @@ final class IvrService
                 } elseif (!$this->destinations->exists($ctx, new DestinationRef('ai_agent', $agent))) {
                     $errors[] = 'ai_unknown_agent:' . $node['id'];
                 }
-                $else = array_filter($graph['edges'], static fn (array $e): bool => (string) $e['from_node_id'] === (string) $node['id'] && (string) $e['match_key'] === 'else');
-                if ($else === []) {
-                    $errors[] = 'ai_without_else:' . $node['id'];
-                } elseif ($this->elseLoops($graph, (string) $node['id'])) {
+                if ($this->elseLoops($graph, (string) $node['id'])) {
                     $errors[] = 'ai_else_loop:' . $node['id'];
                 }
             }

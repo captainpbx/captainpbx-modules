@@ -102,11 +102,13 @@
   "help.report.steps": "How many nodes they visited in this session.",
   "help.report.goal": "Whether they reached a goal node.",
   "label.voice_agent": "Voice agent",
-  "help.the_agent_that_answers_at_this_step_if_it_is_sw": "The agent that answers at this step. If it is switched off or deleted, calls take the Else path.",
   "option.choose_a_voice_agent": "Choose a voice agent",
-  "label.else_path": "Else path",
-  "help.required_used_when_the_ai_cannot_connect_fails": "Required. Used when the AI cannot connect, fails, is too slow, is out of minutes or hears nobody.",
-  "label.other_paths": "Other paths",
-  "help.optional_finished_hangs_up_and_blocked_uses_els": "Optional. If empty, Finished hangs up and Blocked uses the Else path.",
-  "help.talk_with_ai_set_on_canvas": "This path goes to a Talk with AI step. Change it on the canvas."
+  "help.talk_with_ai_set_on_canvas": "This path goes to a Talk with AI step. Change it on the canvas.",
+  "help.ai_step_agent": "The agent that answers at this step.",
+  "help.ai_fallback": "If the agent cannot talk, or nobody answers a transfer, callers go to the fallback set on the agent. Nothing else is needed here.",
+  "label.ai_more": "More options",
+  "label.ai_paths": "Use different paths in this IVR",
+  "help.ai_paths": "Optional. Else replaces the agent's fallback for calls from this IVR. Finished is for callers who are done, otherwise the call ends. Blocked is for unwanted callers, otherwise the agent's own setting is used.",
+  "ai.cannot_help": "Else",
+  "ai.own_fallback": "Uses the agent's fallback"
 }

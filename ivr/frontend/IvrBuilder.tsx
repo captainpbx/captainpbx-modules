@@ -283,6 +283,7 @@ function activeMenuDigits(config: Record<string, unknown>, wiredKeys: string[]):
 }
 
 function IvrFlowNode({ id, data, selected }: NodeProps<Node<FlowNodeData>>) {
+  const t = useT('ivr');
   const edges = useEdges();
   const nodes = useNodes();
   const chrome = useContext(BuilderChromeContext);
@@ -291,7 +292,7 @@ function IvrFlowNode({ id, data, selected }: NodeProps<Node<FlowNodeData>>) {
   const wiredKeys = outs.map((edge) => edge.sourceHandle || 'next');
   const digits = data.kind === 'menu' ? activeMenuDigits(data.config, wiredKeys) : [];
   const menuPorts =
-    data.kind === 'menu' ? [...digits, ...SPECIAL_PORTS] : data.kind === 'ai' ? [...AI_PORTS] : data.kind === 'play' || data.kind === 'moh' ? ['next'] : [];
+    data.kind === 'menu' ? [...digits, ...SPECIAL_PORTS] : data.kind === 'ai' ? AI_PORTS.filter((key) => wiredKeys.includes(key)) : data.kind === 'play' || data.kind === 'moh' ? ['next'] : [];
 
   function targetLabel(match: string): string | null {
     const edge = outs.find((e) => (e.sourceHandle || 'next') === match);
@@ -360,8 +361,8 @@ function IvrFlowNode({ id, data, selected }: NodeProps<Node<FlowNodeData>>) {
         {data.kind === 'ai' ? (
           <>
             <span className={destName ? 'is-set' : 'is-empty'}>{destName ?? 'Choose a voice agent'}</span>
-            <div className={`ivr-node__status${targetLabel('else') ? ' is-ready' : ''}`}>
-              {targetLabel('else') ? `Else → ${targetLabel('else')}` : 'Else path needed'}
+            <div className="ivr-node__status is-ready">
+              {targetLabel('else') ? `${t('ai.cannot_help')} → ${targetLabel('else')}` : t('ai.own_fallback')}
             </div>
           </>
         ) : null}
@@ -565,7 +566,7 @@ function firstOpenPort(node: Node<FlowNodeData> | undefined, wired: string[]): s
     return wired.includes('next') ? null : 'next';
   }
   if (node.data.kind === 'ai') {
-    return AI_PORTS.find((key) => !wired.includes(key)) ?? null;
+    return null; // complete as it is, its other paths are optional
   }
   if (node.data.kind === 'menu') {
     const digits = activeMenuDigits(node.data.config, wired);
@@ -1624,7 +1625,7 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
                     <Field
                       name="ai_agent"
                       label={t('label.voice_agent')}
-                      help={t('help.the_agent_that_answers_at_this_step_if_it_is_sw')}
+                      help={t('help.ai_step_agent')}
                     >
                       <select
                         value={String(selected.data.config.destination_id ?? '')}
@@ -1640,8 +1641,11 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
                     </Field>
                   </Fields>
                 </section>
-                {pathEditor(['else'], t('label.else_path'), t('help.required_used_when_the_ai_cannot_connect_fails'))}
-                {pathEditor(['finished', 'blocked'], t('label.other_paths'), t('help.optional_finished_hangs_up_and_blocked_uses_els'))}
+                <p className="ivr-props-note">{t('help.ai_fallback')}</p>
+                <details className="ivr-more" open={AI_PORTS.some((key) => menuWiredTarget(key) !== '') || undefined}>
+                  <summary>{t('label.ai_more')}</summary>
+                  {pathEditor([...AI_PORTS], t('label.ai_paths'), t('help.ai_paths'))}
+                </details>
               </>
             ) : null}
 

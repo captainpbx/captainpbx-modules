@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\Ivr\Config;
 
+use CaptainPbx\CaptainCore\Dialplan\AiStep;
 use CaptainPbx\Modules\Ivr\Service\IvrService;
 use CaptainPbx\CaptainCore\Asterisk\EndpointName;
 use CaptainPbx\CaptainCore\Destination\DestinationRef;
@@ -160,14 +161,16 @@ final class IvrDialplanProvider implements DialplanProvider
             if ($kind === 'ai') {
                 $edges = $edgesByFrom[$id] ?? [];
                 $else = $this->edgeTarget($edges, 'else');
-                $blocked = $this->edgeTarget($edges, 'blocked') ?? $else;
+                $blocked = $this->edgeTarget($edges, 'blocked');
                 $finished = $this->edgeTarget($edges, 'finished');
                 $agent = strtolower(preg_replace('/[^0-9A-Za-z]/', '', (string) ($config['destination_id'] ?? '')) ?? '');
                 $agentCtx = EndpointName::aiAgent($slug, $agent);
                 $go = fn (?string $to): string => $to !== null && isset($nodes[$to]) ? $this->nodeExt($to) . ',1' : '';
                 $body .= " same => n,Set(CAPTAIN_AI_RESULT=else)\n";
                 $body .= " same => n,Set(CAPTAIN_AI_REASON=agent_gone)\n";
-                // Checked on every call: an agent deleted or switched off after Apply goes to Else.
+                $body .= ' same => n,Set(' . AiStep::HOME . '=' . $main . ',' . $ext . ",1)\n";
+                $body .= ' same => n,Set(' . AiStep::ELSE_PATH . '=' . ($go($else) !== '' ? $main . ',' . $go($else) : '') . ")\n";
+                // Checked on every call: the agent may be deleted after Apply.
                 $body .= ' same => n,GosubIf($[${DIALPLAN_EXISTS(' . $agentCtx . ',run,1)}]?' . $agentCtx . ",run,1)\n";
                 $body .= ' same => n,' . $this->userEvent('ai_${CAPTAIN_AI_RESULT}', '${CAPTAIN_AI_REASON}') . "\n";
                 if ($go($finished) !== '') {
@@ -175,9 +178,9 @@ final class IvrDialplanProvider implements DialplanProvider
                 } else {
                     $body .= ' same => n,ExecIf($["${CAPTAIN_AI_RESULT}" = "finished"]?Hangup())' . "\n";
                 }
-                if ($go($blocked) !== '') {
-                    $body .= ' same => n,GotoIf($["${CAPTAIN_AI_RESULT}" = "blocked"]?' . $go($blocked) . ")\n";
-                }
+                $body .= ' same => n,GotoIf($["${CAPTAIN_AI_RESULT}" = "blocked"]?' . ($go($blocked) ?: $agentCtx . ',blocked,1') . ")\n";
+                // The agent's own fallback; it takes the Else path when this step has one.
+                $body .= ' same => n,GotoIf($[${DIALPLAN_EXISTS(' . $agentCtx . ',fallback,1)}]?' . $agentCtx . ",fallback,1)\n";
                 if ($go($else) !== '') {
                     $body .= ' same => n,Goto(' . $go($else) . ")\n";
                 }
