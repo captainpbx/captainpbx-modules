@@ -402,9 +402,8 @@ final class CaptainImportHttpTest extends ApiTestCase
             'source_key' => 'dev:synthetic',
             'natural_key' => 'dev:4101',
             'payload_enc' => $secrets->encrypt([
-                'username' => 'synthetic-phone',
-                'mac' => '00:11:22:33:44:55',
-                'model' => 'Deskset',
+                'extension_ref' => 'number:4101',
+                'label' => 'synthetic-phone',
                 'secret' => $secret,
             ]),
             'existing_id' => null,
@@ -447,7 +446,7 @@ final class CaptainImportHttpTest extends ApiTestCase
         self::assertStringContainsString('extensions_custom.conf', $raw);
         self::assertStringNotContainsString($secret, $raw);
         self::assertStringNotContainsString('SYNTHETIC-DIALPLAN-BODY', $raw);
-        self::assertSame('synthetic-phone', $json['devices'][0]['username'] ?? null);
+        self::assertSame('synthetic-phone', $json['devices'][0]['label'] ?? null);
 
         $this->client->request('GET', '/api/v1/captainimport/jobs/' . $id . '/report?format=csv');
         self::assertResponseIsSuccessful();

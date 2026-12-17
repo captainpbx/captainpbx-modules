@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\CaptainImport\Service;
 
+use CaptainPbx\CaptainCore\Asterisk\EndpointName;
 use CaptainPbx\CaptainCore\Database\Audit\AuditEvent;
 use CaptainPbx\CaptainCore\Database\Audit\AuditHook;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
@@ -86,6 +87,7 @@ final class ImportGoliveService
         $skippedRows = [];
         $warnings = [];
         $devices = [];
+        $phones = $this->createdPhones($ctx, $jobId);
         foreach (WizardSteps::KEYS as $key) {
             $steps[$key] = ['key' => $key, 'created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
         }
@@ -128,7 +130,7 @@ final class ImportGoliveService
                 }
             }
             if ((string) $row['kind'] === 'device') {
-                $device = $this->device($row['payload_enc'] ?? null);
+                $device = $this->device($row['payload_enc'] ?? null, $phones[(string) $row['source_key']] ?? []);
                 if ($device !== null) {
                     $devices[] = $device;
                 }
@@ -145,7 +147,7 @@ final class ImportGoliveService
             'warnings' => array_slice($warnings, 0, 200),
             'steps' => array_values($steps),
             'skipped_rows' => array_slice($skippedRows, 0, 200),
-            'devices' => array_slice($devices, 0, 200),
+            'devices' => $devices,
             'custom_files' => $this->customFiles($jobId),
         ];
     }
@@ -202,11 +204,11 @@ final class ImportGoliveService
             $pdf->paragraph('No devices in this import.');
         } else {
             $pdf->table(
-                ['Username', 'MAC', 'Model'],
+                ['Extension', 'Phone', 'Username'],
                 array_map(static fn (array $row): array => [
+                    (string) $row['extension'],
+                    (string) $row['label'],
                     (string) $row['username'],
-                    (string) $row['mac'],
-                    (string) $row['model'],
                 ], $doc['devices']),
             );
         }
@@ -225,7 +227,7 @@ final class ImportGoliveService
             $lines[] = $this->csvLine(['skipped', '', (string) $row['kind'], (string) $row['source_key'], implode(' ', $row['codes'])]);
         }
         foreach ($doc['devices'] as $row) {
-            $lines[] = $this->csvLine(['device', '', 'device', (string) $row['username'], trim((string) $row['mac'] . ' ' . (string) $row['model'])]);
+            $lines[] = $this->csvLine(['device', '', 'device', (string) $row['username'], trim((string) $row['extension'] . ' ' . (string) $row['label'])]);
         }
         foreach ($doc['custom_files'] as $name) {
             $lines[] = $this->csvLine(['custom_file', '', '', (string) $name, '']);
@@ -369,9 +371,32 @@ final class ImportGoliveService
     }
 
     /**
-     * @return array{username: string, mac: string, model: string}|null
+     * The phones this import made or matched, by source key. Their login is only known once they exist.
+     *
+     * @return array<string, array<string, mixed>>
      */
-    private function device(mixed $cipher): ?array
+    private function createdPhones(TenantContext $ctx, string $jobId): array
+    {
+        $rows = [];
+        foreach ($this->factory->tenant('devices_devices', $ctx)->all() as $row) {
+            $rows[(string) $row['id']] = $row;
+        }
+        $out = [];
+        foreach ($this->factory->tenant('captainimport_ledger', $ctx)->where(['job_id' => $jobId, 'kind' => 'device']) as $row) {
+            $phone = $rows[(string) $row['captain_id']] ?? null;
+            if ($phone !== null) {
+                $out[(string) $row['source_key']] = $phone;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $phone
+     * @return array{extension: string, label: string, username: string}|null
+     */
+    private function device(mixed $cipher, array $phone): ?array
     {
         if (!is_string($cipher) || $cipher === '') {
             return null;
@@ -381,20 +406,17 @@ final class ImportGoliveService
         } catch (\Throwable) {
             return null;
         }
-        $username = '';
-        foreach (['username', 'sip_username'] as $key) {
-            if (isset($payload[$key]) && is_string($payload[$key]) && $payload[$key] !== '') {
-                $username = $payload[$key];
-                break;
-            }
-        }
-        $mac = isset($payload['mac']) && is_string($payload['mac']) ? $payload['mac'] : '';
-        $model = isset($payload['model']) && is_string($payload['model']) ? $payload['model'] : '';
-        if ($username === '' && $mac === '' && $model === '') {
+        $extension = (string) preg_replace('/^number:/', '', trim((string) ($payload['extension_ref'] ?? '')));
+        $label = trim((string) ($phone['label'] ?? $payload['label'] ?? ''));
+        if ($extension === '' && $label === '') {
             return null;
         }
 
-        return ['username' => $username, 'mac' => $mac, 'model' => $model];
+        return [
+            'extension' => $extension,
+            'label' => $label,
+            'username' => EndpointName::authUserFromEndpoint((string) ($phone['endpoint_id'] ?? '')),
+        ];
     }
 
     /**

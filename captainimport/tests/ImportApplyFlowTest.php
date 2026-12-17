@@ -127,6 +127,12 @@ final class ImportApplyFlowTest extends ApiTestCase
         self::assertTrue((bool) ($desk['dnd'] ?? false) || (int) ($desk['dnd'] ?? 0) === 1);
         self::assertSame('2000', (string) ($desk['fwd_always'] ?? ''));
 
+        // The report lists every phone with the login to type into it.
+        $report = $this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/report')['devices'] ?? [];
+        $logins = array_column($report, 'username', 'extension');
+        self::assertSame('1001', (string) ($logins['1001'] ?? ''));
+        self::assertNotContains('', array_map('strval', $logins));
+
         $afterDev = count($dev);
         $retry = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/steps/desks/retry', [], [], $csrf);
         $csrf = (string) ($retry['csrf'] ?? $csrf);
