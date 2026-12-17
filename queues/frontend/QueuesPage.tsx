@@ -4,9 +4,7 @@ import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 import { useT } from '@captaincore/i18n';
 import {
   Alert,
-  Badge,
   Button,
-  CellTitle,
   Confirm,
   EmptyState,
   Page,
@@ -212,9 +210,9 @@ export function QueuesPage() {
         title={view.kind === 'new' ? t('action.new') : form.name || t('action.settings')}
         lede={view.kind === 'new' ? t('create.hint') : t('edit.hint')}
         loading={loading}
+        back={{ label: t('page.title'), onClick: backToList }}
         actions={
           <div className="queue-page-actions">
-            <Button type="button" viewOk onClick={backToList}>{t('action.back')}</Button>
             {view.kind === 'settings' ? (
               <Button type="button" onClick={() => goQueue(`/queues/${view.id}/agents`)}>{t('action.agents')}</Button>
             ) : null}
@@ -264,9 +262,9 @@ export function QueuesPage() {
         title={t('agents.title', { name: form.name || activeQueue?.name || t('page.title') })}
         lede={t('agents.lede')}
         loading={loading}
+        back={{ label: t('page.title'), onClick: backToList }}
         actions={
           <div className="queue-page-actions">
-            <Button type="button" viewOk onClick={backToList}>{t('action.back')}</Button>
             <Button type="button" onClick={() => goQueue(`/queues/${view.id}`)}>{t('action.settings')}</Button>
           </div>
         }
@@ -282,9 +280,9 @@ export function QueuesPage() {
               occupiedIds={occupiedSupervisorIds(rows, view.id, form.members)}
               onChange={(members) => setForm({ ...form, members })}
             />
-            <div className="queue-agents-savebar">
-              <Button type="submit" variant="primary" disabled={busy}>{t('action.save_agents')}</Button>
+            <div className="ax-page-foot">
               <Button type="button" viewOk onClick={backToList}>{t('action.done')}</Button>
+              <Button type="submit" variant="primary" disabled={busy}>{t('action.save_agents')}</Button>
             </div>
           </form>
         )}
@@ -318,25 +316,27 @@ export function QueuesPage() {
             { key: 'strategy', header: t('col.strategy') },
             { key: 'members', header: t('col.members'), className: 'queue-col-count' },
             { key: 'enabled', header: t('col.enabled'), className: 'queue-col-status' },
-            { key: 'actions', header: t('col.actions'), className: 'queue-col-actions' },
+            { key: 'actions', header: '', className: 'is-end' },
           ]}
           rows={rows.map((row) => ({
             key: row.id,
             number: (
-              <button type="button" className="queue-link" onClick={() => goQueue(`/queues/${row.id}`)}>
-                <CellTitle>{row.number}</CellTitle>
+              <strong>{row.number}</strong>
+            ),
+            name: (
+              <button type="button" className="ax-linkbtn ax-view-ok" onClick={() => goQueue(`/queues/${row.id}`)}>
+                {row.name}
               </button>
             ),
-            name: row.name,
             strategy: strategies.find((s) => s.id === row.strategy)?.label ?? row.strategy,
             members: (
-              <button type="button" className="queue-link" onClick={() => goQueue(`/queues/${row.id}/agents`)}>
-                {t('action.agents.n', { count: String(row.members?.length ?? 0) })}
+              <button type="button" className="ax-linkbtn ax-view-ok" onClick={() => goQueue(`/queues/${row.id}/agents`)}>
+                {row.members?.length ?? 0}
               </button>
             ),
-            enabled: row.enabled ? <Badge tone="ok">{t('status.on')}</Badge> : <Badge>{t('status.off')}</Badge>,
+            enabled: <span className={`ax-status is-${row.enabled ? 'ok' : 'off'}`}>{t(row.enabled ? 'status.on' : 'status.off')}</span>,
             actions: (
-              <div className="queue-row-actions">
+              <div className="ax-row-actions">
                 <Button type="button" variant="ghost" onClick={() => goQueue(`/queues/${row.id}`)}>{t('action.settings')}</Button>
                 <Button type="button" variant="ghost" onClick={() => goQueue(`/queues/${row.id}/agents`)}>{t('action.agents')}</Button>
               </div>

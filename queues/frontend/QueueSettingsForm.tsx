@@ -120,7 +120,7 @@ export function QueueSettingsForm({
 
       <TabPanel id="general" current={tab}>
         <Section title={t('group.identity')} hint={t('group.identity.hint')}>
-          <Fields>
+          <Fields compact>
             <Field name="name" label={t('field.name')} help={t('field.name.help')}>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
             </Field>
@@ -138,7 +138,7 @@ export function QueueSettingsForm({
           </Fields>
         </Section>
         <Section title={t('group.display')} hint={t('group.display.hint')}>
-          <Fields>
+          <Fields compact>
             <Field name="cid" label={t('field.cid')} help={t('field.cid.help')}>
               <input value={form.cid_prefix} onChange={(e) => setForm({ ...form, cid_prefix: e.target.value })} placeholder="Sales:" />
             </Field>
@@ -156,7 +156,7 @@ export function QueueSettingsForm({
 
       <TabPanel id="callers" current={tab}>
         <Section title={t('group.waiting')} hint={t('group.waiting.hint')}>
-          <Fields>
+          <Fields compact>
             <Field name="moh" label={t('field.moh')} help={t('field.moh.help')}>
               <select value={form.moh_class_id} onChange={(e) => setForm({ ...form, moh_class_id: e.target.value })}>
                 <option value="">{t('none')}</option>
@@ -172,7 +172,7 @@ export function QueueSettingsForm({
           </Fields>
         </Section>
         <Section title={t('group.capacity')} hint={t('group.capacity.hint')}>
-          <Fields>
+          <Fields compact>
             <Field name="maxwait" label={t('field.maxwait')} help={t('field.maxwait.help')}>
               <input type="number" min={0} value={form.max_wait} onChange={(e) => setForm({ ...form, max_wait: Number(e.target.value) })} />
             </Field>
@@ -194,7 +194,7 @@ export function QueueSettingsForm({
 
       <TabPanel id="ringing" current={tab}>
         <Section title={t('group.offer')} hint={t('group.offer.hint')}>
-          <Fields>
+          <Fields compact>
             <Field name="timeout" label={t('field.timeout')} help={t('field.timeout.help')}>
               <input type="number" min={5} max={300} value={form.timeout} onChange={(e) => setForm({ ...form, timeout: Number(e.target.value) })} />
             </Field>
@@ -217,7 +217,7 @@ export function QueueSettingsForm({
         </Section>
         <More title={t('group.more')} hint={t('group.more.ringing')} open={ringingAdvancedOpen(form)}>
           <Section title={t('group.missed')} hint={t('group.missed.hint')}>
-            <Fields>
+            <Fields compact>
               <Field name="autopause" label={t('field.autopause')} help={helpFor(autopauseModes, form.autopause, t('field.autopause.help'))}>
                 <select value={form.autopause} onChange={(e) => setForm({ ...form, autopause: e.target.value })}>
                   {autopauseModes.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
@@ -235,7 +235,7 @@ export function QueueSettingsForm({
             </Fields>
           </Section>
           <Section title={t('group.penalty')} hint={t('group.penalty.hint')}>
-            <Fields>
+            <Fields compact>
               <Field name="penaltywait" label={t('field.penaltywait')} help={t('field.penaltywait.help')}>
                 <input type="number" min={0} value={form.penalty_wait} onChange={(e) => setForm({ ...form, penalty_wait: Number(e.target.value) })} />
               </Field>
@@ -252,7 +252,7 @@ export function QueueSettingsForm({
 
       <TabPanel id="announce" current={tab}>
         <Section title={t('group.announce')} hint={t('group.announce.hint')}>
-          <Fields>
+          <Fields compact>
             <Field name="joinprompt" label={t('field.joinprompt')} help={t('field.joinprompt.help')}>
               <select value={form.announce_prompt_id} onChange={(e) => setForm({ ...form, announce_prompt_id: e.target.value })}>
                 <option value="">{t('none')}</option>
@@ -275,7 +275,7 @@ export function QueueSettingsForm({
           </Fields>
         </Section>
         <More title={t('group.announce.more')} hint={t('group.announce.more.hint')} open={announceAdvancedOpen(form)}>
-          <Fields>
+          <Fields compact>
             <Field name="positionlimit" label={t('field.positionlimit')} help={t('field.positionlimit.help')}>
               <input type="number" min={0} max={100} value={form.announce_position_limit} onChange={(e) => setForm({ ...form, announce_position_limit: Number(e.target.value) })} />
             </Field>
@@ -318,7 +318,7 @@ export function QueueSettingsForm({
 
       <TabPanel id="failover" current={tab}>
         <Section title={t('group.failover')} hint={t('group.failover.hint')}>
-          <Fields>
+          <Fields compact>
             <Field name="dest-timeout" label={t('dest.timeout')} help={t('dest.timeout.help')}>
               <DestinationPicker value={form.dest_timeout} onChange={(dest_timeout) => setForm({ ...form, dest_timeout })} />
             </Field>
@@ -338,16 +338,16 @@ export function QueueSettingsForm({
         </Section>
       </TabPanel>
 
-      <div className="page-actions">
+      <div className="ax-page-foot">
+        {!creating && onDelete ? (
+          <Button type="button" variant="danger" className="is-start" onClick={onDelete} disabled={busy}>{t('action.delete')}</Button>
+        ) : null}
         {onCancel ? (
           <Button type="button" viewOk onClick={onCancel} disabled={busy}>{t('action.back')}</Button>
         ) : null}
         <Button type="submit" variant="primary" disabled={busy}>
           {creating ? t('action.create') : t('action.save')}
         </Button>
-        {!creating && onDelete ? (
-          <Button type="button" variant="danger" onClick={onDelete} disabled={busy}>{t('action.delete')}</Button>
-        ) : null}
       </div>
     </form>
   );

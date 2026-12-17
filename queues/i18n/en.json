@@ -2,7 +2,7 @@
   "nav.queues": "Queue",
   "page.kicker": "Queue",
   "page.title": "Queues",
-  "page.lede": "Create a queue, then open Agents to assign extensions. Search or paste a number range when you have a large team.",
+  "page.lede": "Callers wait in line until an agent is free.",
   "create.hint": "General is enough to create the queue. The other tabs already have defaults that work for most teams. After you save, you will assign agents on the next page.",
   "edit.hint": "These settings control how callers wait and how phones are offered. Assign or review agents from Agents.",
   "agents.title": "Agents — {{name}}",

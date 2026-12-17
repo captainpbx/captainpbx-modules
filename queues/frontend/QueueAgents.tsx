@@ -591,7 +591,7 @@ export function QueueAgents({ extensions, members, seats = null, occupiedIds, on
                                     }}
                                   />
                                 </td>
-                                <td className="queue-agent-row-actions">
+                                <td className="is-end">
                                   <Button type="button" variant="ghost" onClick={() => setOpenId(open ? null : member.extension_id)}>
                                     {open ? t('member.less') : t('member.more')}
                                   </Button>
