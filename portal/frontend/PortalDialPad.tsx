@@ -23,7 +23,7 @@ const KEYS = [
 
 const HOLD_MS = 500;
 const MAX_HITS = 8;
-/** Matches listed under the pad while a number is typed. */
+/** Matches between the field and the keys while a number is typed. */
 const MAX_NUMBER_HITS = 2;
 
 type Presence = { extension_id?: string; state?: string; talk?: string | null; custom_label?: string | null };
@@ -422,6 +422,21 @@ export function PortalDialPad({
           </HoldButton>
         ) : null}
       </div>
+      {idle && !byName ? (
+        <div className="portal-dialpad-near">
+          {query !== '' ? (
+            hits.slice(0, MAX_NUMBER_HITS).map((hit) => hitRow(hit))
+          ) : redial !== '' ? (
+            <button type="button" className="portal-phone-hit" disabled={!live || viewOnly} onClick={() => call(redial)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 1.5" />
+              </svg>
+              <strong>{redialName ? t('phone.redial_name', { name: redialName }) : t('phone.redial')}</strong>
+              <small>{redial}</small>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {byName ? (
         <div className="portal-dialpad-results">
           {hits.length > 0 ? (
@@ -497,23 +512,7 @@ export function PortalDialPad({
           ) : null}
         </div>
       ) : null}
-      {idle ? (
-        <div className="portal-dialpad-foot">
-          {byName ? (
-            hits.length > 1 ? <p>{t('phone.hits_hint')}</p> : null
-          ) : query !== '' ? (
-            hits.filter((hit) => hit !== target).slice(0, MAX_NUMBER_HITS).map((hit) => hitRow(hit))
-          ) : redial !== '' ? (
-            <button type="button" className="portal-phone-hit" disabled={!live || viewOnly} onClick={() => call(redial)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 1.5" />
-              </svg>
-              <strong>{redialName ? t('phone.redial_name', { name: redialName }) : t('phone.redial')}</strong>
-              <small>{redial}</small>
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {byName && hits.length > 1 ? <p className="portal-dialpad-hint">{t('phone.hits_hint')}</p> : null}
     </div>
   );
 }

@@ -687,11 +687,14 @@
 }
 
 .portal-dialpad-results {
+  /* As tall as the keys and the two lines above them, so Call does not move. */
+  flex-basis: 20.5rem;
+  max-height: 20.5rem;
   overflow: auto;
 }
 
 .portal-dialpad-results p,
-.portal-dialpad-foot p {
+.portal-dialpad-hint {
   margin: 0;
   padding: 0.45rem 0.5rem;
   color: var(--captain-color-muted);
@@ -835,12 +838,12 @@
 }
 
 /* Room for two lines, so the keys do not move while a number is typed. */
-.portal-dialpad-foot {
-  min-height: 4.5rem;
+.portal-dialpad-near {
+  height: 4.5rem;
 }
 
 @media (pointer: coarse) {
-  .portal-dialpad-foot p {
+  .portal-dialpad-hint {
     display: none;
   }
 }

@@ -110,6 +110,9 @@ describe('dial pad', () => {
     }
     expect(field().value).toBe('1002');
     expect(document.querySelectorAll('.portal-pad-key')).toHaveLength(12);
+    const match = screen.getByRole('button', { name: /^Bruno Salas/ });
+    const firstKey = document.querySelector('.portal-pad-key') as HTMLElement;
+    expect(match.compareDocumentPosition(firstKey) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Call Bruno Salas' })).toBeEnabled();
     fireEvent.keyDown(window, { key: 'Enter' });
     expect(onDial.mock.calls).toEqual([['1002']]);
