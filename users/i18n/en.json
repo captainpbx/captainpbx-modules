@@ -50,7 +50,7 @@
   "nav.users-roles": "Roles & Permissions",
   "page.custom_roles": "Custom roles",
   "page.edit_user": "Edit person",
-  "page.lede": "People who can sign in. Select rows to assign a team. To add a desk phone, use Voice → Extensions.",
+  "page.lede": "Everyone who can sign in.",
   "page.no_roles": "No roles",
   "page.no_tenants": "No organizations",
   "page.title": "People",
@@ -94,7 +94,7 @@
   "page.delete_platform_admin": "Delete this platform administrator?",
   "page.platform_admins_empty": "No platform administrators found.",
   "page.platform_admins_help": "These accounts see System view and can create organizations, Access roles, and other platform administrators. Access on People is for office logins only — it cannot grant this.",
-  "page.roles_lede_system": "Define Access for each office. Organizations assign these roles on People. Custom roles are per organization and cannot exceed Administrator permissions. Create appliance and office logins under Logins.",
+  "page.roles_lede_system": "What each role may do, and who can sign in.",
   "page.roles_platform_only": "The platform administrator defines Access roles. Assign them on People.",
   "tab.logins": "Logins",
   "tab.members": "Members",
@@ -155,5 +155,9 @@
   "label.timezone": "Time zone",
   "help.timezone": "Time zone such as Europe/London. Pick from the list.",
   "label.notes": "Notes",
-  "help.notes": "Anything else worth knowing about this person. Up to 2000 characters."
+  "help.notes": "Anything else worth knowing about this person. Up to 2000 characters.",
+  "count.people": "{{n}} people",
+  "col.organization": "Organization",
+  "col.name": "Name",
+  "col.extension": "Extension"
 }

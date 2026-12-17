@@ -46,7 +46,7 @@
   width: 1.15rem;
   height: 1.15rem;
   margin-top: 0.12rem;
-  border: 1.5px solid color-mix(in srgb, var(--captain-color-accent) 55%, var(--captain-color-line));
+  border: 1.5px solid var(--captain-color-line);
   border-radius: 0.28rem;
   background: var(--captain-input-bg);
   display: grid;
@@ -166,7 +166,7 @@
 
 .roles-custom__list li > button:first-child:hover,
 .roles-custom__list li > button:first-child.is-active {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 
 .roles-custom__list li > button:first-child span {
@@ -320,18 +320,6 @@
 .roles-logins {
   display: grid;
   gap: 1.25rem;
-}
-
-.roles-login-actions {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.35rem 0.5rem;
-  justify-content: flex-end;
-}
-
-.roles-login-actions .ax-btn {
-  white-space: nowrap;
-  flex: 0 0 auto;
 }
 
 .roles-toolbar {
@@ -515,11 +503,11 @@
 }
 
 .roles-catalog__list li button:hover {
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 
 .roles-catalog__list li button.is-active {
-  background: color-mix(in srgb, var(--captain-color-accent) 14%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 
 .roles-catalog__list li button span {

@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import {
+  FilterBar,
+  FilterSelect,
+  SearchBox,
   Alert,
   Button,
   Confirm,
@@ -23,7 +26,6 @@ import {
   contactSaveError,
   draftFromContact,
   emptyDraft,
-  kindClass,
   type ContactDraft,
   type TeamOpt,
 } from './ContactEditor';
@@ -507,46 +509,28 @@ export function DirectoryPage({ onGo }: DirectoryPageProps) {
 
         <TabPanel id="contacts" current={tab}>
           <>
-            <div className="dir-toolbar">
-              <label>
-                <span className="dir-label-row">
-                  {t('action.search')}
-                  <HelpTip label={t('action.search')} help={t('help.search')} />
-                </span>
-                <input
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder={t('search.placeholder')}
-                  autoComplete="off"
-                />
-              </label>
-              <label>
-                <span className="dir-label-row">
-                  {t('field.kind')}
-                  <HelpTip label={t('field.kind')} help={t('help.kind_filter')} />
-                </span>
-                <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
-                  <option value="">{t('filter.kind_staff_company')}</option>
-                  <option value="internal">{t('kind.internal')}</option>
-                  <option value="external">{t('kind.external')}</option>
-                </select>
-              </label>
-              <label>
-                <span className="dir-label-row">
-                  {t('field.team')}
-                  <HelpTip label={t('field.team')} help={t('help.team_filter')} />
-                </span>
-                <select value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)}>
-                  <option value="">{t('search.team_all')}</option>
-                  <option value={ORG_WIDE_FILTER}>{t('team.global_only')}</option>
-                  {teams.map((team) => (
-                    <option key={team.id} value={team.id}>
-                      {team.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <FilterBar search={<SearchBox live label={t('search.placeholder')} value={q} onSearch={setQ} />}>
+              <FilterSelect
+                label={t('field.kind')}
+                value={kindFilter}
+                onChange={setKindFilter}
+                options={[
+                  { value: '', label: t('filter.kind_staff_company') },
+                  { value: 'internal', label: t('kind.internal') },
+                  { value: 'external', label: t('kind.external') },
+                ]}
+              />
+              <FilterSelect
+                label={t('field.team')}
+                value={teamFilter}
+                onChange={setTeamFilter}
+                options={[
+                  { value: '', label: t('search.team_all') },
+                  { value: ORG_WIDE_FILTER, label: t('team.global_only') },
+                  ...teams.map((team) => ({ value: team.id, label: team.name })),
+                ]}
+              />
+            </FilterBar>
 
             {showCreate || editing ? (
               <Modal
@@ -588,7 +572,7 @@ export function DirectoryPage({ onGo }: DirectoryPageProps) {
                 {query ? t('empty.search_hint') : t('empty.contacts_hint')}
               </EmptyState>
             ) : (
-              <div className="dir-table-wrap">
+              <>
                 <Table>
                   <thead>
                     <tr>
@@ -629,10 +613,10 @@ export function DirectoryPage({ onGo }: DirectoryPageProps) {
                           </td>
                           <td>{row.kind === 'external' || row.kind === 'internal' ? teamName(row.team_id) : '—'}</td>
                           <td>
-                            <span className={kindClass(row.kind)}>{kindLabel(row.kind)}</span>
+                            {kindLabel(row.kind)}
                           </td>
-                          <td>
-                            <div className="dir-row-actions">
+                          <td className="is-end">
+                            <div className="ax-row-actions">
                               {row.editable ? (
                                 <>
                                   <Button type="button" onClick={() => openEdit(row)}>
@@ -658,7 +642,7 @@ export function DirectoryPage({ onGo }: DirectoryPageProps) {
                   numeric={false}
                 />
                 {loading ? <p className="dir-loading">{t('action.loading')}</p> : null}
-              </div>
+              </>
             )}
 
             {confirmDelete ? (

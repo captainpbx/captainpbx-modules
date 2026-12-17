@@ -504,7 +504,7 @@ export function PortalDirectoryPage({ onDial, presenceByExt = {} }: Props) {
                               <span className={kindClass(row.kind)}>{kindLabel(row.kind)}</span>
                             </td>
                             <td>
-                              <div className="dir-row-actions">
+                              <div className="ax-row-actions">
                                 {row.editable ? (
                                   <>
                                     <Button type="button" onClick={() => openEdit(row)}>

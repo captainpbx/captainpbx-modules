@@ -1,6 +1,6 @@
 {
   "nav.groups": "Teams",
-  "page.lede": "Groups in this office (Sales, Support, …). Assign people on People — select rows, then assign to a team. This does not change what they can change in the website.",
+  "page.lede": "Group people, such as Sales or Support. Assign them on the People page.",
   "page.title": "Teams",
   "toast.group_created": "Team created",
   "toast.member_added": "Member added",

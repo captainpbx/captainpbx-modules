@@ -519,18 +519,18 @@
 }
 
 .directory-page .dir-kind.is-internal {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
-  border-color: color-mix(in srgb, var(--captain-color-accent) 35%, var(--captain-color-line));
+  background: var(--captain-color-sunken);
+  border-color: var(--captain-color-line);
 }
 
 .directory-page .dir-kind.is-external {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
-  border-color: color-mix(in srgb, var(--captain-color-accent) 35%, var(--captain-color-line));
+  background: var(--captain-color-sunken);
+  border-color: var(--captain-color-line);
 }
 
 .directory-page .dir-kind.is-private {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
-  border-color: color-mix(in srgb, var(--captain-color-accent) 35%, var(--captain-color-line));
+  background: var(--captain-color-sunken);
+  border-color: var(--captain-color-line);
 }
 
 .directory-page .dir-kind-pick {
@@ -602,17 +602,6 @@
   align-items: center;
   padding: 0.35rem 0;
   cursor: pointer;
-}
-
-.directory-page .dir-row-actions {
-  display: flex;
-  gap: 0.35rem;
-  flex-wrap: wrap;
-}
-
-.directory-page .dir-picker-list .dir-row-actions {
-  justify-content: space-between;
-  width: 100%;
 }
 
 .portal-dir-fav {

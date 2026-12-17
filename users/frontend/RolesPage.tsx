@@ -614,7 +614,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
                           <td>{row.platform_readonly ? t('label.view_only') : t('label.full_access')}</td>
                           <td>
                             {readOnly ? null : (
-                            <div className="roles-login-actions">
+                            <div className="ax-row-actions">
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -744,7 +744,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
                       />
                     </Field>
                   </Fields>
-                  <div className="roles-login-actions">
+                  <div className="ax-row-actions">
                     <Button type="button" variant="secondary" onClick={() => setPasswordVisible((v) => !v)}>
                       {passwordVisible ? t('action.hide') : t('action.show')}
                     </Button>

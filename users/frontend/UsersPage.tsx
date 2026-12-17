@@ -3,12 +3,12 @@ import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import {
   Alert,
-  Badge,
   Button,
   Confirm,
   EmptyState,
   Field,
   Fields,
+  FilterSelect,
   Modal,
   Page,
   Pagination,
@@ -481,35 +481,23 @@ export function UsersPage() {
         <EmptyState title={t('page.title_2')}>{empty}</EmptyState>
       ) : (
         <>
-          <div className="users-toolbar">
-            <Toolbar value={filter} onChange={setFilter} placeholder={t('placeholder.name_username_or_extension')} count={String(total)} />
-            <label className="users-team-filter">
-              <span>{t('label.team')}</span>
-              <select value={teamId} onChange={(e) => changeTeamFilter(e.target.value)}>
-                <option value="">{t('filter.team_all')}</option>
-                {teams.map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <p className="users-toolbar-help">{t('help.team_filter')}</p>
+          <Toolbar value={filter} onChange={setFilter} placeholder={t('placeholder.name_username_or_extension')} count={t('count.people', { n: total })}>
+            <FilterSelect
+              label={t('label.team')}
+              value={teamId}
+              onChange={changeTeamFilter}
+              options={[{ value: '', label: t('filter.team_all') }, ...teams.map((team) => ({ value: team.id, label: team.name }))]}
+            />
+          </Toolbar>
           {selectedIds.length > 0 ? (
-            <div className="ax-toolbar users-bulk">
-              <p className="ax-toolbar-count">{t('label.selected').replace('{count}', String(selectedIds.length))}</p>
-              <label className="users-team-filter">
-                <span>{t('label.assign_team')}</span>
-                <select value={assignTeamId} onChange={(e) => setAssignTeamId(e.target.value)}>
-                  <option value="">{t('filter.team_choose')}</option>
-                  {teams.map((team) => (
-                    <option key={team.id} value={team.id}>
-                      {team.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <div className="ax-bulkbar is-card">
+              <span>{t('label.selected').replace('{count}', String(selectedIds.length))}</span>
+              <FilterSelect
+                label={t('label.assign_team')}
+                value={assignTeamId}
+                onChange={setAssignTeamId}
+                options={[{ value: '', label: t('filter.team_choose') }, ...teams.map((team) => ({ value: team.id, label: team.name }))]}
+              />
               <Button variant="secondary" onClick={() => void onAssignTeam()} disabled={viewOnly || assignTeamId === ''}>
                 {t('action.assign_team')}
               </Button>
@@ -528,7 +516,7 @@ export function UsersPage() {
               {query !== '' || teamId !== '' ? t('empty.search') : t('empty.body')}
             </EmptyState>
           ) : (
-            <Table className="ax-table-compact">
+            <Table>
               <thead>
                 <tr>
                   <th className="ax-col-check">
@@ -540,10 +528,10 @@ export function UsersPage() {
                       aria-label={t('aria-label.select_all_visible_users')}
                     />
                   </th>
-                  {showOrg ? <th>Organization</th> : null}
-                  <th>Name</th>
-                  <th>Username</th>
-                  <th>Extension</th>
+                  {showOrg ? <th>{t('col.organization')}</th> : null}
+                  <th>{t('col.name')}</th>
+                  <th>{t('label.username')}</th>
+                  <th>{t('col.extension')}</th>
                   <th>{t('col.team')}</th>
                   <th>{t('label.role')}</th>
                   {mfaOn ? <th>{t('col.mfa')}</th> : null}
@@ -592,7 +580,7 @@ export function UsersPage() {
                         (row.teams ?? []).map((team, i) => (
                           <span key={team.id}>
                             {i > 0 ? ', ' : null}
-                            <button type="button" className="users-team-cell ax-view-ok" onClick={() => changeTeamFilter(team.id)}>
+                            <button type="button" className="ax-linkbtn ax-view-ok" onClick={() => changeTeamFilter(team.id)}>
                               {team.name}
                             </button>
                           </span>
@@ -603,9 +591,9 @@ export function UsersPage() {
                     {mfaOn ? (
                       <td>
                         {row.mfa_enabled ? (
-                          <Badge tone="ok">{t('mfa.on')}</Badge>
+                          <span className="ax-status is-ok">{t('mfa.on')}</span>
                         ) : (
-                          <Badge tone="warn">{t('mfa.off')}</Badge>
+                          <span className="ax-status is-warn">{t('mfa.off')}</span>
                         )}
                       </td>
                     ) : null}
@@ -613,8 +601,8 @@ export function UsersPage() {
                       <Button variant="ghost" disabled={viewOnly} onClick={() => { if (!viewOnly) openEdit(row); }}>
                         {t('action.edit')}
                       </Button>
-                      <Button variant="ghost" disabled={viewOnly} onClick={() => { if (!viewOnly) setConfirmId(row.id); }}>
-                        Delete
+                      <Button variant="danger" disabled={viewOnly} onClick={() => { if (!viewOnly) setConfirmId(row.id); }}>
+                        {t('action.delete')}
                       </Button>
                     </td>
                   </tr>
