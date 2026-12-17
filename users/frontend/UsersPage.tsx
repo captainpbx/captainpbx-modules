@@ -502,7 +502,7 @@ export function UsersPage() {
                 {t('action.assign_team')}
               </Button>
               {teamId !== '' ? (
-                <Button variant="secondary" onClick={() => void onRemoveFromTeam()} disabled={viewOnly}>
+                <Button variant="danger" onClick={() => void onRemoveFromTeam()} disabled={viewOnly}>
                   {t('action.remove_team')}
                 </Button>
               ) : null}
@@ -746,8 +746,8 @@ export function UsersPage() {
       {confirmId ? (
         <Confirm
           title={t('page.title_4')}
-          body="The linked extension and SIP endpoint are removed too. This cannot be undone."
-          confirmLabel="Delete"
+          body={t('body.the_linked_extension_and_sip_endpoint_are_remove')}
+          confirmLabel={t('action.delete')}
           danger
           onCancel={() => setConfirmId(null)}
           onConfirm={() => void onDelete()}
@@ -756,8 +756,8 @@ export function UsersPage() {
       {confirmBulk ? (
         <Confirm
           title={t('page.delete_selected').replace('{count}', String(selectedIds.length))}
-          body="Each selected person and their owner extension are removed. Staff without an extension are deleted on their own."
-          confirmLabel="Delete selected"
+          body={t('body.each_selected_person_and_their_owner_extension_a')}
+          confirmLabel={t('action.delete_selected')}
           danger
           onCancel={() => setConfirmBulk(false)}
           onConfirm={() => void onBulkDelete()}

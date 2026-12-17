@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, EmptyState, Field, Fields, Page, usePageLoading, useToast } from '@captaincore/ui';
+import { Alert, Button, EmptyState, FilterBar, FilterSelect, SearchBox, Page, usePageLoading, useToast } from '@captaincore/ui';
 import './logs.css';
 
 export const routePath = '/logs';
@@ -99,6 +99,13 @@ export function LogsPage({ platformAdmin, inTenant = false }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional mount/gate
   }, [allowed]);
 
+  useEffect(() => {
+    if (!pageLoading) {
+      void loadTail();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new choice reads the log again
+  }, [source, lines, filter]);
+
   if (!allowed) {
     return (
       <Page title={t('page.title')} lede={t('page.lede_platform')} loading={pageLoading}>
@@ -119,50 +126,32 @@ export function LogsPage({ platformAdmin, inTenant = false }: Props) {
       {error ? <Alert tone="danger">{error}</Alert> : null}
 
       <div className="logs-system">
-        <Fields className="logs-toolbar">
-          <Field name="source" label={t('label.source')}>
-            <select value={source} onChange={(e) => setSource(e.target.value)}>
-              {sources.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field name="lines" label={t('label.lines')}>
-            <select value={String(lines)} onChange={(e) => setLines(Number(e.target.value))}>
-              <option value="100">100</option>
-              <option value="200">200</option>
-              <option value="500">500</option>
-              <option value="1000">1000</option>
-            </select>
-          </Field>
-          <Field name="filter" label={t('label.filter')}>
-            <input
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
+        <FilterBar
+          action={
+            <>
+              <Button viewOk onClick={() => void downloadLog()}>
+                {t('text.download')}
+              </Button>
+              <Button viewOk busy={loadingSystem} onClick={() => void loadTail()}>
+                {t('text.refresh')}
+              </Button>
+            </>
+          }
+          count={via ? t('via', { via }) : undefined}
+          search={
+            <SearchBox
+              label={t('label.filter')}
               placeholder={t('placeholder.substring')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void loadTail();
-              }}
+              value={filter}
+              onSearch={setFilter}
             />
-          </Field>
-          <div className="logs-actions">
-            <Button type="button" onClick={() => void loadTail()} disabled={loadingSystem}>
-              {loadingSystem ? 'Loading…' : 'Refresh'}
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => void downloadLog()}>
-              Download
-            </Button>
-          </div>
-        </Fields>
-        {via ? (
-          <p className="logs-meta">
-            via <Badge tone="muted">{via}</Badge>
-          </p>
-        ) : null}
+          }
+        >
+          <FilterSelect label={t('label.source')} value={source} onChange={setSource} options={sources.map((s) => ({ value: s.id, label: s.label }))} />
+          <FilterSelect label={t('label.lines')} value={String(lines)} onChange={(v) => setLines(Number(v))} options={['100', '200', '500', '1000'].map((n) => ({ value: n, label: n }))} />
+        </FilterBar>
         {logLines.length === 0 ? (
-          <EmptyState title={t('page.title_2')} body="Try another source or clear the filter." />
+          <EmptyState title={t('page.title_2')} body={t('body.try_another_source_or_clear_the_filter')} />
         ) : (
           <pre className="logs-pane" tabIndex={0}>
             {logLines.map((line, i) => (

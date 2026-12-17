@@ -330,7 +330,7 @@ export function CaptainShieldPage() {
         fw ? (
           <div className="captainshield-status-row">
             <Badge tone={protectedOk ? 'ok' : fw.setup_needed ? 'warn' : 'muted'}>
-              {fw.setup_needed ? 'Setup needed' : protectedOk ? 'Protected' : 'Check agent'}
+              {fw.setup_needed ? t('text.setup_needed') : protectedOk ? t('text.protected') : t('text.check_agent')}
             </Badge>
             <Badge tone={fw.mode === 'trusted' ? 'ok' : 'warn'}>{modeLabel}</Badge>
             <Badge tone={fw.sip_mode === 'lock' && !sipLiveBad ? 'ok' : 'warn'}>{sipLabel}</Badge>
@@ -356,7 +356,7 @@ export function CaptainShieldPage() {
           <Spinner />
           <div>
             <strong>{busyLabel}</strong>
-            <p className="ax-help-text">Waiting for the system agent to reload nftables.</p>
+            <p className="ax-help-text">{t('text.waiting_for_the_system_agent_to_reload_nftab')}</p>
           </div>
         </div>
       ) : null}
@@ -371,13 +371,13 @@ export function CaptainShieldPage() {
       ) : null}
       {fw?.geo_load?.state === 'loading' ? <Alert tone="info">{t('alert.geo_loading')}</Alert> : null}
       {fw?.geo_load?.state === 'failed' ? <Alert tone="warning">{t('alert.geo_failed')}</Alert> : null}
-      {!fw ? <p className="ax-help-text">Loading Captain Shield…</p> : null}
+      {!fw ? <p className="ax-help-text">{t('text.loading_captain_shield')}</p> : null}
 
       {confirm === 'lockdown' ? (
         <Confirm
           title={t('page.title_2')}
-          body="Immediately lock CaptainPBX UI & SSH and SIP to the allow lists. Your current IP is added if missing. Existing lists are kept — this does not wipe settings."
-          confirmLabel="Lock down now"
+          body={t('body.immediately_lock_captain_ui_ssh_and_sip_to_the_all')}
+          confirmLabel={t('confirmlabel.lock_down_now')}
           danger
           onCancel={() => setConfirm(null)}
           onConfirm={() => void runLockdown()}
@@ -387,8 +387,8 @@ export function CaptainShieldPage() {
       {confirm === 'reset' ? (
         <Confirm
           title={t('page.title_3')}
-          body="Removes all UI & SSH, SIP, and permanent blocklist entries and turns country rules off. UI & SSH and SIP stay open until you finish the wizard again. Requires console access confirmation. Prefer Restart setup if you only want to re-walk the wizard without wiping."
-          confirmLabel="Clear & start fresh"
+          body={t('body.removes_all_ui_ssh_sip_and_permanent_blocklist_e')}
+          confirmLabel={t('page.title_12')}
           danger
           onCancel={() => setConfirm(null)}
           onConfirm={() => void runReset()}
@@ -766,19 +766,18 @@ function CaptainShieldWizard({
       <div className="captainshield-wizard-body">
         {step === 0 ? (
           <>
-            <h3 className="captainshield-step-title">Protect this appliance</h3>
+            <h3 className="captainshield-step-title">{t('text.protect_this_appliance')}</h3>
             <p className="ax-help-text">
-              Choices stay in this browser until the last step. Apply Captain Shield then writes the lists and
-              reloads the live firewall in one request. Until then, nothing is saved.
+              {t('text.choices_stay_in_this_browser_until_the_last')}
             </p>
             <ul className="captainshield-bullet">
-              <li>Allow your current IP so you cannot lock yourself out</li>
-              <li>Add trunk or phone IPs / hostnames for SIP</li>
-              <li>Optionally limit countries, then apply once</li>
+              <li>{t('text.allow_your_current_ip_so_you_cannot_lock_you')}</li>
+              <li>{t('text.add_trunk_or_phone_ips_hostnames_for_sip')}</li>
+              <li>{t('text.optionally_limit_countries_then_apply_once')}</li>
             </ul>
             <div className="captainshield-step-actions">
               <Button variant="primary" onClick={() => setStep(1)}>
-                Start setup
+                {t('text.start_setup')}
               </Button>
               {!fw.setup_needed ? (
                 <Button variant="secondary" onClick={onExit}>{t('action.cancel')}</Button>
@@ -789,10 +788,10 @@ function CaptainShieldWizard({
 
         {step === 1 ? (
           <>
-            <h3 className="captainshield-step-title">Step 1 — CaptainPBX UI &amp; SSH access</h3>
+            <h3 className="captainshield-step-title">{t('text.step_1_captainpbx_ui_ssh_access')}</h3>
             <p className="ax-help-text">
               Your client IP is <code>{fw.client_ip ?? 'unknown'}</code>
-              {draftAdmin.includes((fw.client_ip ?? '').toLowerCase()) ? ' (in draft)' : ''}. Add it
+              {draftAdmin.includes((fw.client_ip ?? '').toLowerCase()) ? t('text.in_draft') : ''}. Add it
               to the draft before locking CaptainPBX UI & SSH.
             </p>
             <div className="captainshield-step-actions">
@@ -803,7 +802,7 @@ function CaptainShieldWizard({
                 <input
                   value={adminInput}
                   onChange={(e) => setAdminInput(e.target.value)}
-                  placeholder="203.0.113.0/24 or office.example.com"
+                  placeholder={t('placeholder.203_0_113_0_24_or_office_example_com')}
                 />
               </Field>
               <Button type="submit" variant="secondary" disabled={busy}>{t('action.add')}</Button>
@@ -821,14 +820,14 @@ function CaptainShieldWizard({
             />
             <div className="captainshield-step-actions">
               <Button variant="secondary" onClick={() => setStep(0)}>
-                Back
+                {t('text.back')}
               </Button>
               <Button
                 variant="primary"
                 disabled={busy || draftAdmin.length === 0}
                 onClick={() => setStep(2)}
               >
-                Continue
+                {t('text.continue')}
               </Button>
             </div>
           </>
@@ -836,10 +835,9 @@ function CaptainShieldWizard({
 
         {step === 2 ? (
           <>
-            <h3 className="captainshield-step-title">Step 2 — Phones and trunks</h3>
+            <h3 className="captainshield-step-title">{t('text.step_2_phones_and_trunks')}</h3>
             <p className="ax-help-text">
-              Add SIP signaling sources (IP, CIDR, or hostname). Optional — you can skip and add
-              trunks later from the dashboard.
+              {t('text.add_sip_signaling_sources_ip_cidr_or_hostnam')}
             </p>
             <form className="captainshield-inline-form" onSubmit={addSip}>
               <Field name="sip_entry" label={t('label.sip_allow_entry')} help={ENTRY_HELP}>
@@ -859,13 +857,13 @@ function CaptainShieldWizard({
             />
             <div className="captainshield-step-actions">
               <Button variant="secondary" onClick={() => setStep(1)}>
-                Back
+                {t('text.back')}
               </Button>
               <Button variant="secondary" onClick={() => setStep(3)}>
-                Skip
+                {t('text.skip')}
               </Button>
               <Button variant="primary" onClick={() => setStep(3)}>
-                Continue
+                {t('text.continue')}
               </Button>
             </div>
           </>
@@ -873,10 +871,9 @@ function CaptainShieldWizard({
 
         {step === 3 ? (
           <>
-            <h3 className="captainshield-step-title">Step 3 — Countries (optional)</h3>
+            <h3 className="captainshield-step-title">{t('text.step_3_countries_optional')}</h3>
             <p className="ax-help-text">
-              Restrict new CaptainPBX UI &amp; SSH or SIP connections by country. Whitelist entries always skip
-              geo rules.
+              {t('text.restrict_new_captainpbx_ui_ssh_or_sip_connec')}
             </p>
             <GeoModePick value={geoMode} onChange={setGeoMode} />
             {geoMode !== 'off' ? (
@@ -893,7 +890,7 @@ function CaptainShieldWizard({
                     disabled={adminCountries.length === 0}
                     onClick={() => setSipCountries([...adminCountries])}
                   >
-                    Copy UI &amp; SSH selection → SIP
+                    {t('text.copy_ui_ssh_selection_sip')}
                   </Button>
                 </div>
                 <CountryPick
@@ -904,17 +901,17 @@ function CaptainShieldWizard({
                 />
               </>
             ) : (
-              <p className="ax-help-text">Country filter is off — skip or pick a mode above.</p>
+              <p className="ax-help-text">{t('text.country_filter_is_off_skip_or_pick_a_mode_ab')}</p>
             )}
             <div className="captainshield-step-actions">
               <Button variant="secondary" onClick={() => setStep(2)}>
-                Back
+                {t('text.back')}
               </Button>
               <Button variant="secondary" onClick={() => setStep(4)}>
-                Skip
+                {t('text.skip')}
               </Button>
               <Button variant="primary" onClick={() => setStep(4)}>
-                Continue
+                {t('text.continue')}
               </Button>
             </div>
           </>
@@ -922,7 +919,7 @@ function CaptainShieldWizard({
 
         {step === 4 ? (
           <>
-            <h3 className="captainshield-step-title">Step 4 — Apply policy</h3>
+            <h3 className="captainshield-step-title">{t('text.step_4_apply_policy')}</h3>
             <p className="ax-help-text">
               This is the only save. Apply Captain Shield writes the draft to disk and reloads nftables once.
               UI & SSH: {draftAdmin.length}. SIP: {draftSip.length}. Geo: {geoMode}. Modes become UI & SSH
@@ -945,7 +942,7 @@ function CaptainShieldWizard({
             />
             <div className="captainshield-step-actions">
               <Button variant="secondary" onClick={() => setStep(3)}>
-                Back
+                {t('text.back')}
               </Button>
               <Button
                 variant="primary"
@@ -958,7 +955,7 @@ function CaptainShieldWizard({
                     Applying…
                   </>
                 ) : (
-                  'Apply Captain Shield'
+                  t('text.apply_captain_shield')
                 )}
               </Button>
             </div>
@@ -1048,42 +1045,42 @@ function CaptainShieldDashboard({
           <Panel title={t('page.title_4')}>
             <dl className="captainshield-dl">
               <div>
-                <dt>Engine</dt>
+                <dt>{t('text.engine')}</dt>
                 <dd>{fw.engine ?? 'nftables'}</dd>
               </div>
               <div>
-                <dt>System agent</dt>
-                <dd>{fw.apply_available ? 'Ready' : 'Unavailable'}</dd>
+                <dt>{t('text.system_agent')}</dt>
+                <dd>{fw.apply_available ? t('text.ready') : t('text.unavailable')}</dd>
               </div>
               <div>
-                <dt>Your IP</dt>
+                <dt>{t('text.your_ip')}</dt>
                 <dd>
                   <code>{fw.client_ip ?? '—'}</code>
-                  {fw.client_ip_allowed ? ' · on UI & SSH whitelist' : ' · not on UI & SSH whitelist'}
+                  {fw.client_ip_allowed ? t('text.on_ui_ssh_whitelist') : t('text.not_on_ui_ssh_whitelist')}
                 </dd>
               </div>
               <div>
-                <dt>UI &amp; SSH mode</dt>
-                <dd>{fw.mode === 'trusted' ? 'Allowed only' : 'Open'}</dd>
+                <dt>{t('text.ui_ssh_mode')}</dt>
+                <dd>{fw.mode === 'trusted' ? t('page.title_21') : t('page.title_22')}</dd>
               </div>
               <div>
-                <dt>SIP mode</dt>
-                <dd>{fw.sip_mode === 'lock' ? 'Allowed only' : 'Open'}</dd>
+                <dt>{t('text.sip_mode')}</dt>
+                <dd>{fw.sip_mode === 'lock' ? t('page.title_21') : t('page.title_22')}</dd>
               </div>
               <div>
-                <dt>UI &amp; SSH whitelist</dt>
+                <dt>{t('text.ui_ssh_whitelist')}</dt>
                 <dd>{fw.list_counts?.whitelist_admin ?? fw.admin_allow?.length ?? 0}</dd>
               </div>
               <div>
-                <dt>SIP whitelist</dt>
+                <dt>{t('page.title_15')}</dt>
                 <dd>{fw.list_counts?.whitelist_sip ?? fw.sip_allow?.length ?? 0}</dd>
               </div>
               <div>
-                <dt>Blocklist</dt>
+                <dt>{t('page.title_16')}</dt>
                 <dd>{fw.list_counts?.blocklist ?? fw.block_permanent?.length ?? 0}</dd>
               </div>
               <div>
-                <dt>Temporary bans</dt>
+                <dt>{t('page.title_24')}</dt>
                 <dd>{fw.list_counts?.bans_active ?? 0}</dd>
               </div>
             </dl>
@@ -1096,8 +1093,7 @@ function CaptainShieldDashboard({
               ))}
             </ul>
             <p className="ax-help-text">
-              These ports stay closed on the WAN. Tenants use the CaptainPBX API or a tunnel to localhost AMI.
-              See Lists for CaptainPBX UI & SSH / SIP whitelists, blocklist, and which ports are open.
+              {t('text.these_ports_stay_closed_on_the_wan_tenants_u')}
             </p>
           </Panel>
 
@@ -1119,7 +1115,7 @@ function CaptainShieldDashboard({
                     )
                   }
                 >
-                  Allow my IP
+                  {t('page.title_7')}
                 </Button>
               </ActionRow>
               <ActionRow
@@ -1179,8 +1175,7 @@ function CaptainShieldDashboard({
         <PanelGrid>
           <Panel title={t('page.title_13')}>
             <p className="ax-help-text">
-              What the appliance currently exposes. Whitelist-only means only listed IPs, CIDRs, and
-              FQDNs may connect.
+              {t('text.what_the_appliance_currently_exposes_whiteli')}
             </p>
             <ul className="captainshield-exposure-list">
               {(fw.internet_exposure?.rows ?? []).map((row) => (
@@ -1188,7 +1183,7 @@ function CaptainShieldDashboard({
                   <div className="captainshield-exposure-head">
                     <strong>{row.service}</strong>
                     <Badge tone={row.exposure === 'open_to_internet' ? 'warn' : 'ok'}>
-                      {row.exposure === 'open_to_internet' ? 'Open to internet' : 'Whitelist only'}
+                      {row.exposure === 'open_to_internet' ? t('text.open_to_internet') : t('text.whitelist_only')}
                     </Badge>
                   </div>
                   <code>{row.ports.join(', ')}</code>
@@ -1204,7 +1199,7 @@ function CaptainShieldDashboard({
 
           <Panel title={t('page.title_14')}>
             <p className="ax-help-text">
-              Who may reach the CaptainPBX web UI (HTTPS) and SSH. FQDNs show every resolved IP currently applied. Move to blocklist removes access and drops the source.
+              {t('text.who_may_reach_the_captainpbx_web_ui_https_an')}
             </p>
             <ManagedFirewallList
               kind="admin"
@@ -1225,7 +1220,7 @@ function CaptainShieldDashboard({
                       )
                     }
                   >
-                    → SIP whitelist
+                    {t('text.sip_whitelist')}
                   </Button>
                   <Button
                     variant="danger"
@@ -1239,7 +1234,7 @@ function CaptainShieldDashboard({
                       )
                     }
                   >
-                    → Blocklist
+                    {t('text.blocklist')}
                   </Button>
                 </>
               )}
@@ -1253,7 +1248,7 @@ function CaptainShieldDashboard({
 
           <Panel title={t('page.title_15')}>
             <p className="ax-help-text">
-              Phones and trunks. Move to the CaptainPBX UI & SSH whitelist, or to blocklist to drop them.
+              {t('text.phones_and_trunks_move_to_the_captainpbx_ui')}
             </p>
             <ManagedFirewallList
               kind="sip"
@@ -1274,7 +1269,7 @@ function CaptainShieldDashboard({
                       )
                     }
                   >
-                    → UI & SSH whitelist
+                    {t('text.ui_ssh_whitelist_2')}
                   </Button>
                   <Button
                     variant="danger"
@@ -1288,7 +1283,7 @@ function CaptainShieldDashboard({
                       )
                     }
                   >
-                    → Blocklist
+                    {t('text.blocklist')}
                   </Button>
                 </>
               )}
@@ -1297,8 +1292,7 @@ function CaptainShieldDashboard({
 
           <Panel title={t('page.title_16')}>
             <p className="ax-help-text">
-              Permanent drops. Each entry shows who blocked it (login name). Move back to a whitelist
-              to allow again (saves and applies in one click).
+              {t('text.permanent_drops_each_entry_shows_who_blocked')}
             </p>
             <ManagedFirewallList
               kind="block"
@@ -1319,7 +1313,7 @@ function CaptainShieldDashboard({
                       )
                     }
                   >
-                    → UI & SSH whitelist
+                    {t('text.ui_ssh_whitelist_2')}
                   </Button>
                   <Button
                     variant="secondary"
@@ -1333,7 +1327,7 @@ function CaptainShieldDashboard({
                       )
                     }
                   >
-                    → SIP whitelist
+                    {t('text.sip_whitelist')}
                   </Button>
                 </>
               )}
@@ -1346,7 +1340,7 @@ function CaptainShieldDashboard({
         <PanelGrid>
           <Panel title={t('page.title_17')}>
             <p className="ax-help-text">
-              Controls who may open the CaptainPBX web UI and SSH. Each Add, Remove, or mode change saves and applies live — no separate Apply.
+              {t('text.controls_who_may_open_the_captainpbx_web_ui')}
             </p>
             <div className="captainshield-action-list">
               <ActionRow
@@ -1365,7 +1359,7 @@ function CaptainShieldDashboard({
                     )
                   }
                 >
-                  Allowed only
+                  {t('page.title_21')}
                 </Button>
               </ActionRow>
               <ActionRow
@@ -1379,7 +1373,7 @@ function CaptainShieldDashboard({
                     void mutate('POST', '/api/v1/captainshield/mode', { mode: 'open' }, 'CaptainPBX UI & SSH open (break-glass)')
                   }
                 >
-                  Open
+                  {t('page.title_22')}
                 </Button>
               </ActionRow>
             </div>
@@ -1402,7 +1396,7 @@ function CaptainShieldDashboard({
                 <input
                   value={adminInput}
                   onChange={(e) => setAdminInput(e.target.value)}
-                  placeholder="203.0.113.0/24 or office.example.com"
+                  placeholder={t('placeholder.203_0_113_0_24_or_office_example_com')}
                 />
               </Field>
               <Button type="submit" variant="primary" disabled={busy}>{t('action.add')}</Button>
@@ -1420,7 +1414,7 @@ function CaptainShieldDashboard({
                     void mutate('POST', '/api/v1/captainshield/admin-allow/revoke', { entry }, 'Removed')
                   }
                 >
-                  Remove
+                  {t('action.remove')}
                 </Button>
               )}
             />
@@ -1432,7 +1426,7 @@ function CaptainShieldDashboard({
           </Panel>
           <Panel title={t('page.title_20')}>
             <p className="ax-help-text">
-              Each Add, Remove, or mode change is saved and applied live in the same click.
+              {t('text.each_add_remove_or_mode_change_is_saved_and')}
             </p>
             <div className="captainshield-action-list">
               <ActionRow
@@ -1446,7 +1440,7 @@ function CaptainShieldDashboard({
                     void mutate('POST', '/api/v1/captainshield/sip-mode', { mode: 'lock' }, 'SIP locked')
                   }
                 >
-                  Allowed only
+                  {t('page.title_21')}
                 </Button>
               </ActionRow>
               <ActionRow
@@ -1460,7 +1454,7 @@ function CaptainShieldDashboard({
                     void mutate('POST', '/api/v1/captainshield/sip-mode', { mode: 'open' }, 'SIP open')
                   }
                 >
-                  Open
+                  {t('page.title_22')}
                 </Button>
               </ActionRow>
             </div>
@@ -1483,7 +1477,7 @@ function CaptainShieldDashboard({
                 <input
                   value={sipInput}
                   onChange={(e) => setSipInput(e.target.value)}
-                  placeholder="sip.provider.example or 198.51.100.0/24"
+                  placeholder={t('placeholder.sip_provider_example_or_198_51_100_0_24')}
                 />
               </Field>
               <Button type="submit" variant="primary" disabled={busy}>{t('action.add')}</Button>
@@ -1501,7 +1495,7 @@ function CaptainShieldDashboard({
                     void mutate('POST', '/api/v1/captainshield/sip-allow/revoke', { entry }, 'Removed')
                   }
                 >
-                  Remove
+                  {t('action.remove')}
                 </Button>
               )}
             />
@@ -1517,8 +1511,7 @@ function CaptainShieldDashboard({
         <PanelGrid>
           <Panel title={t('page.title_23')}>
             <p className="ax-help-text">
-              Permanent drops before whitelist or country rules. Each entry shows who blocked it
-              (login name). Temporary IDS bans are listed below. Saves and applies immediately.
+              {t('text.permanent_drops_before_whitelist_or_country')}
             </p>
             <form
               className="captainshield-inline-form"
@@ -1563,7 +1556,7 @@ function CaptainShieldDashboard({
                       )
                     }
                   >
-                    → UI & SSH whitelist
+                    {t('text.ui_ssh_whitelist_2')}
                   </Button>
                   <Button
                     variant="secondary"
@@ -1577,7 +1570,7 @@ function CaptainShieldDashboard({
                       )
                     }
                   >
-                    → SIP whitelist
+                    {t('text.sip_whitelist')}
                   </Button>
                   <Button
                     variant="secondary"
@@ -1586,7 +1579,7 @@ function CaptainShieldDashboard({
                       void mutate('POST', '/api/v1/captainshield/block/revoke', { entry }, 'Removed from blocklist')
                     }
                   >
-                    Remove
+                    {t('action.remove')}
                   </Button>
                 </>
               )}
@@ -1619,7 +1612,7 @@ function CaptainShieldDashboard({
                     void mutate('POST', '/api/v1/captainshield/unban', { ip: entry }, 'Removed from temporary blocklist')
                   }
                 >
-                  Remove
+                  {t('action.remove')}
                 </Button>
               )}
             />
@@ -1641,29 +1634,28 @@ function CaptainShieldDashboard({
             </p>
             {!fw.threat?.key_configured ? (
               <Alert tone="info">
-                No API key yet. Paste a key below only if you want the community list. Skip this tab
-                otherwise.
+                {t('text.no_api_key_yet_paste_a_key_below_only_if_you')}
               </Alert>
             ) : null}
             <dl className="captainshield-dl">
               <div>
-                <dt>Status</dt>
-                <dd>{fw.threat?.enabled ? 'Enabled' : 'Disabled (optional)'}</dd>
+                <dt>{t('page.title_4')}</dt>
+                <dd>{fw.threat?.enabled ? t('text.enabled') : t('text.disabled_optional')}</dd>
               </div>
               <div>
-                <dt>API key</dt>
-                <dd>{fw.threat?.key_configured ? 'Configured' : 'Not set — optional'}</dd>
+                <dt>{t('text.api_key')}</dt>
+                <dd>{fw.threat?.key_configured ? t('text.configured') : t('text.not_set_optional')}</dd>
               </div>
               <div>
-                <dt>Last sync</dt>
-                <dd>{fw.threat?.last_sync ?? 'Not synced yet'}</dd>
+                <dt>{t('text.last_sync')}</dt>
+                <dd>{fw.threat?.last_sync ?? t('text.not_synced_yet')}</dd>
               </div>
               <div>
-                <dt>Listed IPs</dt>
+                <dt>{t('text.listed_ips')}</dt>
                 <dd>{typeof fw.threat?.count === 'number' ? fw.threat.count : '—'}</dd>
               </div>
               <div>
-                <dt>Provider</dt>
+                <dt>{t('text.provider')}</dt>
                 <dd>{fw.threat?.provider ?? 'apiban'}</dd>
               </div>
             </dl>
@@ -1691,7 +1683,7 @@ function CaptainShieldDashboard({
             >
               <Field
                 name="apiban_key"
-                label={fw.threat?.key_configured ? 'Replace APIBAN API key' : 'APIBAN API key (optional)'}
+                label={fw.threat?.key_configured ? t('label.replace_apiban_api_key') : t('label.apiban_api_key_optional')}
                 help={t('help.only_needed_if_you_want_the_community_threat_lis')}
               >
                 <input
@@ -1702,8 +1694,8 @@ function CaptainShieldDashboard({
                   onChange={(e) => setApibanKey(e.target.value)}
                   placeholder={
                     fw.threat?.key_configured
-                      ? 'Enter a new key to replace'
-                      : 'Paste key only if you use APIBAN'
+                      ? t('placeholder.enter_a_new_key_to_replace')
+                      : t('placeholder.paste_key_only_if_you_use_apiban')
                   }
                 />
               </Field>
@@ -1726,7 +1718,7 @@ function CaptainShieldDashboard({
                     )
                   }
                 >
-                  Enable
+                  {t('text.enable')}
                 </Button>
               </ActionRow>
               <ActionRow
@@ -1745,7 +1737,7 @@ function CaptainShieldDashboard({
                     )
                   }
                 >
-                  Refresh
+                  {t('text.refresh')}
                 </Button>
               </ActionRow>
               <ActionRow
@@ -1759,7 +1751,7 @@ function CaptainShieldDashboard({
                     void mutate('POST', '/api/v1/captainshield/threat', { enabled: false }, 'APIBAN disabled')
                   }
                 >
-                  Disable
+                  {t('text.disable')}
                 </Button>
               </ActionRow>
             </div>
@@ -1777,8 +1769,7 @@ function CaptainShieldDashboard({
       {tab === 'countries' ? (
         <Panel title={t('page.title_29')}>
           <p className="ax-help-text">
-            Optional geo filter for new CaptainPBX UI &amp; SSH or SIP connections. Explicit whitelist entries
-            always skip country rules. Saving reloads nftables and can take a few seconds.
+            {t('text.optional_geo_filter_for_new_captainpbx_ui_ss')}
           </p>
           <GeoModePick value={geoMode} onChange={setGeoMode} />
           {geoMode !== 'off' ? (
@@ -1795,7 +1786,7 @@ function CaptainShieldDashboard({
                   disabled={adminCountries.length === 0}
                   onClick={() => setSipCountries([...adminCountries])}
                 >
-                  Copy UI &amp; SSH selection → SIP
+                  {t('text.copy_ui_ssh_selection_sip')}
                 </Button>
               </div>
               <CountryPick
@@ -1806,7 +1797,7 @@ function CaptainShieldDashboard({
               />
             </>
           ) : (
-            <p className="ax-help-text">No countries needed while the filter is off.</p>
+            <p className="ax-help-text">{t('text.no_countries_needed_while_the_filter_is_off')}</p>
           )}
           <ConsoleCheck
             checked={haveConsole}
@@ -1842,7 +1833,7 @@ function CaptainShieldDashboard({
                     Saving…
                   </>
                 ) : (
-                  'Save countries'
+                  t('page.title_30')
                 )}
               </Button>
             </ActionRow>
@@ -1854,14 +1845,12 @@ function CaptainShieldDashboard({
         <PanelGrid>
           <Panel title={t('page.title_31')}>
             <p className="ax-help-text">
-              Counts failed logins from one source. When the count hits your limit, that source is
-              temporarily banned. Whitelisted IPs are never auto-banned. By default only the single
-              offending IP is banned — not the whole office subnet.
+              {t('text.counts_failed_logins_from_one_source_when_th')}
             </p>
             <div className="ax-alert ax-alert-info" role="status">
               Unban anytime:{' '}
               <button type="button" className="captainshield-linkish ax-view-ok" onClick={() => setTab('blocklist')}>
-                Blocklist
+                {t('page.title_16')}
               </button>{' '}
               → Temporary bans → Remove. Phones behind one shared public IP should be on the SIP
               whitelist, or one bad phone can ban that shared egress IP for everyone.
@@ -1876,15 +1865,14 @@ function CaptainShieldDashboard({
                   value={banScope}
                   onChange={(e) => setBanScope(e.target.value === 'subnet24' ? 'subnet24' : 'ip')}
                 >
-                  <option value="ip">This IP only (recommended)</option>
-                  <option value="subnet24">Entire /24 subnet (aggressive)</option>
+                  <option value="ip">{t('text.this_ip_only_recommended')}</option>
+                  <option value="subnet24">{t('text.entire_24_subnet_aggressive')}</option>
                 </select>
               </Field>
             </Fields>
             {banScope === 'subnet24' ? (
               <div className="ax-alert ax-alert-warning" role="status">
-                /24 bans 256 addresses around the offender. Safe for random scanners; dangerous if a
-                phone or admin shares a small provider range with others.
+                {t('text.24_bans_256_addresses_around_the_offender_sa')}
               </div>
             ) : null}
             <div className="captainshield-ids-jails">
@@ -1892,18 +1880,18 @@ function CaptainShieldDashboard({
                 [
                   {
                     id: 'web_login',
-                    title: 'Web (UI login)',
-                    help: 'Failed CaptainPBX UI / API sign-ins from one IP.',
+                    title: t('title.web_ui_login'),
+                    help: t('help.failed_captainpbx_ui_api_sign_ins_from_one_i'),
                   },
                   {
                     id: 'sip_auth',
-                    title: 'SIP auth',
-                    help: 'Failed phone/trunk REGISTER or auth. Bans that phone’s source IP only (unless /24 is selected above).',
+                    title: t('title.sip_auth'),
+                    help: t('help.failed_phone_trunk_register_or_auth_bans_tha'),
                   },
                   {
                     id: 'ssh',
                     title: 'SSH',
-                    help: 'Failed SSH password or invalid-user attempts.',
+                    help: t('help.failed_ssh_password_or_invalid_user_attempts'),
                   },
                 ] as const
               ).map((jail) => {
@@ -2004,7 +1992,7 @@ function CaptainShieldDashboard({
                       Saving…
                     </>
                   ) : (
-                    'Save IDS settings'
+                    t('page.title_32')
                   )}
                 </Button>
               </ActionRow>
@@ -2013,11 +2001,7 @@ function CaptainShieldDashboard({
 
           <Panel title={t('page.title_33')}>
             <p className="ax-help-text">
-              Separate from intrusion detection. These are nftables meters that slow connection floods
-              — how many new SSH sessions per minute, or new SIP packets per second, from the
-              internet. They do not count failed passwords and do not create Temporary bans. Lower
-              values harden against scanners; raise them if legitimate phones or admins are dropped
-              under load.
+              {t('text.separate_from_intrusion_detection_these_are')}
             </p>
             <Fields>
               <Field
@@ -2071,7 +2055,7 @@ function CaptainShieldDashboard({
                       Saving…
                     </>
                   ) : (
-                    'Save rate limits'
+                    t('page.title_34')
                   )}
                 </Button>
               </ActionRow>
@@ -2189,7 +2173,7 @@ function ManagedFirewallList({
                     <code>{key}</code>
                     {isBan ? (
                       <Badge tone={row.source === 'ids' ? 'warn' : 'muted'}>
-                        {row.source === 'ids' ? 'IDS' : 'User'}
+                        {row.source === 'ids' ? 'IDS' : t('text.user')}
                       </Badge>
                     ) : (
                       <Badge tone="muted">
@@ -2201,7 +2185,7 @@ function ManagedFirewallList({
                     <p className="ax-help-text">
                       Blocked by {row.blocked_label}
                       {row.blocked_at ? ` · ${formatWhen(row.blocked_at)}` : ''}
-                      {row.until ? ` · until ${formatWhen(String(row.until))}` : ''}
+                      {row.until ? t('text.until', { until: String(formatWhen(String(row.until))) }) : ''}
                       {row.hours ? ` · ${row.hours}h` : ''}
                     </p>
                   ) : null}
@@ -2210,7 +2194,7 @@ function ManagedFirewallList({
                       Resolved:{' '}
                       {(row.resolved ?? []).length > 0
                         ? (row.resolved ?? []).join(', ')
-                        : 'not resolved yet (applies on next reload)'}
+                        : t('text.not_resolved_yet_applies_on_next_reload')}
                     </p>
                   ) : null}
                 </div>
@@ -2227,7 +2211,7 @@ function ManagedFirewallList({
         total={data.total}
         perPage={data.per_page}
       />
-      {busy ? <p className="ax-help-text">Waiting for firewall update…</p> : null}
+      {busy ? <p className="ax-help-text">{t('text.waiting_for_firewall_update')}</p> : null}
     </div>
   );
 }
@@ -2273,15 +2257,15 @@ function ConsoleCheck({
   onChange: (v: boolean) => void;
   clientIp?: string | null;
 }) {
+  const t = useT('captainshield');
   const viewOnly = useViewOnly();
   const ip = clientIp ? ` (${clientIp})` : '';
   return (
     <div className={`captainshield-console-field${checked ? ' is-on' : ''}${viewOnly ? ' is-locked' : ''}`}>
       <div className="captainshield-console-head">
-        <strong>If this browser is locked out</strong>
+        <strong>{t('text.if_this_browser_is_locked_out')}</strong>
         <p className="ax-help-text">
-          This box is a safety switch. It is not saved by itself — it only travels with the next
-          action you click.
+          {t('text.this_box_is_a_safety_switch_it_is_not_saved')}
         </p>
       </div>
       <label className="ax-check">
@@ -2291,17 +2275,17 @@ function ConsoleCheck({
           disabled={viewOnly}
           onChange={(e) => onChange(e.target.checked)}
         />
-        <span>I can still reach this appliance from console (serial, VNC, or local keyboard)</span>
+        <span>{t('text.i_can_still_reach_this_appliance_from_consol')}</span>
       </label>
       {checked ? (
         <p className="captainshield-console-outcome is-warn">
-          <strong>Checked:</strong> the next action is allowed even if it would block this browser
+          <strong>{t('text.checked')}</strong> the next action is allowed even if it would block this browser
           IP{ip} from the CaptainPBX UI and SSH. Use this only when you have another way in. Required for
           Clear &amp; start fresh.
         </p>
       ) : (
         <p className="captainshield-console-outcome">
-          <strong>Not checked (safer):</strong> Captain Shield refuses any action that would lock this
+          <strong>{t('text.not_checked_safer')}</strong> Captain Shield refuses any action that would lock this
           browser IP{ip} out of the CaptainPBX UI and SSH. Add your IP first, or leave this unchecked.
         </p>
       )}
@@ -2386,18 +2370,18 @@ function GeoModePick({ value, onChange }: { value: string; onChange: (v: string)
   const options = [
     {
       id: 'off',
-      title: 'Off',
-      help: 'No country filter. Whitelists still apply.',
+      title: t('title.off'),
+      help: t('help.no_country_filter_whitelists_still_apply'),
     },
     {
       id: 'allow',
-      title: 'Allow only selected',
-      help: 'Block every country except the ones you select below.',
+      title: t('title.allow_only_selected'),
+      help: t('help.block_every_country_except_the_ones_you_sele'),
     },
     {
       id: 'deny',
-      title: 'Deny selected',
-      help: 'Block only the countries you select. All others stay allowed by geo.',
+      title: t('title.deny_selected'),
+      help: t('help.block_only_the_countries_you_select_all_othe'),
     },
   ] as const;
 
@@ -2534,7 +2518,7 @@ function CountryPick({
             <>
               {' · '}
               <button type="button" className="captainshield-linkish" disabled={viewOnly} onClick={() => onChange([])}>
-                Clear
+                {t('text.clear')}
               </button>
             </>
           ) : null}
@@ -2543,14 +2527,14 @@ function CountryPick({
       {selected.length > 0 ? (
         <div className="captainshield-country-selected" aria-label={t('aria-label.selected_countries')}>
           {selected.map((code) => (
-            <button key={code} type="button" disabled={viewOnly} onClick={() => toggle(code)} title={`Remove ${code}`}>
+            <button key={code} type="button" disabled={viewOnly} onClick={() => toggle(code)} title={t('title.remove', { code: String(code) })}>
               <span>{countryLabel(code)}</span>
               <code>{code}</code>
             </button>
           ))}
         </div>
       ) : (
-        <p className="ax-help-text">None selected yet — search and click countries below.</p>
+        <p className="ax-help-text">{t('text.none_selected_yet_search_and_click_countries')}</p>
       )}
       <input
         type="search"
@@ -2558,7 +2542,7 @@ function CountryPick({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t('placeholder.search_by_name_or_code_e_g_india_in')}
-        aria-label={`Search ${label}`}
+        aria-label={t('aria_label.search', { label: String(label) })}
       />
       <div className="captainshield-countries" role="group" aria-label={label}>
         {filtered.map((code) => (

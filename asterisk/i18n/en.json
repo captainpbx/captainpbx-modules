@@ -71,5 +71,19 @@
   "toast.sync_apply_failed": "Could not Sync & Apply",
   "toast.synced_and_applied": "Synced and applied",
   "toggle.off": "Off",
-  "toggle.on": "On"
+  "toggle.on": "On",
+  "action.add_user": "Add user",
+  "action.cancel": "Cancel",
+  "secret.once": "Copy this password now. It is shown only once:",
+  "empty.users": "No sign-ins yet. Add one for the system that needs to connect.",
+  "col.username": "User name",
+  "col.status": "Status",
+  "label.kind": "Kind",
+  "label.label": "Name",
+  "add.hint": "You get a password once the user is made.",
+  "help.tenant": "The other system sees only the calls of this organization.",
+  "help.kind": "AMI sends events and takes commands over a socket. ARI is a web interface for controlling calls. The other system's guide says which one it needs.",
+  "help.label": "Short name of the system, such as crm. Small letters and digits, starting with a letter.",
+  "msg.unable_to_load_ami_ari_users": "Unable to load AMI/ARI users",
+  "msg.could_not_create_user": "Could not create user"
 }

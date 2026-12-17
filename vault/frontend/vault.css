@@ -15,17 +15,6 @@
   gap: 0.2rem;
 }
 
-.vault-job-enabled {
-  font-size: var(--captain-text-xs);
-  font-weight: 600;
-  opacity: 0.55;
-}
-
-.vault-job-enabled.is-on {
-  color: var(--captain-color-success);
-  opacity: 1;
-}
-
 .vault-cell-stack {
   display: flex;
   flex-direction: column;
@@ -41,23 +30,6 @@
 .vault-run-id {
   font-size: var(--captain-text-xs);
   font-weight: 600;
-}
-
-.vault-status {
-  font-weight: 600;
-  text-transform: capitalize;
-}
-
-.vault-status.is-ok {
-  color: var(--captain-color-success);
-}
-
-.vault-status.is-bad {
-  color: var(--captain-color-danger);
-}
-
-.vault-status.is-run {
-  color: var(--captain-color-accent);
 }
 
 .vault-phase {
@@ -308,13 +280,6 @@
 
 .vault-empty {
   padding: 1.25rem 0.25rem;
-}
-
-.vault-dest-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
 }
 
 .vault-schedule-grid {

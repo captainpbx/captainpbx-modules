@@ -3,20 +3,21 @@ import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import {
   Alert,
-  Badge,
   Button,
   CellSub,
   CellTitle,
   Confirm,
+  DataTable,
   EmptyState,
   Field,
   Fields,
+  FilterBar,
+  FilterSelect,
+  Metric,
   Page,
   Panel,
-  Table,
-  Tabs,
+  SearchBox,
   Toggle,
-  Toolbar,
   usePageLoading,
   useToast,
 } from '@captaincore/ui';
@@ -254,23 +255,13 @@ export function CaptainAuthPage() {
   }
 
   return (
-    <Page title={t('mfa.admin.title')} loading={loading}>
-      <p className="captain-auth-page-lead">{t('mfa.admin.lead')}</p>
+    <Page title={t('mfa.admin.title')} lede={t('mfa.admin.lead')} loading={loading}>
       {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
 
-      <div className="captain-auth-kpis" aria-label={t('mfa.admin.summary')}>
-        <div className="captain-auth-kpi">
-          <span className="captain-auth-kpi-label">{t('mfa.admin.kpi_users')}</span>
-          <span className="captain-auth-kpi-value">{kpis.users}</span>
-        </div>
-        <div className="captain-auth-kpi" data-tone="ok">
-          <span className="captain-auth-kpi-label">{t('mfa.admin.kpi_on')}</span>
-          <span className="captain-auth-kpi-value">{kpis.mfa_on}</span>
-        </div>
-        <div className="captain-auth-kpi" data-tone={kpis.missing > 0 ? 'warn' : undefined}>
-          <span className="captain-auth-kpi-label">{t('mfa.admin.kpi_missing')}</span>
-          <span className="captain-auth-kpi-value">{kpis.missing}</span>
-        </div>
+      <div className="ax-metrics" role="group" aria-label={t('mfa.admin.summary')}>
+        <Metric label={t('mfa.admin.kpi_users')} value={kpis.users} />
+        <Metric label={t('mfa.admin.kpi_on')} value={kpis.mfa_on ?? 0} />
+        <Metric label={t('mfa.admin.kpi_missing')} value={kpis.missing} tone={kpis.missing > 0 ? 'warning' : 'neutral'} />
       </div>
 
       <Panel title={t('mfa.admin.policy')}>
@@ -287,7 +278,7 @@ export function CaptainAuthPage() {
               >
                 {tenants.map((row) => (
                   <option key={row.id} value={row.id}>
-                    {row.name} ({row.slug})
+                    {row.slug ? `${row.name} (${row.slug})` : row.name}
                   </option>
                 ))}
               </select>
@@ -308,128 +299,103 @@ export function CaptainAuthPage() {
         </div>
       </Panel>
 
-      <Panel title={t('mfa.admin.roster')}>
-        <p className="captain-auth-muted">{t('mfa.admin.roster_help')}</p>
-        <div className="captain-auth-tabs">
-          <Tabs
-            current={filter}
-            onChange={(id) => {
-              setFilter(id as FilterId);
-              setSelected({});
-            }}
-            size="sm"
-            fullWidth={false}
-            tabs={[
-              { id: 'all', label: t('mfa.admin.filter_all'), badge: kpis.users || undefined },
-              { id: 'on', label: t('mfa.admin.filter_on'), badge: kpis.mfa_on || undefined },
-              { id: 'missing', label: t('mfa.admin.filter_missing'), badge: kpis.missing || undefined },
-            ]}
-          />
-        </div>
-        <Toolbar
-          value={query}
-          onChange={setQuery}
-          label={t('mfa.admin.search')}
-          placeholder={t('mfa.admin.search_ph')}
-          count={`${filtered.length} / ${users.length}`}
+      <FilterBar
+        search={
+          <SearchBox live label={t('mfa.admin.search')} placeholder={t('mfa.admin.search_ph')} value={query} onSearch={setQuery} />
+        }
+        count={`${filtered.length} / ${users.length}`}
+        action={
+          selectedOn.length > 0 ? (
+            <Button variant="danger" onClick={() => setBulkReset(true)}>
+              {t('mfa.admin.bulk_disable', { n: selectedOn.length })}
+            </Button>
+          ) : null
+        }
+      >
+        <FilterSelect
+          label={t('mfa.admin.col_mfa')}
+          value={filter}
+          base="all"
+          onChange={(id) => {
+            setFilter(id as FilterId);
+            setSelected({});
+          }}
+          options={[
+            { value: 'all', label: t('mfa.admin.filter_all') },
+            { value: 'on', label: t('mfa.admin.filter_on') },
+            { value: 'missing', label: t('mfa.admin.filter_missing') },
+          ]}
         />
-
-        {selectedRows.length > 0 ? (
-          <div className="captain-auth-bulk">
-            <span>{t('mfa.admin.selected', { n: selectedRows.length })}</span>
-            {selectedOn.length > 0 ? (
-              <Button variant="danger" onClick={() => setBulkReset(true)}>
-                {t('mfa.admin.bulk_disable', { n: selectedOn.length })}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-
-        {filtered.length === 0 ? (
-          <EmptyState title={t('mfa.admin.empty')}>{t('mfa.admin.empty_help')}</EmptyState>
-        ) : (
-          <Table className="ax-table-compact captain-auth-table">
-            <thead>
-              <tr>
-                <th className="ax-col-check">
-                  <input
-                    type="checkbox"
-                    checked={allVisibleSelected}
-                    onChange={(e) => toggleAll(e.target.checked)}
-                    aria-label={t('mfa.admin.select_all')}
-                  />
-                </th>
-                <th>{t('mfa.admin.col_user')}</th>
-                <th>{t('mfa.admin.col_username')}</th>
-                <th>{t('mfa.admin.col_email')}</th>
-                <th>{t('mfa.admin.col_ext')}</th>
-                <th>{t('mfa.admin.col_tenant')}</th>
-                <th>{t('mfa.admin.col_roles')}</th>
-                <th>{t('mfa.admin.col_mfa')}</th>
-                <th>{t('mfa.admin.col_last')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((row) => {
-                const key = rowKey(row);
-                const busy = busyIds[row.user_id] === true;
-                return (
-                  <tr key={key}>
-                    <td className="ax-col-check">
-                      <input
-                        type="checkbox"
-                        checked={selected[key] === true}
-                        onChange={(e) =>
-                          setSelected((prev) => {
-                            const next = { ...prev };
-                            if (e.target.checked) {
-                              next[key] = true;
-                            } else {
-                              delete next[key];
-                            }
-                            return next;
-                          })
-                        }
-                        aria-label={t('mfa.admin.select_user', { name: row.display_name || row.username })}
-                      />
-                    </td>
-                    <td>
-                      <CellTitle>{row.display_name || row.username}</CellTitle>
-                      {row.mfa_enabled ? (
-                        <Badge tone="ok">{t('mfa.admin.status_on')}</Badge>
-                      ) : (
-                        <Badge tone="muted">{t('mfa.admin.status_off')}</Badge>
-                      )}
-                    </td>
-                    <td>{row.username}</td>
-                    <td>{dash(row.email)}</td>
-                    <td>
-                      {row.extension?.number ? (
-                        <>
-                          <CellTitle>{row.extension.number}</CellTitle>
-                          {row.extension.name ? <CellSub>{row.extension.name}</CellSub> : null}
-                        </>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td>{dash(row.tenant_name || row.tenant_slug)}</td>
-                    <td>{row.roles?.length ? row.roles.join(', ') : '—'}</td>
-                    <td className="captain-auth-mfa-cell">
-                      <Toggle
-                        checked={row.mfa_enabled}
-                        disabled={busy || !row.mfa_enabled}
-                        onChange={(next) => onMfaToggle(row, next)}
-                      />
-                    </td>
-                    <td>{dash(row.last_mfa_login_at)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </Table>
-        )}
-      </Panel>
+      </FilterBar>
+      <DataTable
+        label={t('mfa.admin.roster')}
+        rows={filtered}
+        rowKey={rowKey}
+        empty={<EmptyState title={t('mfa.admin.empty')}>{t('mfa.admin.empty_help')}</EmptyState>}
+        columns={[
+          {
+            key: 'pick',
+            label: t('mfa.admin.select_all'),
+            className: 'ax-col-check',
+            head: (
+              <input
+                type="checkbox"
+                checked={allVisibleSelected}
+                onChange={(e) => toggleAll(e.target.checked)}
+                aria-label={t('mfa.admin.select_all')}
+              />
+            ),
+            render: (row) => (
+              <input
+                type="checkbox"
+                checked={selected[rowKey(row)] === true}
+                onChange={(e) =>
+                  setSelected((prev) => {
+                    const next = { ...prev };
+                    if (e.target.checked) {
+                      next[rowKey(row)] = true;
+                    } else {
+                      delete next[rowKey(row)];
+                    }
+                    return next;
+                  })
+                }
+                aria-label={t('mfa.admin.select_user', { name: row.display_name || row.username })}
+              />
+            ),
+          },
+          {
+            key: 'user',
+            label: t('mfa.admin.col_user'),
+            render: (row) => (
+              <>
+                <CellTitle>{row.display_name || row.username}</CellTitle>
+                <CellSub>{[row.username, row.email].filter(Boolean).join(', ')}</CellSub>
+              </>
+            ),
+          },
+          {
+            key: 'ext',
+            label: t('mfa.admin.col_ext'),
+            render: (row) => [row.extension?.number, row.extension?.name].filter(Boolean).join(' ') || '—',
+          },
+          { key: 'tenant', label: t('mfa.admin.col_tenant'), render: (row) => dash(row.tenant_name || row.tenant_slug) },
+          { key: 'roles', label: t('mfa.admin.col_roles'), render: (row) => row.roles?.map((role) => role.replace(/_/g, ' ')).join(', ') || '—' },
+          { key: 'last', label: t('mfa.admin.col_last'), render: (row) => when(row.last_mfa_login_at) },
+          {
+            key: 'mfa',
+            label: t('mfa.admin.col_mfa'),
+            help: t('mfa.admin.roster_help'),
+            render: (row) => (
+              <Toggle
+                checked={row.mfa_enabled}
+                disabled={busyIds[row.user_id] === true || !row.mfa_enabled}
+                onChange={(next) => onMfaToggle(row, next)}
+              />
+            ),
+          },
+        ]}
+      />
 
       {resetTarget !== null ? (
         <Confirm
@@ -458,4 +424,9 @@ export function CaptainAuthPage() {
       ) : null}
     </Page>
   );
+}
+
+function when(raw?: string | null): string {
+  const d = raw ? new Date(raw.includes('T') ? raw : raw.replace(' ', 'T') + 'Z') : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 }

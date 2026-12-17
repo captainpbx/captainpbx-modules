@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import { applyBrand } from '@captaincore/theme';
-import { Button, Field, Fields, Page, Panel, Toggle, usePageLoading, useToast } from '@captaincore/ui';
+import { Button, Field, Fields, Page, FormSection, Toggle, usePageLoading, useToast } from '@captaincore/ui';
 import { OnboardingRestartCard } from '@modules/onboarding/frontend/OnboardingRestartCard';
 
 export const routePath = '/settings';
@@ -57,7 +57,7 @@ export function SettingsPage() {
       lede={t('page.lede')}
       loading={loading}
     >
-      <Panel title={t('page.title_2')}>
+      <FormSection title={t('page.title_2')}>
         <form onSubmit={(e) => void onSaveBrand(e)}>
           <Fields>
             <Field
@@ -72,8 +72,8 @@ export function SettingsPage() {
             <Button type="submit" variant="primary" disabled={savingBrand}>{t('action.save_branding')}</Button>
           </div>
         </form>
-      </Panel>
-      <Panel title={t('page.analytics')}>
+      </FormSection>
+      <FormSection title={t('page.analytics')}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -98,7 +98,7 @@ export function SettingsPage() {
             <Button type="submit" variant="primary" disabled={savingBrand}>{t('action.save')}</Button>
           </div>
         </form>
-      </Panel>
+      </FormSection>
       <OnboardingRestartCard />
     </Page>
   );

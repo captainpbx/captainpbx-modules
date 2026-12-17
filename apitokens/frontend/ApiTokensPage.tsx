@@ -1,7 +1,22 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, Confirm, Field, Fields, Modal, Page, Tabs, usePageLoading, useToast } from '@captaincore/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  CellSub,
+  CellTitle,
+  Confirm,
+  DataTable,
+  Field,
+  Fields,
+  Modal,
+  Page,
+  Tabs,
+  usePageLoading,
+  useToast,
+} from '@captaincore/ui';
 import './apitokens.css';
 import { SystemApiReference, SystemApiStart } from './SystemApiGuide';
 
@@ -111,12 +126,12 @@ export function ApiTokensPage() {
         api('GET', '/api/v1/api-tokens/access-catalog'),
       ]);
       if (!listRes.ok) {
-        setError(typeof listRes.data.error === 'string' ? listRes.data.error : 'Unable to load API tokens');
+        setError(typeof listRes.data.error === 'string' ? listRes.data.error : t('msg.unable_to_load_api_tokens'));
         setTokens([]);
         return;
       }
       if (!catalogRes.ok) {
-        setError('Unable to load access catalog');
+        setError(t('msg.unable_to_load_access_catalog'));
         return;
       }
       const catalog = Array.isArray(catalogRes.data.resources) ? (catalogRes.data.resources as ResourceDef[]) : [];
@@ -251,7 +266,7 @@ export function ApiTokensPage() {
               setAccess(emptyAccess(resources));
             }}
           >
-            Generate new token
+            {t('page.title_2')}
           </Button>
         </>
       }
@@ -267,53 +282,51 @@ export function ApiTokensPage() {
       {tab === 'start' ? <SystemApiStart /> : null}
       {tab === 'reference' ? <SystemApiReference /> : null}
 
-      {tab !== 'tokens' && tab !== '' ? null : tokens.length === 0 ? (
-        <p className="apitokens-empty">No active tokens for this tenant yet. Use Generate new token to create one.</p>
-      ) : (
-        <div className="apitokens-table-wrap">
-          <table className="apitokens-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Access</th>
-                <th>Prefix</th>
-                <th>Last used</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {tokens.map((t) => (
-                <tr key={t.id}>
-                  <td>
-                    <strong>{t.name}</strong>
-                    {t.notes ? <div className="apitokens-notes">{t.notes}</div> : null}
-                  </td>
-                  <td className="apitokens-summary">{t.access_summary}</td>
-                  <td>
-                    <code>{t.token_prefix}</code>
-                  </td>
-                  <td>{t.last_used_at ?? '—'}</td>
-                  <td>
-                    <Badge tone={t.enabled ? 'ok' : 'muted'}>{t.enabled ? 'Enabled' : 'Disabled'}</Badge>
-                  </td>
-                  <td>
-                    <Button type="button" variant="danger" onClick={() => setRevokeId(t.id)}>
-                      Revoke
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {tab !== 'tokens' && tab !== '' ? null : (
+        <DataTable
+          label={t('page.title')}
+          rows={tokens}
+          rowKey={(row) => row.id}
+          empty={<p>{t('text.no_active_tokens_for_this_tenant_yet_use_gen')}</p>}
+          columns={[
+            {
+              key: 'name',
+              label: t('label.name'),
+              render: (row) => (
+                <>
+                  <CellTitle>{row.name}</CellTitle>
+                  {row.notes ? <CellSub>{row.notes}</CellSub> : null}
+                </>
+              ),
+            },
+            { key: 'access', label: t('text.access'), render: (row) => row.access_summary },
+            { key: 'prefix', label: t('text.prefix'), help: t('help.prefix'), render: (row) => row.token_prefix },
+            { key: 'used', label: t('text.last_used'), render: (row) => when(row.last_used_at) },
+            {
+              key: 'status',
+              label: t('text.status'),
+              render: (row) => <Badge tone={row.enabled ? 'ok' : 'muted'}>{row.enabled ? t('status.on') : t('status.off')}</Badge>,
+            },
+            {
+              key: 'actions',
+              label: t('confirmlabel.revoke'),
+              hideLabel: true,
+              align: 'end',
+              render: (row) => (
+                <Button variant="danger" onClick={() => setRevokeId(row.id)}>
+                  {t('confirmlabel.revoke')}
+                </Button>
+              ),
+            },
+          ]}
+        />
       )}
 
       {creating ? (
         <Modal title={t('page.title_2')} size="lg" onClose={() => setCreating(false)}>
           <form className="apitokens-form" onSubmit={onCreate}>
             <Fields>
-              <Field name="name" label={t('label.name')}>
+              <Field name="name" label={t('label.name')} help={t('help.name')}>
                 <input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -322,7 +335,7 @@ export function ApiTokensPage() {
                   placeholder={t('placeholder.billing_sync')}
                 />
               </Field>
-              <Field name="notes" label={t('label.notes_optional')}>
+              <Field name="notes" label={t('label.notes_optional')} help={t('help.notes')}>
                 <input
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
@@ -333,23 +346,23 @@ export function ApiTokensPage() {
             </Fields>
 
             <div className="apitokens-presets">
-              <span>Presets</span>
-              <Button type="button" variant="ghost" onClick={() => applyPreset('reporter')}>
-                Read-only reporter
+              <span>{t('text.presets')}</span>
+              <Button type="button" onClick={() => applyPreset('reporter')}>
+                {t('text.read_only_reporter')}
               </Button>
-              <Button type="button" variant="ghost" onClick={() => applyPreset('provisioning')}>
-                Provisioning
+              <Button type="button" onClick={() => applyPreset('provisioning')}>
+                {t('text.provisioning')}
               </Button>
-              <Button type="button" variant="ghost" onClick={() => applyPreset('routes')}>
-                Routes sync
+              <Button type="button" onClick={() => applyPreset('routes')}>
+                {t('text.routes_sync')}
               </Button>
-              <Button type="button" variant="ghost" onClick={() => applyPreset('voice')}>
-                Voice apps
+              <Button type="button" onClick={() => applyPreset('voice')}>
+                {t('text.voice_apps')}
               </Button>
             </div>
 
             <div className="apitokens-full">
-              <Field name="full" label={t('label.full_tenant_access_type_full_access')}>
+              <Field name="full" label={t('label.full_tenant_access_type_full_access')} help={t('help.full')}>
                 <input
                   value={fullConfirm}
                   onChange={(e) => setFullConfirm(e.target.value)}
@@ -361,8 +374,7 @@ export function ApiTokensPage() {
             </div>
 
             <p className="apitokens-help">
-              Grant only what this integration needs. Write includes read. Admin is for privileged actions such as
-              applying dialplan or rotating SIP secrets.
+              {t('text.grant_only_what_this_integration_needs_write')}
             </p>
 
             <div className="apitokens-matrix">
@@ -389,11 +401,9 @@ export function ApiTokensPage() {
             </div>
 
             <div className="ax-form-foot">
+              <Button onClick={() => setCreating(false)}>{t('text.cancel')}</Button>
               <Button type="submit" variant="primary" disabled={saving || !name.trim()}>
-                {saving ? 'Creating…' : 'Generate token'}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setCreating(false)}>
-                Cancel
+                {saving ? t('text.creating') : t('text.generate_token')}
               </Button>
             </div>
           </form>
@@ -404,13 +414,13 @@ export function ApiTokensPage() {
         <Modal title={t('page.title_3')} onClose={() => setSecrets(null)}>
           <div className="apitokens-secrets">
             <Alert tone="warning">
-              The refresh token is shown once. Store it in your secrets manager — it cannot be retrieved again.
+              {t('text.the_refresh_token_is_shown_once_store_it_in')}
             </Alert>
             <Field name="refresh" label={t('label.refresh_token')}>
               <div className="apitokens-secret-row">
                 <textarea readOnly rows={3} value={secrets.refresh_token} />
                 <Button type="button" onClick={() => void copyText('Refresh token', secrets.refresh_token)}>
-                  Copy
+                  {t('text.copy')}
                 </Button>
               </div>
             </Field>
@@ -418,16 +428,15 @@ export function ApiTokensPage() {
               <div className="apitokens-secret-row">
                 <textarea readOnly rows={4} value={secrets.access_token} />
                 <Button type="button" onClick={() => void copyText('Access token', secrets.access_token)}>
-                  Copy
+                  {t('text.copy')}
                 </Button>
               </div>
             </Field>
             <p className="apitokens-help">
-              Access JWT expires in {secrets.expires_in}s. Call <code>POST /api/v1/auth/token/refresh</code> with the
-              refresh token to rotate.
+              {t('secret.expiry', { seconds: String(secrets.expires_in) })}
             </p>
             <Button type="button" variant="primary" onClick={() => setSecrets(null)}>
-              Done
+              {t('text.done')}
             </Button>
           </div>
         </Modal>
@@ -436,8 +445,8 @@ export function ApiTokensPage() {
       {revokeId ? (
         <Confirm
           title={t('page.title_4')}
-          body="Integrations using this refresh token will stop working immediately."
-          confirmLabel="Revoke"
+          body={t('body.integrations_using_this_refresh_token_will_stop_')}
+          confirmLabel={t('confirmlabel.revoke')}
           danger
           onCancel={() => setRevokeId(null)}
           onConfirm={() => void onRevoke()}
@@ -445,4 +454,9 @@ export function ApiTokensPage() {
       ) : null}
     </Page>
   );
+}
+
+function when(raw?: string | null): string {
+  const d = raw ? new Date(raw.includes('T') ? raw : raw.replace(' ', 'T') + 'Z') : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 }

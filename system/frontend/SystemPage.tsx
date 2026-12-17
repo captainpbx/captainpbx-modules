@@ -26,7 +26,7 @@ export function SystemPage() {
   return (
     <Page title={t('health.title')} lede={t('health.lede')} loading={loading}>
       <Panel>
-        <pre className="ax-help-text">{health ? JSON.stringify(health, null, 2) : 'No health data.'}</pre>
+        <pre className="ax-help-text">{health ? JSON.stringify(health, null, 2) : t('text.no_health_data')}</pre>
       </Panel>
     </Page>
   );

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useT } from '@captaincore/i18n';
 import { api } from '@captaincore/api';
 import {
   askFirst,
   Alert,
+  Badge,
   Button,
   EmptyState,
   Field,
@@ -253,11 +255,9 @@ const WEEKDAYS = [
   { v: '6', label: 'Saturday' },
 ];
 
-function statusClass(status: string): string {
-  if (status === 'succeeded') return 'vault-status is-ok';
-  if (status === 'failed') return 'vault-status is-bad';
-  if (status === 'running' || status === 'queued') return 'vault-status is-run';
-  return 'vault-status';
+function statusTone(status: string): 'ok' | 'bad' | 'muted' {
+  if (status === 'succeeded' || status === 'completed') return 'ok';
+  return status === 'failed' ? 'bad' : 'muted';
 }
 
 function isActiveRun(status: string): boolean {
@@ -377,6 +377,7 @@ function VaultMark({ kind }: { kind: VaultKind }): ReactNode {
 }
 
 export function VaultPage() {
+  const t = useT('vault');
   const toast = useToast();
   const [loading, finishLoading] = usePageLoading();
   const [error, setError] = useState<string | null>(null);
@@ -469,7 +470,7 @@ export function VaultPage() {
       api('GET', '/api/v1/vault/schedules'),
     ]);
     if (!p.ok || !d.ok || !r.ok || !s.ok) {
-      setError('Unable to load Captain Vault');
+      setError(t('msg.unable_to_load_captain_vault'));
       return;
     }
     const nextPacks = (p.data as { packs: Pack[] }).packs ?? [];
@@ -581,10 +582,10 @@ export function VaultPage() {
     });
     setBusyKey(null);
     if (!res.ok) {
-      toast.error('Could not save vault');
+      toast.error(t('msg.could_not_save_vault'));
       return;
     }
-    toast.success('Vault saved');
+    toast.success(t('msg.vault_saved'));
     setSecret('');
     await reload();
   }
@@ -594,8 +595,8 @@ export function VaultPage() {
     const res = await api('POST', `/api/v1/vault/destinations/${id}/test`);
     setBusyKey(null);
     const test = (res.data as { test?: { ok?: boolean; error?: string; latency_ms?: number } })?.test;
-    if (res.ok && test?.ok) toast.success(`Connection OK (${test.latency_ms ?? 0} ms)`);
-    else toast.error(test?.error || 'Connection test failed');
+    if (res.ok && test?.ok) toast.success(t('msg.connection_ok_ms', { n: String(test.latency_ms ?? 0) }));
+    else toast.error(test?.error || t('msg.connection_test_failed'));
     await reload();
   }
 
@@ -603,8 +604,8 @@ export function VaultPage() {
     setBusyKey(`delete-dest:${id}`);
     const res = await api('DELETE', `/api/v1/vault/destinations/${id}`);
     setBusyKey(null);
-    if (!res.ok) toast.error('Could not remove vault');
-    else toast.success('Vault removed');
+    if (!res.ok) toast.error(t('msg.could_not_remove_vault'));
+    else toast.success(t('msg.vault_removed'));
     if (destId === id) setDestId('');
     await reload();
   }
@@ -624,12 +625,12 @@ export function VaultPage() {
     });
     setBusyKey(null);
     if (!res.ok) {
-      toast.error('Backup failed to start');
+      toast.error(t('msg.backup_failed_to_start'));
       await reload();
       return;
     }
     const run = (res.data as { run: Run }).run;
-    toast.success(`Backup queued (${triggerLabel}) — you can leave this page`);
+    toast.success(t('msg.backup_queued_you_can_leave_this_page', { triggerLabel: String(triggerLabel) }));
     setTab('jobs');
     await reload();
     if (run?.id) void openLogs(run.id);
@@ -649,8 +650,8 @@ export function VaultPage() {
     setBusyKey(`delete-schedule:${id}`);
     const res = await api('DELETE', `/api/v1/vault/schedules/${id}`);
     setBusyKey(null);
-    if (!res.ok) toast.error('Could not delete job');
-    else toast.success('Job deleted');
+    if (!res.ok) toast.error(t('msg.could_not_delete_job'));
+    else toast.success(t('msg.job_deleted'));
     await reload();
   }
 
@@ -673,11 +674,11 @@ export function VaultPage() {
     const res = await api('DELETE', '/api/v1/vault/runs', { ids });
     setBusyKey(null);
     if (!res.ok) {
-      toast.error('Could not delete run history');
+      toast.error(t('msg.could_not_delete_run_history'));
       return;
     }
     const n = (res.data as { deleted?: number })?.deleted ?? ids.length;
-    toast.success(n === 1 ? 'Run removed from history' : `${n} runs removed from history`);
+    toast.success(n === 1 ? t('msg.run_removed_from_history') : t('msg.runs_removed_from_history', { n: String(n) }));
     setSelectedRunIds([]);
     await reload();
   }
@@ -686,15 +687,15 @@ export function VaultPage() {
     e.preventDefault();
     if (!hasVault) {
       setTab('vaults');
-      toast.error('Configure a vault first');
+      toast.error(t('msg.configure_a_vault_first'));
       return;
     }
     if (!destId) {
-      toast.error('Choose a vault for this job');
+      toast.error(t('msg.choose_a_vault_for_this_job'));
       return;
     }
     if (!selectedPacks.length) {
-      toast.error('Choose at least one component to include');
+      toast.error(t('msg.choose_at_least_one_component_to_include'));
       return;
     }
     setBusyKey('save-job');
@@ -709,9 +710,9 @@ export function VaultPage() {
       history_days: historyDays,
     });
     setBusyKey(null);
-    if (!res.ok) toast.error('Could not save job');
+    if (!res.ok) toast.error(t('msg.could_not_save_job'));
     else {
-      toast.success('Backup job saved');
+      toast.success(t('msg.backup_job_saved'));
       setTab('jobs');
     }
     await reload();
@@ -724,7 +725,7 @@ export function VaultPage() {
     setBusyKey(null);
     if (!res.ok) {
       setRemoteLoaded(false);
-      toast.error('Could not list remote backups');
+      toast.error(t('msg.could_not_list_remote_backups'));
       return;
     }
     setRemote((res.data as { runs: RemoteBackup[] }).runs ?? []);
@@ -755,11 +756,11 @@ export function VaultPage() {
     setBusyKey(null);
     const run = (res.data as { run?: Run })?.run;
     if (!res.ok || !run?.id) {
-      toast.error(run?.error || 'Restore failed to start');
+      toast.error(run?.error || t('msg.restore_failed_to_start'));
       await reload();
       return;
     }
-    toast.success('Restore queued — you can leave this page');
+    toast.success(t('msg.restore_queued_you_can_leave_this_page'));
     setTab('jobs');
     await reload();
     void openLogs(run.id);
@@ -775,7 +776,7 @@ export function VaultPage() {
 
   async function deleteRemote(prefix: string) {
     if (!destId || !prefix) return;
-    if (!(await askFirst('Delete this backup from the vault? This cannot be undone.'))) return;
+    if (!(await askFirst(t('msg.delete_this_backup_from_the_vault_this_canno')))) return;
     setBusyKey(`delete-remote:${prefix}`);
     const res = await api('DELETE', '/api/v1/vault/remote', {
       destination_id: destId,
@@ -783,10 +784,10 @@ export function VaultPage() {
     });
     setBusyKey(null);
     if (!res.ok) {
-      toast.error('Could not delete backup');
+      toast.error(t('msg.could_not_delete_backup'));
       return;
     }
-    toast.success('Backup deleted');
+    toast.success(t('msg.backup_deleted'));
     await loadRemote(destId);
   }
 
@@ -829,69 +830,67 @@ export function VaultPage() {
   }
 
   return (
-    <Page title="Captain Vault" lede="Backup & Restore — platform only" loading={loading}>
+    <Page title={t('nav.captain-vault')} lede={t('lede.backup_restore_platform_only')} loading={loading}>
       <div className="vault-page">
         {error ? <Alert tone="danger">{error}</Alert> : null}
 
         <Tabs
-          aria-label="Captain Vault sections"
+          aria-label={t('aria_label.captain_vault_sections')}
           variant="bar"
           current={tab}
           onChange={setTab}
           tabs={[
-            { id: 'jobs', label: 'Jobs', badge: schedules.length || undefined },
-            { id: 'backup', label: 'Backup scope' },
-            { id: 'restore', label: 'Restore' },
-            { id: 'vaults', label: 'Vaults', badge: destinations.length || undefined },
+            { id: 'jobs', label: t('label.jobs'), badge: schedules.length || undefined },
+            { id: 'backup', label: t('label.backup_scope') },
+            { id: 'restore', label: t('label.restore') },
+            { id: 'vaults', label: t('label.vaults'), badge: destinations.length || undefined },
           ]}
         />
 
         <TabPanel id="jobs" current={tab}>
-          <Panel title="Backup jobs">
+          <Panel title={t('title.backup_jobs')}>
             {!hasVault ? (
               <div className="vault-empty">
                 <EmptyState
-                  title="No vault configured"
+                  title={t('title.no_vault_configured')}
                   action={
                     <Button variant="primary" onClick={() => setTab('vaults')}>
-                      Configure vaults
+                      {t('text.configure_vaults')}
                     </Button>
                   }
                 >
-                  Add a storage vault before scheduling or running backups.
+                  {t('text.add_a_storage_vault_before_scheduling_or_run')}
                 </EmptyState>
               </div>
             ) : schedules.length === 0 ? (
               <div className="vault-empty">
                 <EmptyState
-                  title="No backup jobs yet"
+                  title={t('title.no_backup_jobs_yet')}
                   action={
                     <Button variant="primary" onClick={() => setTab('backup')}>
-                      Create a job
+                      {t('text.create_a_job')}
                     </Button>
                   }
                 >
-                  Choose what to include and a schedule on the Backup scope tab. You can add as many jobs as you need.
+                  {t('text.choose_what_to_include_and_a_schedule_on_the')}
                 </EmptyState>
               </div>
             ) : (
               <Table
                 columns={[
-                  { key: 'name', header: 'Job' },
-                  { key: 'vault', header: 'Vault' },
-                  { key: 'when', header: 'Schedule' },
-                  { key: 'packs', header: 'Scope' },
-                  { key: 'last', header: 'Last run' },
-                  { key: 'actions', header: 'Actions' },
+                  { key: 'name', header: t('header.job') },
+                  { key: 'vault', header: t('header.vault') },
+                  { key: 'when', header: t('header.schedule') },
+                  { key: 'packs', header: t('header.scope') },
+                  { key: 'last', header: t('header.last_run') },
+                  { key: 'actions', header: '' },
                 ]}
                 rows={schedules.map((s) => ({
                   key: s.id,
                   name: (
                     <div className="vault-job-name">
                       <strong>{s.name}</strong>
-                      <span className={`vault-job-enabled${s.enabled ? ' is-on' : ''}`}>
-                        {s.enabled ? 'Enabled' : 'Paused'}
-                      </span>
+                      <Badge tone={s.enabled ? 'ok' : 'muted'}>{s.enabled ? t('text.enabled') : t('text.paused')}</Badge>
                     </div>
                   ),
                   vault: (
@@ -912,21 +911,21 @@ export function VaultPage() {
                           ? ` · ${s.history_days}d history`
                           : ''
                       }`
-                    : 'All packs',
+                    : t('text.everything'),
                   last: (
                     <time className="vault-when" dateTime={s.last_run_at || undefined}>
                       {formatWhen(s.last_run_at)}
                     </time>
                   ),
                   actions: (
-                    <div className="vault-dest-row">
+                    <div className="ax-row-actions">
                       <Button
-                        variant="primary"
+                        variant="ghost"
                         busy={busyKey === `run:${s.id}`}
                         disabled={locked}
                         onClick={() => void runScheduleNow(s)}
                       >
-                        Run now
+                        {t('text.run_now')}
                       </Button>
                       <Button
                         variant="danger"
@@ -934,7 +933,7 @@ export function VaultPage() {
                         disabled={locked}
                         onClick={() => void deleteSchedule(s.id)}
                       >
-                        Delete
+                        {t('text.delete')}
                       </Button>
                     </div>
                   ),
@@ -943,9 +942,9 @@ export function VaultPage() {
             )}
           </Panel>
 
-          <Panel title="Recent backups & restores">
+          <Panel title={t('title.recent_backups_restores')}>
             {runs.length === 0 ? (
-              <p className="vault-hint">No backup or restore runs yet.</p>
+              <p className="vault-hint">{t('text.no_backup_or_restore_runs_yet')}</p>
             ) : (
               <>
                 {selectedRunIds.length > 0 ? (
@@ -957,13 +956,12 @@ export function VaultPage() {
                       disabled={locked}
                       onClick={() => void deleteRunRows(selectedRunIds)}
                     >
-                      Delete selected
+                      {t('text.delete_selected')}
                     </Button>
                   </div>
                 ) : null}
                 <p className="vault-hint">
-                  Backup and restore run in the background — open Logs on a row for live progress. Deleting
-                  here only clears history; to remove an archive from storage, use Restore → Delete.
+                  {t('text.backup_and_restore_run_in_the_background_ope')}
                 </p>
                 <Table
                   columns={[
@@ -980,19 +978,17 @@ export function VaultPage() {
                             }
                           }}
                           onChange={(e) => toggleAllRuns(e.target.checked)}
-                          aria-label="Select all runs"
+                          aria-label={t('aria_label.select_all_runs')}
                         />
                       ),
                     },
-                    { key: 'when', header: 'Started' },
-                    { key: 'finished', header: 'Finished' },
-                    { key: 'kind', header: 'Kind' },
-                    { key: 'vault', header: 'Vault' },
-                    { key: 'status', header: 'Status' },
-                    { key: 'size', header: 'Size' },
-                    { key: 'trigger', header: 'Trigger' },
-                    { key: 'detail', header: 'Detail' },
-                    { key: 'actions', header: 'Actions' },
+                    { key: 'when', header: t('header.started') },
+                    { key: 'finished', header: t('header.finished') },
+                    { key: 'vault', header: t('header.vault') },
+                    { key: 'status', header: t('header.status') },
+                    { key: 'size', header: t('header.size') },
+                    { key: 'trigger', header: t('header.trigger') },
+                    { key: 'actions', header: '' },
                   ]}
                   rows={runs.map((r) => ({
                     key: r.id,
@@ -1001,7 +997,7 @@ export function VaultPage() {
                         type="checkbox"
                         checked={selectedRunIds.includes(r.id)}
                         onChange={() => toggleRunSelected(r.id)}
-                        aria-label={`Select run ${r.id}`}
+                        aria-label={t('aria_label.select_run', { id: String(r.id) })}
                       />
                     ),
                     when: (
@@ -1014,16 +1010,24 @@ export function VaultPage() {
                         {formatWhen(r.finished_at)}
                       </time>
                     ),
-                    kind: r.kind,
-                    vault: destLabel(destinations, r.destination_id),
-                    status: <span className={statusClass(r.status)}>{r.status}</span>,
+                    vault: (
+                      <div className="vault-cell-stack">
+                        <span>{destLabel(destinations, r.destination_id)}</span>
+                        <span className="vault-cell-meta">{r.kind}</span>
+                      </div>
+                    ),
+                    status: (
+                      <div className="vault-cell-stack">
+                        <Badge tone={statusTone(r.status)}>{r.status}</Badge>
+                        <span className="vault-cell-meta">{r.error || (r.progress?.message as string | undefined) || r.phase}</span>
+                      </div>
+                    ),
                     size: formatBytes(r.bytes),
                     trigger: r.trigger || '—',
-                    detail: r.error || (r.progress?.message as string | undefined) || r.phase || '—',
                     actions: (
-                      <div className="vault-dest-row">
-                        <Button variant="secondary" onClick={() => void openLogs(r.id)}>
-                          Logs
+                      <div className="ax-row-actions">
+                        <Button variant="ghost" onClick={() => void openLogs(r.id)}>
+                          {t('text.logs')}
                         </Button>
                         <Button
                           variant="danger"
@@ -1031,7 +1035,7 @@ export function VaultPage() {
                           disabled={locked || isActiveRun(r.status)}
                           onClick={() => void deleteRunRows([r.id])}
                         >
-                          Delete
+                          {t('text.delete')}
                         </Button>
                       </div>
                     ),
@@ -1044,19 +1048,19 @@ export function VaultPage() {
 
         <TabPanel id="backup" current={tab}>
           {!hasVault ? (
-            <Panel title="Backup scope">
+            <Panel title={t('label.backup_scope')}>
               <Alert tone="warning">
-                Configure at least one vault before choosing backup components or schedules.
+                {t('text.configure_at_least_one_vault_before_choosing')}
               </Alert>
               <div className="vault-empty">
                 <Button variant="primary" onClick={() => setTab('vaults')}>
-                  Go to Vaults
+                  {t('text.go_to_vaults')}
                 </Button>
               </div>
             </Panel>
           ) : (
             <>
-              <Panel title="What to include">
+              <Panel title={t('title.what_to_include')}>
                 <div className="vault-scope">
                   <div className="vault-scope__bar">
                     <div className="vault-scope__summary">
@@ -1064,23 +1068,22 @@ export function VaultPage() {
                         {selectedPacks.length}
                         <span className="vault-scope__of"> / {availablePackCount}</span>
                       </strong>
-                      <span>components selected</span>
+                      <span>{t('text.components_selected')}</span>
                     </div>
-                    <div className="vault-scope__presets" role="group" aria-label="Selection presets">
+                    <div className="vault-scope__presets" role="group" aria-label={t('aria_label.selection_presets')}>
                       <Button type="button" variant="secondary" onClick={selectRecommended}>
-                        Recommended
+                        {t('text.recommended')}
                       </Button>
                       <Button type="button" variant="ghost" onClick={selectAllPacks}>
-                        All
+                        {t('text.all')}
                       </Button>
                       <Button type="button" variant="ghost" onClick={clearPacks}>
-                        None
+                        {t('text.none')}
                       </Button>
                     </div>
                   </div>
                   <p className="vault-scope__lede">
-                    Tap a category to include everything in it, or toggle individual modules. Large packs
-                    (CDR, CEL, recordings) stay off in Recommended.
+                    {t('text.tap_a_category_to_include_everything_in_it_o')}
                   </p>
 
                   <div className="vault-scope__grid">
@@ -1122,7 +1125,7 @@ export function VaultPage() {
                                 >
                                   <ScopeCheck on={on} />
                                   <span className="vault-scope-tile__label">{i.title}</span>
-                                  {i.large ? <span className="vault-scope-tile__tag">Large</span> : null}
+                                  {i.large ? <span className="vault-scope-tile__tag">{t('text.large')}</span> : null}
                                 </button>
                               );
                             })}
@@ -1135,8 +1138,8 @@ export function VaultPage() {
                   {includesHistoryPacks ? (
                     <div className="vault-scope-history">
                       <div className="vault-scope-history__copy">
-                        <strong>History window</strong>
-                        <span>CDR and CEL only include rows from this many recent days. Config packs stay full.</span>
+                        <strong>{t('text.history_window')}</strong>
+                        <span>{t('text.cdr_and_cel_only_include_rows_from_this_many')}</span>
                       </div>
                       <label className="vault-scope-history__control">
                         <input
@@ -1148,7 +1151,7 @@ export function VaultPage() {
                         />
                         <span>days</span>
                       </label>
-                      <div className="vault-scope-history__chips" role="group" aria-label="Quick history windows">
+                      <div className="vault-scope-history__chips" role="group" aria-label={t('aria_label.quick_history_windows')}>
                         {[7, 30, 90, 365].map((d) => (
                           <button
                             key={d}
@@ -1165,18 +1168,18 @@ export function VaultPage() {
                 </div>
               </Panel>
 
-              <Panel title="Add backup job">
+              <Panel title={t('title.add_backup_job')}>
                 <p className="vault-hint">
-                  Schedules use UTC. You can save multiple jobs (for example nightly full + hourly CDR).
+                  {t('text.schedules_use_utc_you_can_save_multiple_jobs')}
                 </p>
                 <form onSubmit={createSchedule}>
                   <div className="vault-schedule-grid">
-                    <Field name="job_name" label="Job name" help="Label shown on the Jobs tab.">
+                    <Field name="job_name" label={t('label.job_name')} help={t('help.label_shown_on_the_jobs_tab')}>
                       <input value={schedName} onChange={(e) => setSchedName(e.target.value)} required />
                     </Field>
-                    <Field name="vault" label="Vault" help="Where this job writes COMPLETE archives.">
+                    <Field name="vault" label={t('header.vault')} help={t('help.where_this_job_writes_complete_archives')}>
                       <select value={destId} onChange={(e) => setDestId(e.target.value)} required>
-                        <option value="">Select…</option>
+                        <option value="">{t('text.select')}</option>
                         {destinations.map((d) => (
                           <option key={d.id} value={d.id}>
                             {d.name}
@@ -1184,16 +1187,16 @@ export function VaultPage() {
                         ))}
                       </select>
                     </Field>
-                    <Field name="freq" label="Frequency" help="How often this job should run automatically.">
+                    <Field name="freq" label={t('label.frequency')} help={t('help.how_often_this_job_should_run_automatically')}>
                       <select value={freq} onChange={(e) => setFreq(e.target.value as Freq)}>
-                        <option value="daily">Daily</option>
-                        <option value="weekly">Weekly</option>
-                        <option value="hourly">Hourly</option>
-                        <option value="every">Every N hours</option>
+                        <option value="daily">{t('text.daily')}</option>
+                        <option value="weekly">{t('text.weekly')}</option>
+                        <option value="hourly">{t('text.hourly')}</option>
+                        <option value="every">{t('text.every_n_hours')}</option>
                       </select>
                     </Field>
                     {freq === 'weekly' ? (
-                      <Field name="weekday" label="Weekday" help="Day of week (UTC) for weekly jobs.">
+                      <Field name="weekday" label={t('label.weekday')} help={t('help.day_of_week_utc_for_weekly_jobs')}>
                         <select value={weekday} onChange={(e) => setWeekday(e.target.value)}>
                           {WEEKDAYS.map((d) => (
                             <option key={d.v} value={d.v}>
@@ -1204,12 +1207,12 @@ export function VaultPage() {
                       </Field>
                     ) : null}
                     {freq === 'daily' || freq === 'weekly' ? (
-                      <Field name="time" label="Time (UTC)" help="Local appliance clock is not used — set the UTC clock time.">
+                      <Field name="time" label={t('label.time_utc')} help={t('help.local_appliance_clock_is_not_used_set_the_ut')}>
                         <input type="time" value={schedTime} onChange={(e) => setSchedTime(e.target.value)} required />
                       </Field>
                     ) : null}
                     {freq === 'every' ? (
-                      <Field name="every_hours" label="Every N hours" help="Minimum interval between automatic runs.">
+                      <Field name="every_hours" label={t('text.every_n_hours')} help={t('help.minimum_interval_between_automatic_runs')}>
                         <input
                           type="number"
                           min={1}
@@ -1228,7 +1231,7 @@ export function VaultPage() {
                       busy={busyKey === 'save-job'}
                       disabled={!selectedPacks.length || locked}
                     >
-                      Save job
+                      {t('text.save_job')}
                     </Button>
                     <Button
                       type="button"
@@ -1237,7 +1240,7 @@ export function VaultPage() {
                       disabled={!destId || !selectedPacks.length || locked}
                       onClick={() => void runBackup(destId, selectedPacks, 'manual')}
                     >
-                      Backup now
+                      {t('text.backup_now')}
                     </Button>
                   </div>
                 </form>
@@ -1247,24 +1250,23 @@ export function VaultPage() {
         </TabPanel>
 
         <TabPanel id="restore" current={tab}>
-          <Panel title="Restore from vault">
+          <Panel title={t('title.restore_from_vault')}>
             {!hasVault ? (
               <div className="vault-empty">
                 <Alert tone="warning">
-                  No vault configured yet. Configure a vault first, then return here to list COMPLETE backups and restore.
+                  {t('text.no_vault_configured_yet_configure_a_vault_fi')}
                 </Alert>
                 <Button variant="primary" onClick={() => setTab('vaults')}>
-                  Configure vaults
+                  {t('text.configure_vaults')}
                 </Button>
               </div>
             ) : (
               <>
                 <p className="vault-hint">
-                  Choose a vault below — backups load automatically. Restore applies that archive, then run Sync &amp;
-                  Apply.
+                  {t('text.choose_a_vault_below_backups_load_automatica')}
                 </p>
 
-                <div className="vault-restore-picker" role="listbox" aria-label="Choose vault">
+                <div className="vault-restore-picker" role="listbox" aria-label={t('aria_label.choose_vault')}>
                   {destinations.map((d) => {
                     const selected = destId === d.id;
                     const pathHint = d.path || String(d.config?.root ?? d.config?.prefix ?? '');
@@ -1283,7 +1285,7 @@ export function VaultPage() {
                           <span className="vault-restore-card__meta">{providerLabel(d)}</span>
                           {pathHint ? <span className="vault-restore-card__path">{pathHint}</span> : null}
                         </span>
-                        {selected ? <span className="vault-restore-card__badge">Selected</span> : null}
+                        {selected ? <span className="vault-restore-card__badge">{t('text.selected')}</span> : null}
                       </button>
                     );
                   })}
@@ -1296,14 +1298,14 @@ export function VaultPage() {
                         <strong>{destLabel(destinations, destId)}</strong>
                         <span>
                           {remoteLoaded
-                            ? `${remote.length} COMPLETE backup${remote.length === 1 ? '' : 's'}`
+                            ? t('text.complete_backup', { length: String(remote.length), s: String(remote.length === 1 ? '' : 's') })
                             : busyKey === 'load-remote'
-                              ? 'Loading backups…'
-                              : 'Ready to load'}
+                              ? t('text.loading_backups')
+                              : t('text.ready_to_load')}
                         </span>
                       </>
                     ) : (
-                      <span>Select a vault to see COMPLETE backups</span>
+                      <span>{t('text.select_a_vault_to_see_complete_backups')}</span>
                     )}
                   </div>
                   <div className="vault-restore-bar__actions">
@@ -1313,27 +1315,27 @@ export function VaultPage() {
                       disabled={!destId || locked}
                       onClick={() => void loadRemote()}
                     >
-                      Refresh
+                      {t('text.refresh')}
                     </Button>
                     <Button variant="secondary" onClick={() => setTab('vaults')}>
-                      Manage vaults
+                      {t('text.manage_vaults')}
                     </Button>
                   </div>
                 </div>
 
                 {!destId ? (
                   <div className="vault-empty">
-                    <EmptyState title="Choose a vault">Tap a vault card above to load its COMPLETE backups.</EmptyState>
+                    <EmptyState title={t('title.choose_a_vault')}>{t('text.tap_a_vault_card_above_to_load_its_complete')}</EmptyState>
                   </div>
                 ) : busyKey === 'load-remote' && !remoteLoaded ? (
                   <div className="vault-restore-loading">
                     <span className="ax-spinner" aria-hidden="true" />
-                    <span>Loading COMPLETE backups…</span>
+                    <span>{t('text.loading_complete_backups')}</span>
                   </div>
                 ) : !remoteLoaded ? (
                   <div className="vault-empty">
                     <EmptyState
-                      title="Backups not loaded"
+                      title={t('title.backups_not_loaded')}
                       action={
                         <Button
                           variant="primary"
@@ -1341,32 +1343,32 @@ export function VaultPage() {
                           disabled={locked}
                           onClick={() => void loadRemote()}
                         >
-                          Refresh
+                          {t('text.refresh')}
                         </Button>
                       }
                     >
-                      Could not load this vault yet — try Refresh.
+                      {t('text.could_not_load_this_vault_yet_try_refresh')}
                     </EmptyState>
                   </div>
                 ) : remote.length === 0 ? (
                   <EmptyState
-                    title="No COMPLETE backups"
+                    title={t('title.no_complete_backups')}
                     action={
                       <Button variant="primary" onClick={() => setTab('backup')}>
-                        Create a backup
+                        {t('text.create_a_backup')}
                       </Button>
                     }
                   >
-                    This vault has no finished archives yet.
+                    {t('text.this_vault_has_no_finished_archives_yet')}
                   </EmptyState>
                 ) : (
                   <Table
                     columns={[
-                      { key: 'backup', header: 'Backup' },
-                      { key: 'filename', header: 'File name' },
-                      { key: 'size', header: 'Size' },
-                      { key: 'generated', header: 'Generated date' },
-                      { key: 'actions', header: 'Actions' },
+                      { key: 'backup', header: t('header.backup') },
+                      { key: 'filename', header: t('header.file_name') },
+                      { key: 'size', header: t('header.size') },
+                      { key: 'generated', header: t('header.generated_date') },
+                      { key: 'actions', header: '' },
                     ]}
                     rows={remote.map((r) => {
                       const runId = r.run_id || r.remote_prefix.split('/').pop() || 'backup';
@@ -1398,21 +1400,21 @@ export function VaultPage() {
                         </time>
                       ),
                       actions: (
-                        <div className="vault-dest-row">
+                        <div className="ax-row-actions">
                           <Button
-                            variant="primary"
+                            variant="ghost"
                             busy={busyKey === `restore:${r.remote_prefix}`}
                             disabled={locked}
                             onClick={() => void restoreNow(r.remote_prefix)}
                           >
-                            Restore
+                            {t('label.restore')}
                           </Button>
                           <Button
-                            variant="secondary"
+                            variant="ghost"
                             disabled={locked}
                             onClick={() => downloadRemote(r.remote_prefix)}
                           >
-                            Download
+                            {t('text.download')}
                           </Button>
                           <Button
                             variant="danger"
@@ -1420,7 +1422,7 @@ export function VaultPage() {
                             disabled={locked}
                             onClick={() => void deleteRemote(r.remote_prefix)}
                           >
-                            Delete
+                            {t('text.delete')}
                           </Button>
                         </div>
                       ),
@@ -1434,10 +1436,9 @@ export function VaultPage() {
         </TabPanel>
 
         <TabPanel id="vaults" current={tab}>
-          <Panel title="Choose a vault">
+          <Panel title={t('title.choose_a_vault')}>
             <p className="vault-hint">
-              Vaults are where Captain Vault stores backup archives. Each vault supports Test connection
-              (write → read back → delete).
+              {t('text.vaults_are_where_captain_vault_stores_backup')}
             </p>
             <div className="vault-adaptor-grid">
               {VAULTS.map((a) => (
@@ -1463,20 +1464,20 @@ export function VaultPage() {
                 <Fields>
                   <Field
                     name="display_name"
-                    label="Display name"
-                    help="Friendly label shown on Jobs and Restore. Updates when you pick a vault type; you can still edit it."
+                    label={t('label.display_name')}
+                    help={t('help.friendly_label_shown_on_jobs_and_restore_upd')}
                   >
                     <input value={name} onChange={(e) => setName(e.target.value)} required />
                   </Field>
                   <Field
                     name="path"
-                    label="Path"
+                    label={t('label.path')}
                     help={
                       vaultMeta.driver === 's3_compatible'
-                        ? 'Object key prefix inside the bucket where archives are stored.'
+                        ? t('help.object_key_prefix_inside_the_bucket_where_ar')
                         : vaultMeta.driver === 'local'
-                          ? 'Directory on this appliance for vault archives.'
-                          : 'Remote directory on the SFTP/SSH host for vault archives.'
+                          ? t('help.directory_on_this_appliance_for_vault_archiv')
+                          : t('help.remote_directory_on_the_sftp_ssh_host_for_va')
                     }
                   >
                     <input value={path} onChange={(e) => setPath(e.target.value)} required />
@@ -1485,93 +1486,93 @@ export function VaultPage() {
                     <>
                       <Field
                         name="endpoint"
-                        label="Endpoint"
-                        help="API endpoint URL. Leave empty for Amazon S3; required for MinIO and often for GCS interop."
+                        label={t('label.endpoint')}
+                        help={t('help.api_endpoint_url_leave_empty_for_amazon_s3_r')}
                       >
                         <input
                           value={endpoint}
                           onChange={(e) => setEndpoint(e.target.value)}
-                          placeholder={vaultKind === 'aws' ? 'Leave empty for AWS' : 'https://…'}
+                          placeholder={vaultKind === 'aws' ? t('placeholder.leave_empty_for_aws') : 'https://…'}
                         />
                       </Field>
-                      <Field name="bucket" label="Bucket" help="Bucket (or container) that will hold COMPLETE backup archives.">
+                      <Field name="bucket" label={t('label.bucket')} help={t('help.bucket_or_container_that_will_hold_complete')}>
                         <input value={bucket} onChange={(e) => setBucket(e.target.value)} required />
                       </Field>
-                      <Field name="region" label="Region" help="Signing region for the storage API (for example us-east-1).">
+                      <Field name="region" label={t('label.region')} help={t('help.signing_region_for_the_storage_api_for_examp')}>
                         <input value={region} onChange={(e) => setRegion(e.target.value)} />
                       </Field>
-                      <Field name="access_key" label="Access key" help="Access key ID for this vault. Stored on the appliance.">
+                      <Field name="access_key" label={t('label.access_key')} help={t('help.access_key_id_for_this_vault_stored_on_the_a')}>
                         <input value={accessKey} onChange={(e) => setAccessKey(e.target.value)} required />
                       </Field>
-                      <Field name="secret" label="Secret" help="Secret access key. Stored encrypted; never shown again after save.">
+                      <Field name="secret" label={t('label.secret')} help={t('help.secret_access_key_stored_encrypted_never_sho')}>
                         <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} required />
                       </Field>
                     </>
                   ) : null}
                   {vaultMeta.driver === 'sftp' ? (
                     <>
-                      <Field name="host" label="Host" help="Hostname or IP of the SSH/SFTP server.">
+                      <Field name="host" label={t('label.host')} help={t('help.hostname_or_ip_of_the_ssh_sftp_server')}>
                         <input value={sftpHost} onChange={(e) => setSftpHost(e.target.value)} required />
                       </Field>
-                      <Field name="port" label="Port" help="SSH/SFTP port (default 22).">
+                      <Field name="port" label={t('label.port')} help={t('help.ssh_sftp_port_default_22')}>
                         <input value={sftpPort} onChange={(e) => setSftpPort(e.target.value)} />
                       </Field>
                       <Field
                         name="username"
-                        label="Username"
-                        help="Login name on the remote host. Defaults to root for SSH vaults."
+                        label={t('label.username')}
+                        help={t('help.login_name_on_the_remote_host_defaults_to_ro')}
                       >
                         <input value={sftpUser} onChange={(e) => setSftpUser(e.target.value)} required />
                       </Field>
                       <Field
                         name="ssh_auth"
-                        label="Authentication"
-                        help="Prefer SSH key for unattended backups. Password is optional when a key is configured."
+                        label={t('label.authentication')}
+                        help={t('help.prefer_ssh_key_for_unattended_backups_passwo')}
                       >
                         <select
                           value={sshAuth}
                           onChange={(e) => setSshAuth(e.target.value as 'password' | 'key')}
                         >
-                          <option value="key">SSH key</option>
-                          <option value="password">Password</option>
+                          <option value="key">{t('text.ssh_key')}</option>
+                          <option value="password">{t('text.password')}</option>
                         </select>
                       </Field>
                       {sshAuth === 'password' ? (
-                        <Field name="password" label="Password" help="Password for the remote user. Stored encrypted.">
+                        <Field name="password" label={t('text.password')} help={t('help.password_for_the_remote_user_stored_encrypte')}>
                           <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} />
                         </Field>
                       ) : (
                         <>
                           <Field
                             name="private_key"
-                            label="Private key (PEM)"
-                            help="Paste the private key contents. Stored encrypted. Leave empty if you use a key path on this appliance instead."
+                            label={t('label.private_key_pem')}
+                            help={t('help.paste_the_private_key_contents_stored_encryp')}
                           >
                             <textarea
                               rows={5}
                               value={privateKey}
                               onChange={(e) => setPrivateKey(e.target.value)}
-                              placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+                              placeholder={t('placeholder.begin_openssh_private_key')}
                               style={{ width: '100%', fontFamily: 'ui-monospace, monospace', fontSize: '0.82rem' }}
                             />
                           </Field>
                           <Field
                             name="public_key"
-                            label="Public key"
-                            help="Paste the matching .pub line (or PEM). Required when pasting a private key (not needed if key path has a sibling .pub file)."
+                            label={t('label.public_key')}
+                            help={t('help.paste_the_matching_pub_line_or_pem_required')}
                           >
                             <textarea
                               rows={2}
                               value={publicKey}
                               onChange={(e) => setPublicKey(e.target.value)}
-                              placeholder="ssh-ed25519 AAAA… comment"
+                              placeholder={t('placeholder.ssh_ed25519_aaaa_comment')}
                               style={{ width: '100%', fontFamily: 'ui-monospace, monospace', fontSize: '0.82rem' }}
                             />
                           </Field>
                           <Field
                             name="private_key_path"
-                            label="Or private key path"
-                            help="Absolute path on this appliance (for example /root/.ssh/id_ed25519). Place id_ed25519.pub beside it, or fill Public key above."
+                            label={t('label.or_private_key_path')}
+                            help={t('help.absolute_path_on_this_appliance_for_example')}
                           >
                             <input
                               value={privateKeyPath}
@@ -1581,8 +1582,8 @@ export function VaultPage() {
                           </Field>
                           <Field
                             name="key_passphrase"
-                            label="Key passphrase"
-                            help="Only if the private key is encrypted. Leave blank for unencrypted keys."
+                            label={t('label.key_passphrase')}
+                            help={t('help.only_if_the_private_key_is_encrypted_leave_b')}
                           >
                             <input
                               type="password"
@@ -1595,45 +1596,45 @@ export function VaultPage() {
                     </>
                   ) : null}
                   {vaultMeta.driver === 'local' ? (
-                    <p className="vault-hint">Local vault keeps archives on this appliance under the Path above.</p>
+                    <p className="vault-hint">{t('text.local_vault_keeps_archives_on_this_appliance')}</p>
                   ) : null}
                 </Fields>
                 <div className="vault-actions" style={{ marginTop: '0.75rem' }}>
                   <Button type="submit" variant="primary" busy={busyKey === 'save-vault'} disabled={locked}>
-                    Save vault
+                    {t('text.save_vault')}
                   </Button>
                 </div>
               </form>
             </div>
           </Panel>
 
-          <Panel title="Configured vaults">
+          <Panel title={t('title.configured_vaults')}>
             {destinations.length === 0 ? (
-              <EmptyState title="No vaults yet">Save a vault above to enable backups.</EmptyState>
+              <EmptyState title={t('title.no_vaults_yet')}>{t('text.save_a_vault_above_to_enable_backups')}</EmptyState>
             ) : (
               <Table
                 columns={[
-                  { key: 'name', header: 'Name' },
-                  { key: 'provider', header: 'Provider' },
-                  { key: 'path', header: 'Path' },
-                  { key: 'test', header: 'Last test' },
-                  { key: 'actions', header: 'Actions' },
+                  { key: 'name', header: t('header.name') },
+                  { key: 'provider', header: t('header.provider') },
+                  { key: 'path', header: t('label.path') },
+                  { key: 'test', header: t('header.last_test') },
+                  { key: 'actions', header: '' },
                 ]}
                 rows={destinations.map((d) => ({
                   key: d.id,
                   name: d.name,
                   provider: providerOf(d),
                   path: d.path || String(d.config?.root ?? d.config?.prefix ?? '—'),
-                  test: d.last_test_ok ? 'OK' : d.last_test_error || '—',
+                  test: d.last_test_ok ? t('text.test_ok') : d.last_test_error || '—',
                   actions: (
-                    <div className="vault-dest-row">
+                    <div className="ax-row-actions">
                       <Button
-                        variant="primary"
+                        variant="ghost"
                         busy={busyKey === `test-dest:${d.id}`}
                         disabled={locked}
                         onClick={() => void testDestination(d.id)}
                       >
-                        Test connection
+                        {t('text.test_connection')}
                       </Button>
                       <Button
                         variant="danger"
@@ -1641,7 +1642,7 @@ export function VaultPage() {
                         disabled={locked}
                         onClick={() => void deleteDestination(d.id)}
                       >
-                        Remove
+                        {t('text.remove')}
                       </Button>
                     </div>
                   ),
@@ -1654,33 +1655,33 @@ export function VaultPage() {
 
       {logRunId ? (
         <Modal
-          title="Run logs"
+          title={t('title.run_logs')}
           eyebrow={logRunMeta ? `${logRunMeta.kind} · ${logRunMeta.status}` : undefined}
           hint={
             logRunMeta && isActiveRun(logRunMeta.status)
-              ? 'Live updates while this run is queued or running. You can close this and keep working.'
-              : 'Snapshot of how this backup or restore performed.'
+              ? t('hint.live_updates_while_this_run_is_queued_or_run')
+              : t('hint.snapshot_of_how_this_backup_or_restore_perfo')
           }
           size="lg"
           onClose={closeLogs}
           footer={
             <Button variant="secondary" onClick={closeLogs}>
-              Close
+              {t('text.close')}
             </Button>
           }
         >
           <div className="vault-logs">
             <div className="vault-logs__meta">
-              <span className={statusClass(logRunMeta?.status ?? '')}>{logRunMeta?.status ?? '—'}</span>
+              <Badge tone={statusTone(logRunMeta?.status ?? '')}>{logRunMeta?.status ?? '—'}</Badge>
               {logRunMeta?.phase ? <span className="vault-phase">{logRunMeta.phase}</span> : null}
               {logRunMeta && isActiveRun(logRunMeta.status) ? (
-                <span className="vault-logs__live">Live</span>
+                <span className="vault-logs__live">{t('text.live')}</span>
               ) : null}
             </div>
             {logsLoading && logLines.length === 0 ? (
-              <p className="vault-hint">Loading logs…</p>
+              <p className="vault-hint">{t('text.loading_logs')}</p>
             ) : logLines.length === 0 ? (
-              <p className="vault-hint">No log lines yet.</p>
+              <p className="vault-hint">{t('text.no_log_lines_yet')}</p>
             ) : (
               <pre className="vault-logs__stream" aria-live="polite">
                 {logLines

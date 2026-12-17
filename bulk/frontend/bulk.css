@@ -38,63 +38,6 @@
   border-color: var(--captain-color-line);
 }
 
-.bulk-module-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
-  gap: 0.85rem;
-}
-
-.bulk-module-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  padding: 1rem 1rem 0.9rem;
-  border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md);
-  background: var(--captain-color-surface);
-  color: var(--captain-color-text);
-  min-height: 10.5rem;
-}
-
-.bulk-module-card.is-off {
-  opacity: 0.55;
-}
-
-.bulk-module-card__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.bulk-module-card__title {
-  margin: 0;
-  font-size: var(--captain-text-lg);
-  font-weight: 600;
-  color: var(--captain-color-text);
-}
-
-.bulk-module-card__group {
-  font-size: var(--captain-text-xs);
-  font-weight: 600;
-  color: var(--captain-color-muted);
-}
-
-.bulk-module-card__blurb {
-  margin: 0;
-  font-size: var(--captain-text-sm);
-  line-height: 1.4;
-  color: var(--captain-color-muted);
-  flex: 1;
-}
-
-.bulk-module-card__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-top: auto;
-}
-
 .bulk-module-card__file {
   position: absolute;
   width: 1px;
@@ -117,22 +60,6 @@
   line-height: 1.45;
   white-space: pre-wrap;
   word-break: break-word;
-}
-
-.bulk-field-legend {
-  margin: 0 0 0.65rem;
-  font-size: var(--captain-text-xs);
-  line-height: 1.4;
-  color: var(--captain-color-muted);
-}
-
-.bulk-field-legend strong {
-  color: var(--captain-color-text);
-  font-weight: 600;
-}
-
-.bulk-field-legend p {
-  margin: 0 0 0.25rem;
 }
 
 .bulk-preview {

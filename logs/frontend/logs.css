@@ -1,37 +1,16 @@
 /* Logs - platform system viewer. Module-owned; do not put in Captain Core styles.css */
 
-.logs-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  align-items: flex-end;
-  margin: 1rem 0 0.75rem;
-}
-
-.logs-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding-bottom: 0.15rem;
-}
-
-.logs-meta {
-  margin: 0 0 0.5rem;
-  font-size: var(--captain-text-xs);
-  color: var(--captain-color-muted);
-}
-
 .logs-pane {
   margin: 0;
   padding: 0.85rem 1rem;
   max-height: min(70vh, 42rem);
   overflow: auto;
-  border: 1px solid var(--captain-color-border);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--captain-color-surface) 88%, var(--captain-color-text));
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-lg);
+  background: var(--captain-color-surface);
   color: var(--captain-color-text);
   font-family: var(--captain-font-mono);
-  font-size: var(--captain-text-xs);
+  font-size: var(--captain-text-sm);
   line-height: 1.45;
   white-space: pre-wrap;
   word-break: break-word;

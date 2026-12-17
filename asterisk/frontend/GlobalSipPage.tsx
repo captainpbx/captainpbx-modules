@@ -183,7 +183,7 @@ export function GlobalSipPage() {
           current={tab}
           onChange={setTab}
         />
-        <TabPanel id="general" current={tab}>
+        <TabPanel id="general" current={tab} className="ax-panel">
           <Fields>
             <Field
               name="endpoint_identifier_order"
@@ -200,7 +200,7 @@ export function GlobalSipPage() {
             </Field>
           </Fields>
         </TabPanel>
-        <TabPanel id="sip" current={tab}>
+        <TabPanel id="sip" current={tab} className="ax-panel">
           <Fields>
             <Field name="sip_udp_port" label={t('label.sip_udp_port')} help={t('help.sip_ports')}>
               <input
@@ -252,7 +252,7 @@ export function GlobalSipPage() {
             {form.tls_ready ? t('help.sip_tls_ready') : t('help.sip_tls_not_ready')}
           </Alert>
         </TabPanel>
-        <TabPanel id="rtp" current={tab}>
+        <TabPanel id="rtp" current={tab} className="ax-panel">
           <Fields>
             <Field name="rtp_start" label={t('label.rtp_start')} help={t('help.rtp_ports')}>
               <input
@@ -275,7 +275,7 @@ export function GlobalSipPage() {
           </Fields>
           <Alert tone="info">{t('help.rtp_shield')}</Alert>
         </TabPanel>
-        <TabPanel id="nat" current={tab}>
+        <TabPanel id="nat" current={tab} className="ax-panel">
           <Fields>
             <Field
               name="external_media_address"
@@ -316,7 +316,7 @@ export function GlobalSipPage() {
             </Field>
           </Fields>
         </TabPanel>
-        <TabPanel id="stun" current={tab}>
+        <TabPanel id="stun" current={tab} className="ax-panel">
           <Fields>
             <Field name="ice_support" label={t('label.ice_support')} help={t('help.ice_support')}>
               <Toggle

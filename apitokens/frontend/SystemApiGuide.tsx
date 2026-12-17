@@ -34,17 +34,17 @@ export function SystemApiStart() {
           <li>
             <strong>{t('guide.step2_title')}</strong>
             <p>{t('guide.step2_body')}</p>
-            <pre className="apitokens-code">{`curl -s ${b}/api/v1/extensions \\\n  -H "Authorization: Bearer $ACCESS_TOKEN"`}</pre>
+            <pre className="apitokens-code">{t('text.curl_s_api_v1_extensions_h_authorization_bea', { b: String(b) })}</pre>
           </li>
           <li>
             <strong>{t('guide.step3_title')}</strong>
             <p>{t('guide.step3_body')}</p>
-            <pre className="apitokens-code">{`curl -s -X POST ${b}/api/v1/auth/token/refresh \\\n  -H "Content-Type: application/json" \\\n  -d '{"refresh_token":"'$REFRESH_TOKEN'"}'\n# → {"access_token":"…","token_type":"Bearer","expires_in":3600,"refresh_token":"…"}`}</pre>
+            <pre className="apitokens-code">{t('text.curl_s_x_post_api_v1_auth_token_refresh_h_co', { b: String(b) })}</pre>
           </li>
           <li>
             <strong>{t('guide.step4_title')}</strong>
             <p>{t('guide.step4_body')}</p>
-            <pre className="apitokens-code">{`curl -s -X POST ${b}/api/v1/extensions \\\n  -H "Authorization: Bearer $ACCESS_TOKEN" -H "Content-Type: application/json" \\\n  -d '{"number":"1001","display_name":"Front desk"}'`}</pre>
+            <pre className="apitokens-code">{t('text.curl_s_x_post_api_v1_extensions_h_authorizat', { b: String(b) })}</pre>
           </li>
         </ol>
       </Panel>

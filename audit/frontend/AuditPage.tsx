@@ -1,7 +1,19 @@
 import { useDeferredValue, useEffect, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Badge, Button, Modal, Page, Pagination, Spinner, Table } from '@captaincore/ui';
+import {
+  Badge,
+  Button,
+  CellTitle,
+  DataTable,
+  FilterBar,
+  FilterSelect,
+  Modal,
+  Page,
+  RangeBar,
+  SearchBox,
+  Table,
+} from '@captaincore/ui';
 import './audit.css';
 
 export const routePath = '/audit';
@@ -186,120 +198,73 @@ export function AuditPage() {
       lede={t('page.lede', { timezone })}
       loading={loading && rows.length === 0}
     >
-      <div className="audit-toolbar">
-        <div className="audit-toolbar__presets">
-          {(['today', 'yesterday', '7d', ''] as DatePreset[]).map((key) => (
-            <button
-              key={key || 'all'}
-              type="button"
-              className={`audit-chip${preset === key ? ' is-active' : ''}`}
-              onClick={() => applyPreset(key)}
-            >
-              {key === 'today' ? t('filter.today') : key === 'yesterday' ? t('filter.yesterday') : key === '7d' ? t('filter.7d') : t('filter.all')}
-            </button>
-          ))}
-        </div>
-        <div className="audit-toolbar__fields">
-          <label>
-            <span>{t('filter.who')}</span>
-            <select value={who} onChange={(e) => setWho(e.target.value)}>
-              <option value="">{t('filter.who_all')}</option>
-              {actors.map((actor) => (
-                <option key={actor.id + actor.username} value={actor.username}>
-                  {actor.username}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>{t('filter.from')}</span>
-            <input
-              type="datetime-local"
-              value={from}
-              onChange={(e) => {
-                setPreset('');
-                setFrom(e.target.value);
-              }}
-            />
-          </label>
-          <label>
-            <span>{t('filter.to')}</span>
-            <input
-              type="datetime-local"
-              value={to}
-              onChange={(e) => {
-                setPreset('');
-                setTo(e.target.value);
-              }}
-            />
-          </label>
-          <label className="audit-toolbar__search">
-            <span>{t('filter.search')}</span>
-            <input
-              type="search"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder={t('placeholder.who_action_ip_or_item')}
-            />
-          </label>
-        </div>
-        <p className="audit-toolbar__count">{total === null ? '' : String(total)}</p>
-      </div>
-      {loading && rows.length > 0 ? (
-        <p className="lede">
-          <Spinner /> {t('loading')}
-        </p>
-      ) : null}
-      {error ? <p className="lede">{error}</p> : null}
-      <Table>
-        <thead>
-          <tr>
-            <th>
-              {t('col.when')} ({timezone})
-            </th>
-            <th>{t('col.who')}</th>
-            <th>{t('col.action')}</th>
-            <th>{t('col.what')}</th>
-            <th className="is-end"></th>
-          </tr>
-        </thead>
-        <tbody>
-          {!loading && rows.length === 0 ? (
-            <tr>
-              <td colSpan={5}>{filtered ? t('empty.no_match') : t('empty.none')}</td>
-            </tr>
-          ) : null}
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <td>{row.when || '—'}</td>
-              <td>{row.who}</td>
-              <td>
-                <Badge tone={badgeTone(row.action_key)}>{row.action}</Badge>
-              </td>
-              <td>{row.what}</td>
-              <td className="is-end">
-                <Button variant="ghost" onClick={() => setOpen(row)}>
-                  {t('action.details')}
-                </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
-      <Pagination
+      <RangeBar
+        type="datetime-local"
+        presets={(['today', 'yesterday', '7d'] as const)
+          .map((key) => ({ key: key as string, label: t(`filter.${key}`) }))
+          .concat({ key: 'all', label: t('filter.all') })}
+        value={preset || (from || to ? '' : 'all')}
+        onPick={(key) => applyPreset((key === 'all' ? '' : key) as DatePreset)}
+        from={from}
+        to={to}
+        onDates={(field, value) => {
+          setPreset('');
+          (field === 'from' ? setFrom : setTo)(value);
+        }}
+      />
+      <FilterBar
+        search={
+          <SearchBox label={t('filter.search')} placeholder={t('placeholder.who_action_ip_or_item')} value={filter} onSearch={setFilter} />
+        }
+      >
+        <FilterSelect
+          label={t('filter.who')}
+          value={who}
+          onChange={setWho}
+          options={[
+            { value: '', label: t('filter.who_all') },
+            ...actors.map((actor) => ({ value: actor.username, label: actor.username })),
+          ]}
+        />
+      </FilterBar>
+      <DataTable
+        label={t('page.title')}
+        loading={loading}
+        error={error}
+        rows={rows}
+        rowKey={(row) => String(row.id)}
+        onRow={setOpen}
+        empty={<p>{filtered ? t('empty.no_match') : t('empty.none')}</p>}
         page={page}
-        pageCount={pageCount}
+        pageCount={pageCount ?? undefined}
         hasMore={hasMore}
-        onPage={setPage}
-        total={total}
+        total={total ?? undefined}
         perPage={PAGE_SIZE}
+        onPage={setPage}
+        columns={[
+          { key: 'when', label: t('col.when'), render: (row) => row.when || '—' },
+          { key: 'who', label: t('col.who'), render: (row) => <CellTitle>{row.who}</CellTitle> },
+          { key: 'action', label: t('col.action'), render: (row) => <Badge tone={badgeTone(row.action_key)}>{row.action}</Badge> },
+          { key: 'what', label: t('col.what'), render: (row) => row.what },
+          {
+            key: 'open',
+            label: t('action.details'),
+            hideLabel: true,
+            align: 'end',
+            render: (row) => (
+              <Button variant="ghost" viewOk onClick={() => setOpen(row)}>
+                {t('action.details')}
+              </Button>
+            ),
+          },
+        ]}
       />
 
       {open ? (
         <Modal
-          title={open.action + ' — ' + open.what}
+          title={`${open.action}: ${open.what}`}
           eyebrow={open.who}
-          hint={open.when + ' · ' + timezone + (open.details.ip ? ' · ' + open.details.ip : '')}
+          hint={[open.when, timezone, open.details.ip].filter(Boolean).join(', ')}
           size="lg"
           onClose={() => setOpen(null)}
         >

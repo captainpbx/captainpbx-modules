@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useT } from '@captaincore/i18n';
 import { api, postMultipart } from '@captaincore/api';
 import {
   Alert,
   Button,
+  CellSub,
+  CellTitle,
+  DataTable,
   Field,
   Modal,
   Page,
@@ -109,6 +113,7 @@ function groupSlug(group: string): string {
 }
 
 export function BulkPage() {
+  const t = useT('bulk');
   const viewOnly = useViewOnly();
   const toast = useToast();
   const [loading, finishLoading] = usePageLoading();
@@ -173,16 +178,16 @@ export function BulkPage() {
 
   async function reload() {
     setError(null);
-    const [p, t] = await Promise.all([
+    const [p, ten] = await Promise.all([
       api('GET', '/api/v1/bulk/packs'),
       api('GET', '/api/v1/bulk/tenants'),
     ]);
-    if (!p.ok || !t.ok) {
-      setError('Unable to load Captain Bulk');
+    if (!p.ok || !ten.ok) {
+      setError(t('msg.unable_to_load_captain_bulk'));
       return;
     }
     const nextPacks = (p.data as { packs: Pack[] }).packs ?? [];
-    const nextTenants = (t.data as { tenants: Tenant[] }).tenants ?? [];
+    const nextTenants = (ten.data as { tenants: Tenant[] }).tenants ?? [];
     setPacks(nextPacks);
     setTenants(nextTenants);
     setTenantId((prev) => {
@@ -197,7 +202,7 @@ export function BulkPage() {
 
   async function exportModule(packId: string) {
     if (!tenantReady) {
-      toast.error('Choose a tenant first');
+      toast.error(t('msg.choose_a_tenant_first'));
       return;
     }
     setBusyPack(packId);
@@ -212,13 +217,13 @@ export function BulkPage() {
       const failed = res.data as { job?: unknown };
       setJobLogs(logsFromJob(failed.job));
       setStatusNote(`Export failed for ${packId}`);
-      toast.error(`Export failed for ${packId}`);
+      toast.error(t('msg.export_failed_for', { packId: String(packId) }));
       return;
     }
     const data = res.data as { download_url?: string; job?: unknown };
     setJobLogs(logsFromJob(data.job));
     setStatusNote(`Export ready for ${packId}`);
-    toast.success(`${packId} export ready`);
+    toast.success(t('msg.export_ready', { packId: String(packId) }));
     if (data.download_url) {
       window.location.href = data.download_url;
     }
@@ -229,7 +234,7 @@ export function BulkPage() {
       return;
     }
     if (!tenantReady) {
-      toast.error('Choose a tenant first');
+      toast.error(t('msg.choose_a_tenant_first'));
       return;
     }
     setStatusNote(`Choose a .csv to preview for ${packId}.`);
@@ -239,7 +244,7 @@ export function BulkPage() {
   async function onFileChosen(packId: string, file: File | null) {
     if (viewOnly || !file) return;
     if (!tenantReady) {
-      toast.error('Choose a tenant first');
+      toast.error(t('msg.choose_a_tenant_first'));
       return;
     }
     setBusyPack(packId);
@@ -258,7 +263,7 @@ export function BulkPage() {
       setStatusNote(`Review ${next.row_count} row(s) before importing ${packId}.`);
     } catch {
       setStatusNote(`Could not preview ${packId}`);
-      toast.error(`Could not preview ${packId}`);
+      toast.error(t('msg.could_not_preview', { packId: String(packId) }));
     }
     setBusyPack(null);
   }
@@ -297,13 +302,13 @@ export function BulkPage() {
       const failed = res.data as { job?: unknown };
       setJobLogs(logsFromJob(failed.job));
       setStatusNote(`Import failed for ${preview.pack_id}`);
-      toast.error(`Import failed for ${preview.pack_id}`);
+      toast.error(t('msg.import_failed_for', { pack_id: String(preview.pack_id) }));
       return;
     }
     const data = res.data as { job?: unknown };
     setJobLogs(logsFromJob(data.job));
     setStatusNote(`Import finished for ${preview.pack_id}`);
-    toast.success(`${preview.pack_id} import finished`);
+    toast.success(t('msg.import_finished', { pack_id: String(preview.pack_id) }));
     closePreview();
   }
 
@@ -311,42 +316,37 @@ export function BulkPage() {
   const previewColumns = preview?.columns ?? [];
 
   return (
-    <Page title="Captain Bulk" lede="Tenant CSV import & export — module by module" loading={loading}>
+    <Page title={t('nav.captain-bulk')} lede={t('lede.tenant_csv_import_export_module_by_module')} loading={loading}>
       <div className="bulk-page">
         {error ? <Alert tone="danger">{error}</Alert> : null}
 
-        <Panel title="Tenant">
-          <p className="bulk-hint">
-            Captain Bulk is tenant-only. Choose the tenant first, then export or import one module at a time.
-            Columns use friendly names; required fields are marked on each card. Whole-appliance disaster recovery
-            stays in Captain Vault.
-          </p>
+        <Panel>
           <div className="bulk-toolbar">
-            <Field label="Tenant" help="Required for every export and import">
+            <Field name="tenant" label={t('title.tenant')} help={t('help.required_for_every_export_and_import')}>
               <select value={tenantId} onChange={(e) => setTenantId(e.target.value)}>
-                {tenants.length === 0 ? <option value="">No tenants available</option> : null}
-                {tenants.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                    {t.slug ? ` (${t.slug})` : ''}
+                {tenants.length === 0 ? <option value="">{t('text.no_tenants_available')}</option> : null}
+                {tenants.map((org) => (
+                  <option key={org.id} value={org.id}>
+                    {org.name}
+                    {org.slug ? ` (${org.slug})` : ''}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Import mode">
+            <Field name="mode" label={t('label.import_mode')} help={t('help.import_mode')}>
               <select
                 value={importMode}
                 onChange={(e) => setImportMode(e.target.value as 'merge' | 'replace')}
               >
-                <option value="merge">Merge</option>
-                <option value="replace">Replace</option>
+                <option value="merge">{t('text.merge')}</option>
+                <option value="replace">{t('text.replace')}</option>
               </select>
             </Field>
           </div>
         </Panel>
 
         <Tabs
-          aria-label="Captain Bulk categories"
+          aria-label={t('aria_label.captain_bulk_categories')}
           variant="bar"
           current={tab}
           onChange={setTab}
@@ -359,7 +359,7 @@ export function BulkPage() {
 
         {cardsByGroup.map((section) => (
           <TabPanel key={section.id} id={section.id} current={tab}>
-            <Panel title={`${section.group} import / export`}>
+            <>
               {statusNote ? (
                 <div className={`bulk-status-banner${busyPack ? ' is-busy' : ''}`}>
                   {busyPack ? <span className="ax-spinner" aria-hidden="true" /> : null}
@@ -368,107 +368,103 @@ export function BulkPage() {
               ) : null}
 
               {jobLogs.length > 0 ? (
-                <pre className="bulk-job-logs" aria-label="Job logs">
+                <pre className="bulk-job-logs" aria-label={t('aria_label.job_logs')}>
                   {jobLogs.join('\n')}
                 </pre>
               ) : null}
 
-              <div className="bulk-module-grid">
-                {section.items.map((card) => {
-                  const pack = packMap.get(card.packId);
-                  const available = !!pack;
-                  const busy = busyPack === card.packId;
-                  const sheet = pack?.sheet;
-                  const required = (sheet?.fields ?? []).filter((f) => f.required);
-                  const optional = (sheet?.fields ?? []).filter((f) => !f.required);
-                  return (
-                    <article
-                      key={card.packId}
-                      className={`bulk-module-card${available ? '' : ' is-off'}`}
-                    >
-                      <div className="bulk-module-card__head">
-                        <h3 className="bulk-module-card__title">{card.title}</h3>
-                        <span className="bulk-module-card__group">{card.packId}</span>
-                      </div>
-                      <p className="bulk-module-card__blurb">{sheet?.help || card.blurb}</p>
-                      {sheet ? (
-                        <div className="bulk-field-legend">
-                          {required.length > 0 ? (
-                            <p>
-                              <strong>Required:</strong>{' '}
-                              {required.map((f) => f.label).join(', ')}
-                            </p>
-                          ) : null}
-                          {optional.length > 0 ? (
-                            <p>
-                              <strong>Optional:</strong>{' '}
-                              {optional.map((f) => f.label).join(', ')}
-                            </p>
-                          ) : null}
-                        </div>
-                      ) : null}
-                      <div className="bulk-module-card__actions">
-                        <Button
-                          variant="primary"
-                          disabled={!available || !tenantReady || busyPack !== null}
-                          busy={busy}
-                          onClick={() => void exportModule(card.packId)}
-                        >
-                          Export
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          disabled={viewOnly || !available || !tenantReady || busyPack !== null}
-                          busy={busy}
-                          onClick={() => openImportPicker(card.packId)}
-                        >
-                          Import
-                        </Button>
-                        <input
-                          ref={(el) => {
-                            fileRefs.current[card.packId] = el;
-                          }}
-                          className="bulk-module-card__file"
-                          type="file"
-                          accept=".csv,text/csv"
-                          tabIndex={-1}
-                          disabled={viewOnly}
-                          onChange={(e) => {
-                            const f = e.target.files?.[0] ?? null;
-                            e.target.value = '';
-                            void onFileChosen(card.packId, f);
-                          }}
-                        />
-                      </div>
-                      {!available ? (
-                        <span className="bulk-module-card__blurb">Not available on this appliance</span>
-                      ) : null}
-                    </article>
-                  );
-                })}
-              </div>
-            </Panel>
+              <DataTable
+                label={section.group}
+                rows={section.items}
+                rowKey={(card) => card.packId}
+                columns={[
+                  {
+                    key: 'data',
+                    label: t('col.data'),
+                    render: (card) => {
+                      const sheet = packMap.get(card.packId)?.sheet;
+                      return (
+                        <>
+                          <CellTitle>{card.title}</CellTitle>
+                          <CellSub>{packMap.has(card.packId) ? sheet?.help || card.blurb : t('text.not_available_on_this_appliance')}</CellSub>
+                        </>
+                      );
+                    },
+                  },
+                  {
+                    key: 'fields',
+                    label: t('col.fields'),
+                    render: (card) => {
+                      const fields = packMap.get(card.packId)?.sheet?.fields ?? [];
+                      const names = (required: boolean): string =>
+                        fields.filter((f) => Boolean(f.required) === required).map((f) => f.label).join(', ');
+                      return fields.length === 0 ? '—' : (
+                        <>
+                          {names(true) || '—'}
+                          {names(false) ? <CellSub>{t('col.optional', { fields: names(false) })}</CellSub> : null}
+                        </>
+                      );
+                    },
+                  },
+                  {
+                    key: 'actions',
+                    label: t('col.actions'),
+                    hideLabel: true,
+                    align: 'end',
+                    render: (card) => {
+                      const off = !packMap.has(card.packId) || !tenantReady || busyPack !== null;
+                      const busy = busyPack === card.packId;
+                      return (
+                        <>
+                          <Button variant="ghost" viewOk disabled={off} busy={busy} onClick={() => void exportModule(card.packId)}>
+                            {t('text.export')}
+                          </Button>
+                          <Button variant="ghost" disabled={viewOnly || off} busy={busy} onClick={() => openImportPicker(card.packId)}>
+                            {t('text.import')}
+                          </Button>
+                          <input
+                            ref={(el) => {
+                              fileRefs.current[card.packId] = el;
+                            }}
+                            className="bulk-module-card__file"
+                            type="file"
+                            accept=".csv,text/csv"
+                            tabIndex={-1}
+                            disabled={viewOnly}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0] ?? null;
+                              e.target.value = '';
+                              void onFileChosen(card.packId, f);
+                            }}
+                          />
+                        </>
+                      );
+                    },
+                  },
+                ]}
+              />
+            </>
           </TabPanel>
         ))}
 
         {!activeGroup ? (
-          <Panel title="Captain Bulk">
-            <p className="bulk-hint">No import/export modules are available on this appliance yet.</p>
+          <Panel title={t('nav.captain-bulk')}>
+            <p className="bulk-hint">{t('text.no_import_export_modules_are_available_on_th')}</p>
           </Panel>
         ) : null}
       </div>
 
       {preview ? (
         <Modal
-          title={`Import preview — ${preview.pack_id}`}
-          eyebrow={importMode === 'replace' ? 'Replace mode' : 'Merge mode'}
-          hint="Edit values below, then confirm. Nothing is written until you confirm."
+          title={t('title.import_preview', { pack_id: String(preview.pack_id) })}
+          eyebrow={importMode === 'replace' ? t('eyebrow.replace_mode') : t('eyebrow.merge_mode')}
+          hint={t('hint.edit_values_below_then_confirm_nothing_is_wr')}
           size="xl"
           onClose={closePreview}
           footer={
             <>
               <Button variant="secondary" onClick={closePreview} disabled={previewBusy}>
-                Cancel
+                {t('text.cancel')}
               </Button>
               <Button
                 variant="primary"
@@ -476,7 +472,7 @@ export function BulkPage() {
                 disabled={viewOnly || previewRows.some((r) => r.errors.length > 0)}
                 onClick={() => void confirmImport()}
               >
-                Confirm import
+                {t('text.confirm_import')}
               </Button>
             </>
           }
@@ -484,26 +480,25 @@ export function BulkPage() {
           <div className="bulk-preview">
             {!preview.ok || previewRows.some((r) => r.errors.length > 0) ? (
               <Alert tone="warning">
-                Fix highlighted required fields before confirming ({preview.error_count || 'validation'} issue
-                mark(s)).
+                {t('preview.fix', { count: String(preview.error_count || 1) })}
               </Alert>
             ) : (
               <Alert tone="info">
-                {preview.row_count} row(s) ready for tenant {preview.tenant_id}.
+                {t('preview.ready', { count: String(preview.row_count) })}
               </Alert>
             )}
             <div className="bulk-preview-scroll">
               <table className="bulk-preview-table">
                 <thead>
                   <tr>
-                    <th>Record type</th>
+                    <th>{t('text.record_type')}</th>
                     {previewColumns.map((c) => (
                       <th key={c.key}>
                         {c.label}
                         {c.required ? ' *' : ''}
                       </th>
                     ))}
-                    <th>Issues</th>
+                    <th>{t('text.issues')}</th>
                   </tr>
                 </thead>
                 <tbody>

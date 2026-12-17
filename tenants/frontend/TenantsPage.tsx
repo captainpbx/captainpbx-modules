@@ -1,7 +1,30 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api, type Tenant } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { askFirst, Alert, Badge, Button, CellTitle, Field, Fields, Modal, Page, Panel, PanelGrid, Stepper, Table, Toggle, Toolbar, usePageLoading, useToast, useViewOnly } from '@captaincore/ui';
+import {
+  Alert,
+  askFirst,
+  Badge,
+  Button,
+  CellSub,
+  CellTitle,
+  DataTable,
+  Field,
+  Fields,
+  FilterBar,
+  FormSection,
+  Modal,
+  Page,
+  RecordForm,
+  SaveBar,
+  SearchBox,
+  Stepper,
+  Toggle,
+  usePageLoading,
+  useToast,
+  useViewOnly,
+} from '@captaincore/ui';
+import { openPath, useRecordPath } from '@captaincore/nav';
 import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 
 type Props = {
@@ -94,18 +117,18 @@ function payloadFromForm(form: FormState): Record<string, unknown> {
   };
 }
 
-function explainError(fields: Record<string, string[]> | undefined, fallback: string): string {
+function explainError(t: (key: string) => string, fields: Record<string, string[]> | undefined, fallback: string): string {
   if (fields?.sip_domain) {
-    return 'SIP domain must be unique and look like a hostname.';
+    return t('error.sip_domain');
   }
   if (fields?.short_code) {
-    return 'Short code must be unique (2–4 digits).';
+    return t('error.short_code');
   }
   if (fields?.slug) {
-    return 'Slug must be unique, start with a letter, and use only lowercase letters, digits, and hyphens.';
+    return t('error.slug');
   }
   if (fields?.max_users || fields?.max_extensions || fields?.max_supervisors || fields?.max_devices) {
-    return 'Cannot lower a license cap below current usage.';
+    return t('error.cap');
   }
   return fallback;
 }
@@ -229,7 +252,7 @@ export function TenantsPage({ onChanged }: Props) {
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const path = useRecordPath(routePath);
   const [wizardOpen, setWizardOpen] = useState(false);
   const sipBase = tenants[0]?.sip_base ?? '';
   const [loading, finishLoading] = usePageLoading();
@@ -300,77 +323,89 @@ export function TenantsPage({ onChanged }: Props) {
       setError(t('error.status_failed'));
       return;
     }
-    if (openId === tenant.id) {
-      setOpenId(null);
-    }
+    openPath(routePath);
     toast.success(t('toast.tenant_deleted'));
     await reload();
     onChanged?.();
   }
 
+  const open = path.kind === 'record' ? tenants.find((tenant) => tenant.id === path.id) : undefined;
+  if (open) {
+    return (
+      <TenantRecord
+        key={open.id}
+        tenant={open}
+        sipBase={sipBase}
+        error={error}
+        onToggleStatus={() => void toggle(open)}
+        onDelete={() => void remove(open)}
+        onSaved={async () => {
+          await reload();
+          onChanged?.();
+        }}
+        onError={setError}
+      />
+    );
+  }
+
   return (
     <Page
       title={t('page.title')}
-      lede={
-        <>
-          {t('page.lede_1')}{' '}
-          <code>100@{'{slug}.' + sipBase}</code>. {t('page.lede_2')}
-        </>
-      }
+      lede={t('page.lede')}
       loading={loading}
       actions={
-        <>
-          <Button variant="primary" disabled={viewOnly} onClick={() => { if (!viewOnly) setWizardOpen(true); }}>
-            {t('action.add')}
-          </Button>
-        </>
+        <Button variant="primary" disabled={viewOnly} onClick={() => setWizardOpen(true)}>
+          {t('action.add')}
+        </Button>
       }
     >
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <Toolbar
-        value={query}
-        onChange={setQuery}
-        placeholder={t('placeholder.search_name_slug_sip_domain_short_code')}
-        count={filtered.length + ' of ' + tenants.length}
+      <FilterBar
+        search={
+          <SearchBox live label={t('label.search')} placeholder={t('placeholder.search')} value={query} onSearch={setQuery} />
+        }
+        count={t('list.count', { shown: String(filtered.length), total: String(tenants.length) })}
       />
-      <Table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Slug</th>
-            <th>SIP domain</th>
-            <th>Short code</th>
-            <th>Status</th>
-            <th className="is-end">View more</th>
-          </tr>
-        </thead>
-        <tbody>
-          {filtered.length === 0 ? (
-            <tr>
-              <td colSpan={6} className="ax-table-empty">
-                {tenants.length === 0 ? t('empty.none') : t('empty.filtered')}
-              </td>
-            </tr>
-          ) : (
-            filtered.map((tenant) => (
-              <TenantRow
-                key={tenant.id}
-                tenant={tenant}
-                sipBase={sipBase}
-                expanded={openId === tenant.id}
-                onToggleExpand={() => setOpenId((id) => (id === tenant.id ? null : tenant.id))}
-                onToggleStatus={() => void toggle(tenant)}
-                onDelete={() => void remove(tenant)}
-                onSaved={async () => {
-                  await reload();
-                  onChanged?.();
-                }}
-                onError={setError}
-              />
-            ))
-          )}
-        </tbody>
-      </Table>
+      <DataTable
+        label={t('page.title')}
+        rows={filtered}
+        rowKey={(tenant) => tenant.id}
+        onRow={(tenant) => openPath(`${routePath}/${tenant.id}`)}
+        empty={<p>{tenants.length === 0 ? t('empty.none') : t('empty.filtered')}</p>}
+        columns={[
+          {
+            key: 'name',
+            label: t('label.name'),
+            render: (tenant) => (
+              <>
+                <CellTitle>{tenant.name}</CellTitle>
+                <CellSub>{tenant.slug}</CellSub>
+              </>
+            ),
+          },
+          { key: 'domain', label: t('label.sip_domain'), render: (tenant) => tenant.sip_domain || '—' },
+          { key: 'code', label: t('label.short_code'), render: (tenant) => tenant.short_code || '—' },
+          { key: 'people', label: t('col.people'), align: 'end', render: (tenant) => `${tenant.users_used ?? 0} / ${tenant.max_users ?? '—'}` },
+          {
+            key: 'extensions',
+            label: t('col.extensions'),
+            align: 'end',
+            render: (tenant) => `${tenant.extensions_used ?? 0} / ${tenant.max_extensions ?? '—'}`,
+          },
+          { key: 'status', label: t('col.status'), render: (tenant) => <TenantStatus tenant={tenant} /> },
+          {
+            key: 'open',
+            label: t('action.open'),
+            hideLabel: true,
+            align: 'end',
+            render: (tenant) => (
+              <Button variant="ghost" viewOk onClick={() => openPath(`${routePath}/${tenant.id}`)}>
+                {t('action.open')}
+              </Button>
+            ),
+          },
+        ]}
+      />
       {wizardOpen ? (
         <CreateTenantWizard
           sipBase={sipBase}
@@ -387,11 +422,15 @@ export function TenantsPage({ onChanged }: Props) {
   );
 }
 
-function TenantRow({
+function TenantStatus({ tenant }: { tenant: Tenant }) {
+  const t = useT('tenants');
+  return <Badge tone={tenant.status === 'active' ? 'ok' : 'muted'}>{tenant.status === 'active' ? t('status.active') : t('status.off')}</Badge>;
+}
+
+function TenantRecord({
   tenant,
   sipBase,
-  expanded,
-  onToggleExpand,
+  error,
   onToggleStatus,
   onDelete,
   onSaved,
@@ -399,8 +438,7 @@ function TenantRow({
 }: {
   tenant: Tenant;
   sipBase: string;
-  expanded: boolean;
-  onToggleExpand: () => void;
+  error: string | null;
   onToggleStatus: () => void;
   onDelete: () => void;
   onSaved: () => Promise<void>;
@@ -409,19 +447,20 @@ function TenantRow({
   const t = useT('tenants');
   const toast = useToast();
   const viewOnly = useViewOnly();
-  const [form, setForm] = useState<FormState>(() => fromTenant(tenant));
+  const saved = useMemo(() => fromTenant(tenant), [tenant]);
+  const [form, setForm] = useState<FormState>(saved);
   const [saving, setSaving] = useState(false);
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
 
   useEffect(() => {
-    setForm(fromTenant(tenant));
-  }, [tenant]);
+    setForm(saved);
+  }, [saved]);
 
   function patch<K extends keyof FormState>(key: K, value: FormState[K]): void {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
-  async function onSave(event: FormEvent): Promise<void> {
-    event.preventDefault();
+  async function onSave(): Promise<void> {
     if (viewOnly) {
       return;
     }
@@ -429,7 +468,7 @@ function TenantRow({
     const res = await api('PATCH', '/api/v1/tenants/' + tenant.id, payloadFromForm(form));
     setSaving(false);
     if (!res.ok) {
-      onError(explainError(res.data.fields as Record<string, string[]> | undefined, t('error.update_failed')));
+      onError(explainError(t, res.data.fields as Record<string, string[]> | undefined, t('error.update_failed')));
       return;
     }
     onError(null);
@@ -438,94 +477,55 @@ function TenantRow({
     await onSaved();
   }
 
+  const section = (keys: Array<keyof FormState>) => (
+    <FormFields form={form} sipBase={sipBase} slugLocked onPatch={patch} keys={keys} />
+  );
   return (
-    <>
-      <tr className={expanded ? 'is-open' : undefined}>
-        <td>
-          <CellTitle>{tenant.name}</CellTitle>
-        </td>
-        <td>
-          <code>{tenant.slug}</code>
-        </td>
-        <td>
-          <code>{tenant.sip_domain ?? '—'}</code>
-        </td>
-        <td>
-          <code>{tenant.short_code ?? '—'}</code>
-        </td>
-        <td>
-          <Badge tone={tenant.status === 'active' ? 'ok' : 'warn'}>{tenant.status}</Badge>
-        </td>
-        <td className="is-end">
-          <Button variant="ghost" viewOk onClick={onToggleExpand} aria-expanded={expanded}>
-            {expanded ? 'Hide details' : 'View more'}
+    <Page
+      title={tenant.name}
+      back={{ label: t('page.title'), onClick: () => openPath(routePath), dirty }}
+      meta={<TenantStatus tenant={tenant} />}
+      actions={
+        <>
+          <Button variant="danger" disabled={viewOnly} onClick={onDelete}>
+            {t('action.delete')}
           </Button>
-        </td>
-      </tr>
-      {expanded ? (
-        <tr>
-          <td colSpan={6} className="ax-detail">
-            <form className="ax-detail-body" onSubmit={(e) => void onSave(e)}>
-              <PanelGrid>
-                <Panel title={t('page.title_2')}>
-                  <FormFields
-                    form={form}
-                    sipBase={sipBase}
-                    slugLocked
-                    onPatch={patch}
-                    keys={['name', 'slug']}
-                  />
-                </Panel>
-                <Panel title={t('page.title_3')}>
-                  <FormFields
-                    form={form}
-                    sipBase={sipBase}
-                    slugLocked
-                    onPatch={patch}
-                    keys={['sip_domain', 'short_code', 'accept_unidentified_sip']}
-                  />
-                </Panel>
-                <Panel title={t('page.title_4')}>
-                  <p className="ax-help-text">
-                    In use: {tenant.users_used ?? 0}/{tenant.max_users ?? '—'} users ·                     {tenant.extensions_used ?? 0}/
-                    {tenant.max_extensions ?? '—'} extensions · {tenant.supervisors_used ?? 0}/
-                    {tenant.max_supervisors ?? '—'} supervisors · {tenant.devices_used ?? 0}/{tenant.max_devices ?? '—'}{' '}
-                    devices · {tenant.max_concurrent_calls ?? '—'} concurrent calls ·{' '}
-                    {tenant.voicemail_max_mb ?? 500} MB voicemail
-                  </p>
-                  <FormFields
-                    form={form}
-                    sipBase={sipBase}
-                    slugLocked
-                    onPatch={patch}
-                    keys={[
-                      'max_users',
-                      'max_extensions',
-                      'max_supervisors',
-                      'max_devices',
-                      'max_concurrent_calls',
-                      'max_outbound_calls',
-                      'voicemail_max_mb',
-                    ]}
-                  />
-                </Panel>
-              </PanelGrid>
-              <div className="ax-actions">
-                <Button type="submit" variant="primary" disabled={saving || viewOnly}>
-                  {saving ? 'Saving…' : 'Save settings'}
-                </Button>
-                <Button variant="secondary" disabled={viewOnly} onClick={onToggleStatus}>
-                  {tenant.status === 'active' ? t('action.disable') : t('action.enable')}
-                </Button>
-                <Button variant="secondary" disabled={viewOnly} onClick={onDelete}>
-                  {t('action.delete')}
-                </Button>
-              </div>
-            </form>
-          </td>
-        </tr>
-      ) : null}
-    </>
+          <Button disabled={viewOnly} onClick={onToggleStatus}>
+            {tenant.status === 'active' ? t('action.disable') : t('action.enable')}
+          </Button>
+        </>
+      }
+    >
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      <RecordForm>
+        <FormSection title={t('page.title_2')} note={t('note.identity')}>
+          {section(['name', 'slug'])}
+        </FormSection>
+        <FormSection title={t('page.title_3')} note={t('note.sip')}>
+          {section(['sip_domain', 'short_code', 'accept_unidentified_sip'])}
+        </FormSection>
+        <FormSection
+          title={t('page.title_4')}
+          note={t('note.usage', {
+            users: `${tenant.users_used ?? 0} / ${tenant.max_users ?? '—'}`,
+            extensions: `${tenant.extensions_used ?? 0} / ${tenant.max_extensions ?? '—'}`,
+            supervisors: `${tenant.supervisors_used ?? 0} / ${tenant.max_supervisors ?? '—'}`,
+            devices: `${tenant.devices_used ?? 0} / ${tenant.max_devices ?? '—'}`,
+          })}
+        >
+          {section([
+            'max_users',
+            'max_extensions',
+            'max_supervisors',
+            'max_devices',
+            'max_concurrent_calls',
+            'max_outbound_calls',
+            'voicemail_max_mb',
+          ])}
+        </FormSection>
+      </RecordForm>
+      <SaveBar dirty={dirty} busy={saving} onSave={() => void onSave()} onDiscard={() => setForm(saved)} />
+    </Page>
   );
 }
 
@@ -569,7 +569,7 @@ function CreateTenantWizard({
     const res = await api('POST', '/api/v1/tenants', payloadFromForm(form));
     setSaving(false);
     if (!res.ok) {
-      setError(explainError(res.data.fields as Record<string, string[]> | undefined, t('error.create_failed')));
+      setError(explainError(t, res.data.fields as Record<string, string[]> | undefined, t('error.create_failed')));
       return;
     }
     await onCreated();
@@ -587,8 +587,8 @@ function CreateTenantWizard({
 
   return (
     <Modal
-      title={t('action.add') + ' — ' + current.title}
-      eyebrow={'Step ' + (step + 1) + ' of ' + WIZARD_STEPS.length}
+      title={t('action.add')}
+      eyebrow={t('wizard.step', { step: String(step + 1), total: String(WIZARD_STEPS.length), name: current.title })}
       hint={current.hint}
       onClose={onClose}
     >
@@ -604,20 +604,14 @@ function CreateTenantWizard({
           keys={stepKeys[step] ?? []}
         />
         {step === 0 ? (
-          <p className="ax-help-text">
-            Leave SIP domain empty to use{' '}
-            <code>
-              {form.slug || '{slug}'}.{sipBase}
-            </code>
-            . Leave short code empty to assign the next free keypad code.
-          </p>
+          <p className="ax-help-text">{t('wizard.defaults', { domain: `${form.slug || 'name'}.${sipBase}` })}</p>
         ) : null}
         <div className="ax-modal-foot">
           <Button variant="secondary" viewOk onClick={step === 0 ? onClose : () => setStep((s) => s - 1)}>
-            {step === 0 ? 'Cancel' : 'Back'}
+            {step === 0 ? t('text.cancel') : t('text.back')}
           </Button>
           <Button type="submit" variant="primary" disabled={saving || viewOnly}>
-            {step === WIZARD_STEPS.length - 1 ? (saving ? t('action.creating') : t('action.create')) : 'Next'}
+            {step === WIZARD_STEPS.length - 1 ? (saving ? t('action.creating') : t('action.create')) : t('text.next')}
           </Button>
         </div>
       </form>

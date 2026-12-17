@@ -71,12 +71,6 @@ function providerLabel(providers: AcmeProvider[] | undefined, id: string | null 
   return found?.label ?? id;
 }
 
-function sourceTone(source: string): 'muted' | 'ok' | 'warn' {
-  if (source === 'uploaded' || source === 'acme') return 'ok';
-  if (source === 'self_signed') return 'warn';
-  return 'muted';
-}
-
 function formatExpiry(iso: string | null | undefined): string {
   if (!iso) return '—';
   try {
@@ -167,7 +161,7 @@ export function CertsPage() {
         setCnSeeded(true);
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Failed to load certificates');
+      toast.error(e instanceof Error ? e.message : t('msg.failed_to_load_certificates'));
     } finally {
       setLoading(false);
     }
@@ -197,7 +191,7 @@ export function CertsPage() {
       setRegenOpen(false);
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Regenerate failed');
+      toast.error(err instanceof Error ? err.message : t('msg.regenerate_failed'));
     } finally {
       setBusy(false);
     }
@@ -217,14 +211,14 @@ export function CertsPage() {
       if (!res.ok) {
         throw new Error(errMessage(res.data, 'Import failed'));
       }
-      toast.success(makeActive ? 'Certificate imported and set as default HTTPS' : 'Certificate imported');
+      toast.success(makeActive ? t('msg.certificate_imported_and_set_as_default_http') : t('msg.certificate_imported'));
       setUploadOpen(false);
       setCertPem('');
       setKeyPem('');
       setChainPem('');
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Import failed');
+      toast.error(err instanceof Error ? err.message : t('msg.import_failed'));
     } finally {
       setBusy(false);
     }
@@ -241,7 +235,7 @@ export function CertsPage() {
       setViewCert(null);
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Deploy failed');
+      toast.error(err instanceof Error ? err.message : t('msg.deploy_failed'));
     } finally {
       setBusy(false);
     }
@@ -257,7 +251,7 @@ export function CertsPage() {
       toast.success(t('toast.rolled_back_to_self_signed_https'));
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Rollback failed');
+      toast.error(err instanceof Error ? err.message : t('msg.rollback_failed'));
     } finally {
       setBusy(false);
     }
@@ -286,11 +280,11 @@ export function CertsPage() {
       if (!res.ok) {
         throw new Error(errMessage(res.data, 'ACME issue failed'));
       }
-      toast.success(acmeSetDefault ? 'ACME certificate issued and set as default HTTPS' : 'ACME certificate issued');
+      toast.success(acmeSetDefault ? t('msg.acme_certificate_issued_and_set_as_default_h') : t('msg.acme_certificate_issued'));
       setAcmeOpen(false);
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'ACME issue failed');
+      toast.error(err instanceof Error ? err.message : t('msg.acme_issue_failed'));
     } finally {
       setBusy(false);
     }
@@ -319,19 +313,19 @@ export function CertsPage() {
       actions={
         <>
           <Button variant="secondary" onClick={() => setHelpOpen(true)}>
-            Help
+            {t('text.help')}
           </Button>
           <Button variant="secondary" onClick={() => void load()} disabled={loading || busy}>
-            Refresh
+            {t('text.refresh')}
           </Button>
           <Button variant="secondary" onClick={() => setRegenOpen(true)} disabled={busy || !canApply}>
-            Regenerate self-signed
+            {t('page.title_5')}
           </Button>
           <Button variant="secondary" onClick={() => setUploadOpen(true)} disabled={busy || !canApply}>
-            Upload certificate
+            {t('page.title_6')}
           </Button>
           <Button variant="primary" onClick={() => setAcmeOpen(true)} disabled={busy || !canApply}>
-            Issue ACME certificate
+            {t('page.title_7')}
           </Button>
         </>
       }
@@ -339,16 +333,15 @@ export function CertsPage() {
       <div className="certs-page">
         {!canApply ? (
           <Alert tone="warning">
-            Certificate changes cannot be applied on this appliance right now. Check Alerts for how to restore
-            deploy, regenerate, upload, and ACME issue.
+            {t('text.certificate_changes_cannot_be_applied_on_thi')}
           </Alert>
         ) : null}
 
         <section className="certs-status" aria-label={t('aria-label.active_https_certificate')}>
           <div className="certs-status-main">
-            <span className="certs-status-kicker">Active HTTPS</span>
+            <span className="certs-status-kicker">{t('text.active_https')}</span>
             <strong className="certs-status-name">
-              {activeCert?.name || active?.name || 'No default certificate'}
+              {activeCert?.name || active?.name || t('text.no_default_certificate')}
             </strong>
             <span className="certs-status-detail">
               {sourceLabel(active?.source || '', activeCert?.acme_provider)}
@@ -364,34 +357,26 @@ export function CertsPage() {
             ) : null}
             {hasUploadedDefault ? (
               <Button type="button" variant="secondary" disabled={busy || !canApply} onClick={() => void rollback()}>
-                Rollback to self-signed
+                {t('text.rollback_to_self_signed')}
               </Button>
             ) : null}
           </div>
         </section>
 
         <section className="certs-inventory">
-          <div className="certs-inventory-head">
-            <h3>Inventory</h3>
-            <p className="certs-inventory-help">
-              All certificates known to this appliance. Use <strong>View</strong> for names, fingerprint, and full expiry.
-              <strong> Make default</strong> points nginx at that leaf and reloads HTTPS.
-            </p>
-          </div>
-
           {loading && !data ? (
             <Spinner block />
           ) : certificates.length === 0 ? (
             <EmptyState title={t('page.title_3')}>
-              Issue an ACME certificate for a public FQDN, upload a PEM from IT, or regenerate a self-signed leaf for lab use.
+              {t('text.issue_an_acme_certificate_for_a_public_fqdn')}
             </EmptyState>
           ) : (
             <Table
               columns={[
-                { key: 'name', header: 'Certificate' },
-                { key: 'source', header: 'Type' },
-                { key: 'names', header: 'Primary name / SANs' },
-                { key: 'expiry', header: 'Expiry' },
+                { key: 'name', header: t('header.certificate') },
+                { key: 'source', header: t('header.type') },
+                { key: 'names', header: t('header.primary_name_sans') },
+                { key: 'expiry', header: t('header.expiry') },
                 { key: 'def', header: 'HTTPS' },
                 { key: 'actions', header: '' },
               ]}
@@ -400,20 +385,20 @@ export function CertsPage() {
                 name: (
                   <>
                     <CellTitle>{c.name}</CellTitle>
-                    {c.source === 'acme' && c.auto_renew ? <CellSub>Auto-renew</CellSub> : null}
+                    {c.source === 'acme' && c.auto_renew ? <CellSub>{t('text.auto_renew')}</CellSub> : null}
                     {c.status && c.status !== 'deployed' && c.status !== 'issued' ? (
                       <CellSub>{c.status}</CellSub>
                     ) : null}
                   </>
                 ),
-                source: <Badge tone={sourceTone(c.source)}>{sourceLabel(c.source, c.acme_provider)}</Badge>,
+                source: <Badge>{sourceLabel(c.source, c.acme_provider)}</Badge>,
                 names: (
                   <CellSub>
                     <span className="certs-primary">{c.primary_name}</span>
                     {c.sans?.length ? (
                       <span className="certs-sans-count">
-                        {' '}
-                        · {c.sans.length} SAN{c.sans.length === 1 ? '' : 's'}
+                        {', '}
+                        {t('names.count', { count: String(c.sans.length) })}
                       </span>
                     ) : null}
                   </CellSub>
@@ -424,20 +409,20 @@ export function CertsPage() {
                     <span className="certs-expiry-date">{formatExpiry(c.not_after)}</span>
                   </div>
                 ),
-                def: c.is_default_https ? <Badge tone="ok">Default</Badge> : <span className="certs-muted">—</span>,
+                def: c.is_default_https ? <Badge>{t('text.default')}</Badge> : <span className="certs-muted">—</span>,
                 actions: (
                   <div className="ax-row-actions">
-                    <Button type="button" variant="secondary" onClick={() => setViewCert(c)}>
-                      View
+                    <Button type="button" variant="ghost" viewOk onClick={() => setViewCert(c)}>
+                      {t('text.view')}
                     </Button>
                     {!c.is_default_https ? (
                       <Button
                         type="button"
-                        variant="primary"
+                        variant="ghost"
                         disabled={busy || !canApply}
                         onClick={() => void deploy(c.id)}
                       >
-                        Make default
+                        {t('text.make_default')}
                       </Button>
                     ) : null}
                   </div>
@@ -451,34 +436,33 @@ export function CertsPage() {
       {helpOpen ? (
         <Modal
           title={t('page.title_4')}
-          hint="How TLS works on this appliance — and what ACME vs Let’s Encrypt mean."
+          hint={t('hint.how_tls_works_on_this_appliance_and_what_acm')}
           onClose={() => setHelpOpen(false)}
           size="lg"
           footer={
             <Button variant="primary" onClick={() => setHelpOpen(false)}>
-              Close
+              {t('text.close')}
             </Button>
           }
         >
           <div className="certs-help">
             <section>
-              <h4>What this manages</h4>
+              <h4>{t('text.what_this_manages')}</h4>
               <p>
-                Platform TLS for the appliance web UI and API on port 443 (nginx). Private keys stay on this appliance.
-                Tenant admins do not manage certificates.
+                {t('text.platform_tls_for_the_appliance_web_ui_and_ap')}
               </p>
             </section>
             <section>
-              <h4>ACME vs Let’s Encrypt</h4>
+              <h4>{t('text.acme_vs_let_s_encrypt')}</h4>
               <p>
                 <strong>ACME</strong> is the open protocol used to prove you control a domain and receive a certificate
-                automatically. <strong>Let’s Encrypt</strong> is one free public certificate authority that speaks ACME —
+                automatically. <strong>{t('text.let_s_encrypt')}</strong> is one free public certificate authority that speaks ACME —
                 it is the default provider here, not the only option. You can also use Let’s Encrypt’s staging endpoint
                 (untrusted test certs) or paste any other ACME v2 directory URL for a corporate or alternate CA.
               </p>
             </section>
             <section>
-              <h4>Issue ACME (HTTP-01)</h4>
+              <h4>{t('text.issue_acme_http_01')}</h4>
               <p>
                 This build uses <strong>HTTP-01</strong> only: the CA must reach this appliance on port{' '}
                 <strong>80</strong> at <code>/.well-known/acme-challenge/</code> for each domain you list. DNS for those
@@ -487,25 +471,22 @@ export function CertsPage() {
               </p>
             </section>
             <section>
-              <h4>Self-signed</h4>
+              <h4>{t('text.self_signed')}</h4>
               <p>
-                Best for labs and first boot. Regenerate after you set the appliance hostname so browsers and softphones
-                match the name you type. Self-signed will show a browser warning — that is expected until you issue ACME
-                or upload a trusted leaf.
+                {t('text.best_for_labs_and_first_boot_regenerate_afte')}
               </p>
             </section>
             <section>
-              <h4>Upload (corporate / IT PEMs)</h4>
+              <h4>{t('text.upload_corporate_it_pems')}</h4>
               <p>
-                Paste or choose certificate + private key PEMs from IT or your CA. Optional chain/intermediates. Check
-                “Make active” to deploy as default HTTPS immediately. Prefer this when ACME HTTP-01 is not possible.
+                {t('text.paste_or_choose_certificate_private_key_pems')}
               </p>
             </section>
             <section>
-              <h4>Renewal &amp; expiry</h4>
+              <h4>{t('text.renewal_expiry')}</h4>
               <p>
                 ACME rows with auto-renew are renewed by a platform job when fewer than 30 days remain. Each inventory
-                row shows days remaining and calendar expiry. Open <strong>View</strong> for fingerprint, SANs, and
+                row shows days remaining and calendar expiry. Open <strong>{t('text.view')}</strong> for fingerprint, SANs, and
                 provider.
               </p>
             </section>
@@ -522,11 +503,11 @@ export function CertsPage() {
           footer={
             <>
               <Button variant="secondary" onClick={() => setViewCert(null)}>
-                Close
+                {t('text.close')}
               </Button>
               {!viewCert.is_default_https ? (
                 <Button variant="primary" disabled={busy || !canApply} onClick={() => void deploy(viewCert.id)}>
-                  Make default HTTPS
+                  {t('text.make_default_https')}
                 </Button>
               ) : null}
             </>
@@ -535,11 +516,11 @@ export function CertsPage() {
           <div className="certs-detail">
             <dl>
               <div>
-                <dt>Primary name</dt>
+                <dt>{t('text.primary_name')}</dt>
                 <dd>{viewCert.primary_name || '—'}</dd>
               </div>
               <div>
-                <dt>Subject alternative names</dt>
+                <dt>{t('label.subject_alternative_names')}</dt>
                 <dd>
                   {viewCert.sans?.length ? (
                     <ul className="certs-san-list">
@@ -555,41 +536,41 @@ export function CertsPage() {
               {viewCert.source === 'acme' ? (
                 <>
                   <div>
-                    <dt>ACME provider</dt>
+                    <dt>{t('label.acme_provider')}</dt>
                     <dd>{providerLabel(acmeProviders, viewCert.acme_provider)}</dd>
                   </div>
                   <div>
-                    <dt>Challenge</dt>
+                    <dt>{t('text.challenge')}</dt>
                     <dd>{viewCert.challenge || 'http-01'}</dd>
                   </div>
                   <div>
-                    <dt>Auto-renew</dt>
-                    <dd>{viewCert.auto_renew ? 'Yes — renewed when ≤30 days remain' : 'No'}</dd>
+                    <dt>{t('text.auto_renew')}</dt>
+                    <dd>{viewCert.auto_renew ? t('text.yes_renewed_when_30_days_remain') : t('text.no')}</dd>
                   </div>
                 </>
               ) : null}
               <div>
-                <dt>Valid from</dt>
+                <dt>{t('text.valid_from')}</dt>
                 <dd>{formatExpiry(viewCert.not_before)}</dd>
               </div>
               <div>
-                <dt>Expires</dt>
+                <dt>{t('text.expires')}</dt>
                 <dd>
                   <Badge tone={expiryTone(viewCert.days_left)}>{expiryLabel(viewCert.days_left)}</Badge>
                   <span className="certs-detail-expiry">{formatExpiry(viewCert.not_after)}</span>
                 </dd>
               </div>
               <div>
-                <dt>Fingerprint (SHA-256)</dt>
+                <dt>{t('text.fingerprint_sha_256')}</dt>
                 <dd className="certs-mono">{viewCert.fingerprint_sha256 || '—'}</dd>
               </div>
               <div>
-                <dt>HTTPS default</dt>
-                <dd>{viewCert.is_default_https ? 'Yes — nginx is using this leaf' : 'No'}</dd>
+                <dt>{t('text.https_default')}</dt>
+                <dd>{viewCert.is_default_https ? t('text.yes_nginx_is_using_this_leaf') : t('text.no')}</dd>
               </div>
               {viewCert.last_error ? (
                 <div>
-                  <dt>Last error</dt>
+                  <dt>{t('text.last_error')}</dt>
                   <dd>{viewCert.last_error}</dd>
                 </div>
               ) : null}
@@ -601,15 +582,15 @@ export function CertsPage() {
       {regenOpen ? (
         <Modal
           title={t('page.title_5')}
-          hint="Creates a new leaf, deploys it as default HTTPS, and reloads nginx."
+          hint={t('hint.creates_a_new_leaf_deploys_it_as_default_htt')}
           onClose={() => setRegenOpen(false)}
           footer={
             <>
               <Button variant="secondary" onClick={() => setRegenOpen(false)} disabled={busy}>
-                Cancel
+                {t('text.cancel')}
               </Button>
               <Button variant="primary" type="submit" form="certs-regen-form" disabled={busy}>
-                {busy ? 'Working…' : 'Regenerate & deploy'}
+                {busy ? t('text.working') : t('text.regenerate_deploy')}
               </Button>
             </>
           }
@@ -628,7 +609,7 @@ export function CertsPage() {
                 label={t('label.subject_alternative_names')}
                 help={t('help.comma_separated_dns_names_and_ips_that_must_also')}
               >
-                <input value={sansText} onChange={(e) => setSansText(e.target.value)} placeholder="host, localhost, 127.0.0.1" />
+                <input value={sansText} onChange={(e) => setSansText(e.target.value)} placeholder={t('placeholder.host_localhost_127_0_0_1')} />
               </Field>
             </Fields>
           </form>
@@ -638,16 +619,16 @@ export function CertsPage() {
       {uploadOpen ? (
         <Modal
           title={t('page.title_6')}
-          hint="Paste or choose PEM files from IT. The private key never leaves this appliance after upload."
+          hint={t('hint.paste_or_choose_pem_files_from_it_the_privat')}
           onClose={() => setUploadOpen(false)}
           size="lg"
           footer={
             <>
               <Button variant="secondary" onClick={() => setUploadOpen(false)} disabled={busy}>
-                Cancel
+                {t('text.cancel')}
               </Button>
               <Button variant="primary" type="submit" form="certs-upload-form" disabled={busy}>
-                {busy ? 'Working…' : makeActive ? 'Import & make active' : 'Import'}
+                {busy ? t('text.working') : makeActive ? t('text.import_make_active') : t('text.import')}
               </Button>
             </>
           }
@@ -667,7 +648,7 @@ export function CertsPage() {
                   value={certPem}
                   onChange={(e) => setCertPem(e.target.value)}
                   required
-                  placeholder="-----BEGIN CERTIFICATE-----"
+                  placeholder={t('placeholder.begin_certificate')}
                 />
                 <input type="file" accept=".pem,.crt,.cer,.txt" onChange={(e) => readFile(e.target.files?.[0] ?? null, setCertPem)} />
               </Field>
@@ -681,7 +662,7 @@ export function CertsPage() {
                   value={keyPem}
                   onChange={(e) => setKeyPem(e.target.value)}
                   required
-                  placeholder="-----BEGIN PRIVATE KEY-----"
+                  placeholder={t('placeholder.begin_private_key')}
                 />
                 <input type="file" accept=".pem,.key,.txt" onChange={(e) => readFile(e.target.files?.[0] ?? null, setKeyPem)} />
               </Field>
@@ -694,7 +675,7 @@ export function CertsPage() {
                   rows={4}
                   value={chainPem}
                   onChange={(e) => setChainPem(e.target.value)}
-                  placeholder="-----BEGIN CERTIFICATE-----"
+                  placeholder={t('placeholder.begin_certificate')}
                 />
                 <input type="file" accept=".pem,.crt,.cer,.txt" onChange={(e) => readFile(e.target.files?.[0] ?? null, setChainPem)} />
               </Field>
@@ -710,24 +691,23 @@ export function CertsPage() {
       {acmeOpen ? (
         <Modal
           title={t('page.title_7')}
-          hint="ACME is the protocol; Let’s Encrypt is the default CA. HTTP-01 needs port 80 reachable for each domain."
+          hint={t('hint.acme_is_the_protocol_let_s_encrypt_is_the_de')}
           onClose={() => setAcmeOpen(false)}
           size="lg"
           footer={
             <>
               <Button variant="secondary" onClick={() => setAcmeOpen(false)} disabled={busy}>
-                Cancel
+                {t('text.cancel')}
               </Button>
               <Button variant="primary" type="submit" form="certs-acme-form" disabled={busy}>
-                {busy ? 'Issuing…' : acmeSetDefault ? 'Issue & make default' : 'Issue certificate'}
+                {busy ? t('text.issuing') : acmeSetDefault ? t('text.issue_make_default') : t('text.issue_certificate')}
               </Button>
             </>
           }
         >
           <form id="certs-acme-form" className="certs-form" onSubmit={(e) => void issueAcme(e)}>
             <Alert tone="info">
-              DNS for every name below must resolve to this appliance, and inbound HTTP on port 80 must reach nginx’s
-              ACME challenge path. Prefer Let’s Encrypt staging first if you are validating connectivity.
+              {t('text.dns_for_every_name_below_must_resolve_to_thi')}
             </Alert>
             <Fields>
               <Field
@@ -739,7 +719,7 @@ export function CertsPage() {
                   value={acmeDomains}
                   onChange={(e) => setAcmeDomains(e.target.value)}
                   required
-                  placeholder="pbx.example.com, admin.example.com"
+                  placeholder={t('placeholder.pbx_example_com_admin_example_com')}
                 />
               </Field>
               <Field
@@ -764,9 +744,9 @@ export function CertsPage() {
                   {(acmeProviders.length
                     ? acmeProviders
                     : [
-                        { id: 'letsencrypt', label: 'Let’s Encrypt', directory: '', description: '' },
-                        { id: 'letsencrypt-staging', label: 'Let’s Encrypt (staging)', directory: '', description: '' },
-                        { id: 'custom', label: 'Custom ACME directory', directory: '', description: '' },
+                        { id: 'letsencrypt', label: t('text.let_s_encrypt'), directory: '', description: '' },
+                        { id: 'letsencrypt-staging', label: t('label.let_s_encrypt_staging'), directory: '', description: '' },
+                        { id: 'custom', label: t('label.custom_acme_directory'), directory: '', description: '' },
                       ]
                   ).map((p) => (
                     <option key={p.id} value={p.id}>

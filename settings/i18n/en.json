@@ -33,5 +33,18 @@
   "toast.reclaim_failed": "Reclaim failed",
   "toast.save_failed": "Save failed",
   "toast.scan_failed": "Scan failed",
-  "help.shown_in_the_header_and_browser_title_re_brand_w": "Shown in the header and browser title. Re-brand without changing module code."
+  "help.shown_in_the_header_and_browser_title_re_brand_w": "Shown in the header and browser title. Re-brand without changing module code.",
+  "maintenance.lede": "Choose how long records are kept, and see the jobs that clean up.",
+  "maintenance.reclaim_help": "Deleting records frees space inside the database only. This makes the file on disk smaller too, and can take a while.",
+  "jobs.help": "Starts every job that is due now. Jobs run at the same time, so a long one does not hold up the others.",
+  "jobs.empty": "No jobs yet. Scan once to set them up.",
+  "jobs.job": "Job",
+  "jobs.schedule": "Schedule",
+  "jobs.schedule_help": "Minute, hour, day of month, month, and day of week.",
+  "jobs.next": "Next run",
+  "jobs.last": "Last run",
+  "jobs.never": "Never run",
+  "msg.reclaim_finished": "Reclaim finished",
+  "text.reclaim_disk_space": "Reclaim disk space",
+  "text.scan_due_jobs_now": "Scan due jobs now"
 }

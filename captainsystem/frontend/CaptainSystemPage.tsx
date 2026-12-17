@@ -397,17 +397,12 @@ export function CaptainSystemPage() {
 
       {tab === 'network' ? (
         <Panel title={t('page.title_3')}>
-          <p className="ax-help-text">
-            IPv4 on ethernet interfaces uses Debian ifupdown. PHP never writes <code>/etc/network</code>;
-            the system agent applies DHCP or static and rolls back if the interface gets no address.
-          </p>
+          <p className="ax-help-text">{t('network.lede')}</p>
           <Alert tone="warning">
-            Applying a new address can drop this browser session. If that happens, open the new IP from
-            the VM console (<code>ip addr</code>) or recover with{' '}
-            <code>captain-system-agent --apply-desired</code>.
+            {t('network.warning')} <code>captain-system-agent --apply-desired</code>
           </Alert>
           {nics.length === 0 ? (
-            <p className="ax-help-text">No ethernet interfaces reported.</p>
+            <p className="ax-help-text">{t('text.no_ethernet_interfaces_reported')}</p>
           ) : (
             <div className="captainsystem-nic-list">
               {nics.map((nic: Nic) => {
@@ -424,7 +419,7 @@ export function CaptainSystemPage() {
                       <span className="captainsystem-nic-name">{name}</span>
                       <span className="captainsystem-nic-meta">
                         {' '}
-                        {nic.link || 'unknown'} · {(nic.ipv4 && nic.ipv4[0]) || 'no IPv4'} · {nic.method || 'dhcp'}
+                        {nic.link || 'unknown'} · {(nic.ipv4 && nic.ipv4[0]) || t('text.no_ipv4')} · {nic.method || 'dhcp'}
                       </span>
                     </span>
                     <span className="captainsystem-nic-meta">{nic.mac || ''}</span>
@@ -441,19 +436,19 @@ export function CaptainSystemPage() {
               <Field
                 name="method"
                 label={t('label.ipv4_method')}
-                help={selectedNic ? `Configuration for ${selectedNic}.` : 'Select an interface.'}
+                help={selectedNic ? t('help.configuration_for', { selectedNic: String(selectedNic) }) : t('help.select_an_interface')}
               >
                 <select
                   value={netMethod}
                   onChange={(e) => setNetMethod(e.target.value === 'static' ? 'static' : 'dhcp')}
                 >
                   <option value="dhcp">DHCP</option>
-                  <option value="static">Static</option>
+                  <option value="static">{t('text.static')}</option>
                 </select>
               </Field>
               {netMethod === 'static' ? (
                 <>
-                  <Field name="address" label={t('label.address')}>
+                  <Field name="address" label={t('label.address')} help={t('help.address')}>
                     <input value={netAddress} onChange={(e) => setNetAddress(e.target.value)} placeholder="192.168.1.10" />
                   </Field>
                   <Field name="prefix" label={t('label.prefix_length')} help={t('help.cidr_prefix_usually_24')}>
@@ -482,7 +477,7 @@ export function CaptainSystemPage() {
                 </>
               ) : (
                 <p className="ax-help-text">
-                  DHCP leaves resolvers to dhclient. The current lease is shown on the selected interface.
+                  {t('text.dhcp_leaves_resolvers_to_dhclient_the_curren')}
                 </p>
               )}
             </Fields>
@@ -496,16 +491,10 @@ export function CaptainSystemPage() {
       {tab === 'email' ? (
         <>
           <Panel title={t('page.title_4')}>
+            <p className="ax-help-text">{t('mail.lede')}</p>
             <p className="ax-help-text">
-              Used for alerts, notifications, and later voicemail-to-email. The appliance ships a
-              local mailer on <code>127.0.0.1:25</code> for on-box delivery. Public internet inboxes
-              will not accept mail sent directly from this IP — save your provider SMTP relay
-              (host, port 587 STARTTLS or 465 TLS, username, password, and a From address that
-              provider allows), then send a test.
-            </p>
-            <p className="ax-help-text">
-              Active source: {mailSource === 'database' ? 'saved in database' : 'appliance defaults (on-the-fly)'}
-              {mailPasswordSet ? ' · password stored' : ''}
+              {t('mail.source')} {mailSource === 'database' ? t('text.saved_in_database') : t('text.appliance_defaults_on_the_fly')}
+              {mailPasswordSet ? t('text.password_stored') : ''}
             </p>
             <form onSubmit={(e) => void onSaveMail(e)}>
               <Fields>
@@ -540,7 +529,7 @@ export function CaptainSystemPage() {
                     }}
                   />
                 </Field>
-                <Field name="mail_port" label={t('label.port')}>
+                <Field name="mail_port" label={t('label.port')} help={t('help.port')}>
                   <input
                     type="number"
                     min={1}
@@ -555,9 +544,9 @@ export function CaptainSystemPage() {
                   help={t('help.none_for_local_postfix_starttls_for_port_587_tls')}
                 >
                   <select value={mailEncryption} onChange={(e) => setMailEncryption(e.target.value)}>
-                    <option value="none">None</option>
+                    <option value="none">{t('text.none')}</option>
                     <option value="starttls">STARTTLS</option>
-                    <option value="tls">TLS (SMTPS)</option>
+                    <option value="tls">{t('text.tls_smtps')}</option>
                   </select>
                 </Field>
                 <Field name="mail_from" label={t('label.from_address')} help={t('help.from_address_provider')}>
@@ -583,8 +572,8 @@ export function CaptainSystemPage() {
                   label={t('label.password')}
                   help={
                     mailPasswordSet
-                      ? 'Leave blank to keep the stored password.'
-                      : 'Optional. Stored encrypted on the appliance.'
+                      ? t('help.leave_blank_to_keep_the_stored_password')
+                      : t('help.optional_stored_encrypted_on_the_appliance')
                   }
                 >
                   <input
@@ -603,15 +592,14 @@ export function CaptainSystemPage() {
           </Panel>
           <Panel title={t('page.title_5')}>
             <p className="ax-help-text">
-              Sends the fixed CaptainPBX test template using the current SMTP settings. A test to
-              an internet inbox only succeeds after you save a provider relay (not 127.0.0.1).
+              {t('text.sends_the_fixed_captainpbx_test_template_usi')}
             </p>
             {!mailEnabled ? (
-              <Alert tone="warning">Turn on outbound email to send a test.</Alert>
+              <Alert tone="warning">{t('text.turn_on_outbound_email_to_send_a_test')}</Alert>
             ) : null}
             <form onSubmit={(e) => void onTestMail(e)}>
               <Fields>
-                <Field name="test_to" label={t('label.recipient')}>
+                <Field name="test_to" label={t('label.recipient')} help={t('help.recipient')}>
                   <input
                     type="email"
                     value={testTo}

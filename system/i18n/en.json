@@ -121,5 +121,7 @@
   "confirm.install_new.title": "Install {{name}}?",
   "confirm.install_new.body": "{{name}} {{version}} will be downloaded from the update channel, verified and installed. PHP and call event processing restart briefly afterwards, and this page reloads. Press Sync & Apply when it asks.",
   "toast.new_installed": "{{name}} installed",
-  "toast.new_installed_body": "Reloading in a few seconds so the new menu appears. Then press Sync & Apply."
+  "toast.new_installed_body": "Reloading in a few seconds so the new menu appears. Then press Sync & Apply.",
+  "placeholder.search_by_name_or_id": "Search by name or id…",
+  "text.no_health_data": "No health data."
 }

@@ -1,8 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Button, Field, Fields, Page, Panel, Toggle, usePageLoading, useToast } from '@captaincore/ui';
-import './webrtc.css';
+import { Alert, Button, Field, Fields, Page, FormSection, Toggle, usePageLoading, useToast } from '@captaincore/ui';
 
 export const routePath = '/webrtc';
 
@@ -108,9 +107,8 @@ export function WebrtcPage() {
   return (
     <Page title={t('page.title')} lede={t('lede')}>
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <Alert tone="info">{t('help.stun')}</Alert>
-      <form className="webrtc-form" onSubmit={(e) => void onSave(e)}>
-        <Panel title={t('panel.session')}>
+      <form className="ax-record" onSubmit={(e) => void onSave(e)}>
+        <FormSection title={t('panel.session')}>
           <Fields>
             <Field name="enabled" label={t('label.enabled')} help={t('help.enabled')}>
               <Toggle
@@ -133,8 +131,8 @@ export function WebrtcPage() {
               <input type="number" min={0} max={3600} value={form.qualify_frequency} onChange={(e) => setNum('qualify_frequency', e.target.value)} />
             </Field>
           </Fields>
-        </Panel>
-        <Panel title={t('panel.load')}>
+        </FormSection>
+        <FormSection title={t('panel.load')}>
           <Fields>
             <Field name="startup_jitter_ms" label={t('label.startup_jitter_ms')} help={t('help.startup_jitter_ms')}>
               <input type="number" min={0} max={60000} value={form.startup_jitter_ms} onChange={(e) => setNum('startup_jitter_ms', e.target.value)} />
@@ -164,12 +162,13 @@ export function WebrtcPage() {
               <input type="number" min={2000} max={120000} value={form.wallboard_poll_ms} onChange={(e) => setNum('wallboard_poll_ms', e.target.value)} />
             </Field>
           </Fields>
-          <div className="ax-actions">
-            <Button type="submit" variant="primary" disabled={saving}>
-              {t('action.save')}
-            </Button>
-          </div>
-        </Panel>
+        </FormSection>
+        <div className="ax-page-foot">
+          <p className="ax-muted">{t('help.stun')}</p>
+          <Button type="submit" variant="primary" busy={saving}>
+            {t('action.save')}
+          </Button>
+        </div>
       </form>
     </Page>
   );

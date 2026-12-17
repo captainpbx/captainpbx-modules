@@ -207,7 +207,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
       setListTotal(0);
       setListPageCount(1);
       if (res.status !== 409) {
-        setError('Unable to load users');
+        setError(t('msg.unable_to_load_users'));
       }
       return;
     }
@@ -388,7 +388,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
     }
     const tenantId = systemView ? row.tenant_id ?? effectiveTenantId : currentTenantId;
     if (!tenantId) {
-      setError('Select an organization first');
+      setError(t('msg.select_an_organization_first'));
       return;
     }
     const key = rowKey(row);
@@ -399,7 +399,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
     }
     const res = await api('POST', `/api/v1/users/${row.id}/roles`, body);
     if (!res.ok) {
-      setError('Could not assign that role');
+      setError(t('msg.could_not_assign_that_role'));
       return;
     }
     setError(null);
@@ -414,7 +414,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
     }
     const tenantId = systemView ? pickedTenant || '' : currentTenantId;
     if (!tenantId) {
-      setError(systemView ? 'Pick a specific organization before creating staff' : 'Select an organization first');
+      setError(systemView ? t('msg.pick_a_specific_organization_before_creating') : t('msg.select_an_organization_first'));
       return;
     }
     const body: Record<string, string> = {
@@ -430,10 +430,10 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
     if (!res.ok) {
       setError(
         res.status === 409
-          ? 'This organization has no free user seats'
+          ? t('msg.this_organization_has_no_free_user_seats')
           : res.status === 403
-            ? 'You cannot create users here'
-            : 'Could not create staff login',
+            ? t('msg.you_cannot_create_users_here')
+            : t('msg.could_not_create_staff_login'),
       );
       return;
     }
@@ -480,7 +480,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
         ...(effectiveTenantId !== '' ? { tenant_id: effectiveTenantId } : {}),
       });
       if (!res.ok) {
-        setError(res.status === 422 ? 'Invalid role or permissions exceed Administrator ceiling' : 'Could not update role');
+        setError(res.status === 422 ? t('msg.invalid_role_or_permissions_exceed_administr') : t('msg.could_not_update_role'));
         return;
       }
       toast.success(t('toast.custom_role_updated'));
@@ -495,8 +495,8 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
       if (!res.ok) {
         setError(
           res.status === 422
-            ? 'Invalid key, reserved name, or permissions exceed ceiling'
-            : 'Could not create role',
+            ? t('msg.invalid_key_reserved_name_or_permissions_exc')
+            : t('msg.could_not_create_role'),
         );
         return;
       }
@@ -512,7 +512,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
     const qs = effectiveTenantId !== '' ? '?tenant_id=' + encodeURIComponent(effectiveTenantId) : '';
     const res = await api('DELETE', `/api/v1/users/tenant-roles/${id}${qs}`);
     if (!res.ok) {
-      setError('Could not delete role');
+      setError(t('msg.could_not_delete_role'));
       return;
     }
     toast.success(t('toast.custom_role_deleted'));
@@ -561,7 +561,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
       {systemView ? (
         <div className="roles-tenant-picker">
           <label>
-            <span>Organization filter</span>
+            <span>{t('text.organization_filter')}</span>
             <select
               value={pickedTenant}
               onChange={(e) => {
@@ -569,7 +569,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
                 setPage(1);
               }}
             >
-              <option value="">All organizations</option>
+              <option value="">{t('text.all_organizations')}</option>
               {tenants.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -834,18 +834,18 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
           <TabPanel id="members" current={tab}>
             <div className="roles-toolbar">
               <label className="roles-search">
-                <span>Search</span>
+                <span>{t('text.search')}</span>
                 <input
                   type="search"
                   value={query}
-                  placeholder={systemView ? 'Organization, username, or name' : 'Username or name'}
+                  placeholder={systemView ? t('placeholder.organization_username_or_name') : t('placeholder.username_or_name')}
                   onChange={(e) => {
                     setQuery(e.target.value);
                   }}
                 />
               </label>
               <label>
-                <span>Role</span>
+                <span>{t('text.role')}</span>
                 <select
                   value={roleFilter}
                   onChange={(e) => {
@@ -853,7 +853,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
                     setPage(1);
                   }}
                 >
-                  <option value="">All roles</option>
+                  <option value="">{t('text.all_roles')}</option>
                   {assignableOptions.map((opt) => (
                     <option key={opt.key} value={opt.key}>
                       {opt.label}
@@ -874,11 +874,11 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
             <Table>
               <thead>
                 <tr>
-                  {systemView ? <th>Organization</th> : null}
-                  <th>Username</th>
-                  <th>Name</th>
-                  <th>Role</th>
-                  <th>Status</th>
+                  {systemView ? <th>{t('col.organization')}</th> : null}
+                  <th>{t('label.username')}</th>
+                  <th>{t('col.name')}</th>
+                  <th>{t('text.role')}</th>
+                  <th>{t('label.status')}</th>
                   <th className="is-end"></th>
                 </tr>
               </thead>
@@ -913,7 +913,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
                       </td>
                       <td className="is-end">
                         <Button variant="primary" disabled={readOnly} onClick={() => void onAssign(row)}>
-                          Save
+                          {t('action.save')}
                         </Button>
                       </td>
                     </tr>
@@ -922,7 +922,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
                 {pageRows.length === 0 ? (
                   <tr>
                     <td colSpan={systemView ? 6 : 5} className="roles-empty-row">
-                      No members match this filter.
+                      {t('text.no_members_match_this_filter')}
                     </td>
                   </tr>
                 ) : null}
@@ -950,14 +950,14 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
 
           <TabPanel id="custom" current={tab}>
               {systemView && pickedTenant === '' ? (
-                <EmptyState title={t('page.custom_roles')}>Select an organization to define custom Access for that office.</EmptyState>
+                <EmptyState title={t('page.custom_roles')}>{t('text.select_an_organization_to_define_custom_acce')}</EmptyState>
               ) : !canWriteCustom ? (
-                <EmptyState title={t('page.custom_roles')}>Only the platform administrator can create custom roles.</EmptyState>
+                <EmptyState title={t('page.custom_roles')}>{t('text.only_the_platform_administrator_can_create_c')}</EmptyState>
               ) : (
                 <div className="roles-custom">
                   <div className="roles-custom__list">
                     <header>
-                      <strong>Custom roles</strong>
+                      <strong>{t('page.custom_roles')}</strong>
                       <Button type="button" variant="ghost" onClick={resetCustomForm}>{t('action.new')}</Button>
                     </header>
                     <ul>
@@ -967,15 +967,15 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
                             <span>{role.name}</span>
                             <code>{role.key}</code>
                           </button>
-                          <Button type="button" variant="ghost" onClick={() => void onDeleteCustom(role.id)}>
-                            Delete
+                          <Button type="button" variant="danger" onClick={() => void onDeleteCustom(role.id)}>
+                            {t('action.delete')}
                           </Button>
                         </li>
                       ))}
-                      {customRoles.length === 0 ? <li className="roles-help">No custom roles yet.</li> : null}
+                      {customRoles.length === 0 ? <li className="roles-help">{t('text.no_custom_roles_yet')}</li> : null}
                     </ul>
                   </div>
-                  <Panel title={editingCustomId ? 'Edit custom role' : 'Create custom role'}>
+                  <Panel title={editingCustomId ? t('title.edit_custom_role') : t('title.create_custom_role')}>
                     <p className="roles-help">
                       Permissions cannot exceed the Administrator set ({grantable.length} available).
                     </p>
@@ -999,7 +999,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
                         </Field>
                       </Fields>
                       <div className="roles-perm-picker">
-                        <strong>Permissions by module</strong>
+                        <strong>{t('text.permissions_by_module')}</strong>
                         <p className="roles-help">
                           Pick only what this role needs. Ceiling is Administrator ({grantable.length} keys).
                         </p>
@@ -1026,7 +1026,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
                                       disabled={readOnly}
                                       onClick={() => setModulePerms(group.permissions, !allOn)}
                                     >
-                                      {allOn ? 'Clear' : 'All'}
+                                      {allOn ? t('text.clear') : t('text.all')}
                                     </button>
                                   </span>
                                 </summary>
@@ -1055,7 +1055,7 @@ export function RolesPage({ currentTenantId, platformAdmin, readOnly = false }: 
                       </div>
                       <div className="ax-page-actions">
                         <Button type="submit" variant="primary" disabled={readOnly}>
-                          {editingCustomId ? 'Save role' : 'Create role'}
+                          {editingCustomId ? t('text.save_role') : t('text.create_role')}
                         </Button>
                         {editingCustomId ? (
                           <Button type="button" variant="ghost" viewOk onClick={resetCustomForm}>{t('action.cancel')}</Button>
@@ -1089,7 +1089,7 @@ function CatalogPanel({
     <div className="roles-catalog">
       <div className="roles-catalog__list">
         <header>
-          <strong>Roles</strong>
+          <strong>{t('text.roles')}</strong>
           <span>{roles.length}</span>
         </header>
         <ul>
@@ -1102,7 +1102,7 @@ function CatalogPanel({
               >
                 <span>{row.name}</span>
                 <code>{row.key}</code>
-                {showScope ? <Badge tone={row.scope === 'platform' ? 'warn' : 'muted'}>{row.scope}</Badge> : null}
+                {showScope ? <Badge>{row.scope}</Badge> : null}
               </button>
             </li>
           ))}
@@ -1116,11 +1116,11 @@ function CatalogPanel({
                 <strong>{selected.name}</strong>
                 <code>{selected.key}</code>
               </div>
-              {showScope ? <Badge tone={selected.scope === 'platform' ? 'warn' : 'muted'}>{selected.scope}</Badge> : null}
+              {showScope ? <Badge>{selected.scope}</Badge> : null}
             </header>
             <p className="roles-help">
               {selected.permissions.length} permission{selected.permissions.length === 1 ? '' : 's'}
-              {selected.source === 'catalog' ? ' (built-in, read-only)' : ''}.
+              {selected.source === 'catalog' ? t('text.built_in_read_only') : ''}.
             </p>
             <ul className="roles-perm-grid">
               {selected.permissions.map((perm) => (
@@ -1130,11 +1130,11 @@ function CatalogPanel({
               ))}
             </ul>
             {selected.permissions.length === 0 ? (
-              <p className="roles-help">No module permissions listed (platform identity is granted separately).</p>
+              <p className="roles-help">{t('text.no_module_permissions_listed_platform_identi')}</p>
             ) : null}
           </>
         ) : (
-          <EmptyState title={t('page.no_roles')}>Role catalog is empty.</EmptyState>
+          <EmptyState title={t('page.no_roles')}>{t('text.role_catalog_is_empty')}</EmptyState>
         )}
       </div>
     </div>

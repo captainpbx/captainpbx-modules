@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Button, Field, Fields, Page, Panel, Toggle, usePageLoading, useToast } from '@captaincore/ui';
+import { Alert, Badge, Button, CellSub, CellTitle, DataTable, Field, Fields, Page, Panel, Toggle, usePageLoading, useToast } from '@captaincore/ui';
 
 export const routePath = '/settings/maintenance';
 
@@ -101,7 +101,7 @@ export function MaintenancePage() {
     const ok = res.ok;
     setStatus(ok ? (note ?? 'Reclaim finished') : 'Reclaim failed');
     if (ok) {
-      toast.success(note ?? 'Reclaim finished');
+      toast.success(note ?? t('msg.reclaim_finished'));
     } else {
       toast.error(t('toast.reclaim_failed'));
     }
@@ -110,8 +110,13 @@ export function MaintenancePage() {
   return (
     <Page
       title={t('nav.settings-maintenance')}
-      lede="Call records, events, audit, and login history are kept forever unless you turn cleanup on. Deleting rows frees space for new data inside the database; the file on disk does not shrink until you run Reclaim disk space (MariaDB OPTIMIZE TABLE / SQLite VACUUM)."
+      lede={t('maintenance.lede')}
       loading={loading}
+      actions={
+        <Button onClick={() => void reclaim()} title={t('maintenance.reclaim_help')}>
+          {t('text.reclaim_disk_space')}
+        </Button>
+      }
     >
       {status ? <Alert tone={status.includes('fail') ? 'danger' : 'info'}>{status}</Alert> : null}
       <Panel title={t('page.retention')}>
@@ -171,36 +176,44 @@ export function MaintenancePage() {
           </Fields>
           <div className="ax-actions">
             <Button type="submit" variant="primary">{t('action.save')}</Button>
-            <Button variant="secondary" onClick={() => void reclaim()}>
-              Reclaim disk space
-            </Button>
           </div>
         </form>
       </Panel>
-      <Panel title={t('page.title_3')}>
-        <p className="ax-help-text">
-          The scheduler only enqueues. Workers run jobs in parallel, so a long purge cannot block
-          other due work. Last status is stored on each run.
-        </p>
-        {(jobs?.schedules ?? []).length === 0 ? (
-          <p className="ax-help-text">No schedules yet. Scan once after migrate to seed db-purge.</p>
-        ) : (
-          <ul>
-            {(jobs?.schedules ?? []).map((row) => (
-              <li key={row.id}>
-                <strong>{row.type_id}</strong> · {row.schedule} · next {row.next_run_at ?? '—'} · last{' '}
-                {row.last_run?.status ?? 'never'}
-                {row.last_run?.message ? ` — ${row.last_run.message}` : ''}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="ax-actions">
-          <Button variant="secondary" onClick={() => void scanNow()}>
-            Scan due jobs now
+      <DataTable
+        title={t('page.title_3')}
+        label={t('page.title_3')}
+        tools={
+          <Button onClick={() => void scanNow()} title={t('jobs.help')}>
+            {t('text.scan_due_jobs_now')}
           </Button>
-        </div>
-      </Panel>
+        }
+        rows={jobs?.schedules ?? []}
+        rowKey={(row) => row.id}
+        empty={<p>{t('jobs.empty')}</p>}
+        columns={[
+          { key: 'job', label: t('jobs.job'), render: (row) => <CellTitle>{row.type_id}</CellTitle> },
+          { key: 'schedule', label: t('jobs.schedule'), help: t('jobs.schedule_help'), render: (row) => row.schedule },
+          { key: 'next', label: t('jobs.next'), render: (row) => when(row.next_run_at) },
+          {
+            key: 'last',
+            label: t('jobs.last'),
+            render: (row) => {
+              const state = row.last_run?.status;
+              return (
+                <>
+                  <Badge tone={!state ? 'muted' : /fail|error/.test(state) ? 'bad' : 'ok'}>{state ?? t('jobs.never')}</Badge>
+                  {row.last_run?.message ? <CellSub>{row.last_run.message}</CellSub> : null}
+                </>
+              );
+            },
+          },
+        ]}
+      />
     </Page>
   );
+}
+
+function when(raw?: string | null): string {
+  const d = raw ? new Date(raw.includes('T') ? raw : raw.replace(' ', 'T') + 'Z') : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : (raw ?? '—');
 }

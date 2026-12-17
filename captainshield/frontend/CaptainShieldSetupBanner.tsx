@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useT } from '@captaincore/i18n';
 import { api } from '@captaincore/api';
 import { Button } from '@captaincore/ui';
 import './captainshield.css';
@@ -15,6 +16,7 @@ type Props = {
  * Session dismiss only - returns on next login until setup is done.
  */
 export function CaptainShieldSetupBanner({ visible, onOpenFirewall }: Props) {
+  const t = useT('captainshield');
   const [needed, setNeeded] = useState(false);
   const [dismissed, setDismissed] = useState(() => {
     try {
@@ -56,14 +58,14 @@ export function CaptainShieldSetupBanner({ visible, onOpenFirewall }: Props) {
   return (
     <div className="captainshield-setup-banner" role="status">
       <div className="captainshield-setup-banner-copy">
-        <strong>Captain Shield setup required</strong>
+        <strong>{t('text.captain_shield_setup_required')}</strong>
         <span>
-          Add your IP and finish the setup wizard before leaving this appliance open on the internet.
+          {t('text.add_your_ip_and_finish_the_setup_wizard_befo')}
         </span>
       </div>
       <div className="captainshield-setup-banner-actions">
         <Button variant="primary" onClick={onOpenFirewall}>
-          Set up Captain Shield
+          {t('text.set_up_captain_shield')}
         </Button>
         <Button
           variant="ghost"
@@ -76,7 +78,7 @@ export function CaptainShieldSetupBanner({ visible, onOpenFirewall }: Props) {
             setDismissed(true);
           }}
         >
-          Later this session
+          {t('text.later_this_session')}
         </Button>
       </div>
     </div>

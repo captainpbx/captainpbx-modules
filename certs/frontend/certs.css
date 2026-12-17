@@ -80,24 +80,6 @@
   font-size: var(--captain-text-xs);
 }
 
-.certs-inventory-head h3 {
-  margin: 0 0 0.35rem;
-  font-size: var(--captain-text-md);
-}
-
-.certs-inventory-help {
-  margin: 0 0 0.85rem;
-  color: var(--captain-color-muted);
-  font-size: var(--captain-text-sm);
-  line-height: 1.45;
-  max-width: 52rem;
-}
-
-.certs-inventory-help strong {
-  color: var(--captain-color-text);
-  font-weight: 600;
-}
-
 .certs-expiry-cell {
   display: flex;
   flex-direction: column;

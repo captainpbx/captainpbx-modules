@@ -620,7 +620,7 @@ export function ModulesPage() {
             value={query}
             onChange={setQuery}
             label={t('label.module')}
-            placeholder="Search by name or id…"
+            placeholder={t('placeholder.search_by_name_or_id')}
             count={`${filtered.length} / ${rows.length}`}
           />
         </div>

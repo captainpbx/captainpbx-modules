@@ -10,5 +10,8 @@
   "page.title_5": "System view only",
   "page.lede_platform": "Logs of the services on this server.",
   "placeholder.substring": "substring…",
-  "toast.download_started": "Download started"
+  "toast.download_started": "Download started",
+  "via": "Read from {{via}}",
+  "text.download": "Download",
+  "text.refresh": "Refresh"
 }
