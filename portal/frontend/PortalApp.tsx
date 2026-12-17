@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type AuthUser } from '@captaincore/api';
 import { BrandMark } from '@captaincore/Brand';
 import { AppFooter } from '@captaincore/Footer';
-import { IconCalls, IconConference, IconContacts, IconDashboard, IconGroups, IconHeadset, IconNavCollapse, IconRecording, IconSettings, IconVoicemail, IconWatch } from '@captaincore/icons';
+import { IconCalls, IconConference, IconContacts, IconDashboard, IconGroups, IconHeadset, IconPanel, IconRecording, IconSettings, IconVoicemail, IconWatch } from '@captaincore/icons';
 import { useT } from '@captaincore/i18n';
 import { UserProfile } from '@captaincore/UserProfile';
 import { PortalPluginWidgets } from '@captaincore/plugins';
@@ -324,7 +324,7 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
         <>
           <button
             type="button"
-            className="ax-icon-btn ax-view-ok"
+            className="ax-nav-toggle ax-icon-btn ax-view-ok"
             aria-expanded={!(collapsed || railFit)}
             aria-label={collapsed || railFit ? t('nav.expand') : t('nav.collapse')}
             onClick={() => {
@@ -335,7 +335,7 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
               persistNav(!collapsed);
             }}
           >
-            <IconNavCollapse collapsed={collapsed || railFit} />
+            <IconPanel />
           </button>
           <span className="portal-who">{identity}</span>
         </>
