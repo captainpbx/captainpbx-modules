@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type AuthUser } from '@captaincore/api';
 import { BrandMark } from '@captaincore/Brand';
 import { AppFooter } from '@captaincore/Footer';
-import { IconCalls, IconConference, IconContacts, IconDashboard, IconGroups, IconHeadset, IconPanel, IconRecording, IconSettings, IconVoicemail, IconWatch } from '@captaincore/icons';
+import { IconCalls, IconConference, IconContacts, IconDashboard, IconGroups, IconHeadset, IconRecording, IconSettings, IconVoicemail, IconWatch } from '@captaincore/icons';
 import { useT } from '@captaincore/i18n';
 import { UserProfile } from '@captaincore/UserProfile';
 import { PortalPluginWidgets } from '@captaincore/plugins';
 import { PortalBanner as EmergencyBanner } from '@modules/captaincode/frontend/PortalBanner';
 import { ScreenPopCard } from '@modules/captainconnect/frontend/ScreenPopCard';
-import { Alert, AppLayout, BootSplash, SideNav, useToast, ViewOnlyProvider, type SideNavGroup } from '@captaincore/ui';
+import { Alert, AppLayout, BootSplash, NavToggle, SideNav, useNavMenu, useToast, ViewOnlyProvider, type SideNavGroup } from '@captaincore/ui';
 import { PortalDirectoryPage } from '@modules/directory/frontend/PortalDirectoryPage';
 import { ParkedCallsPanel } from '@modules/parking/frontend/ParkedCallsPanel';
 import { IncomingCallCard } from './IncomingCallCard';
@@ -64,10 +64,8 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
   const phone = usePortalPhone();
   const parked = usePortalParkedCalls();
   const [pickupBusy, setPickupBusy] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [railFit, setRailFit] = useState(false);
-  const [phoneNav, setPhoneNav] = useState(false);
+  const menu = useNavMenu(collapsed, persistNav);
   const [home, setHome] = useState<PortalHome | null>(null);
   const [homeError, setHomeError] = useState(false);
   const [prefill, setPrefill] = useState('');
@@ -82,19 +80,6 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
     } catch {
       /* private mode */
     }
-    const rail = window.matchMedia('(max-width: 1100px) and (min-width: 801px)');
-    const phone = window.matchMedia('(max-width: 800px)');
-    const apply = (): void => {
-      setRailFit(rail.matches);
-      setPhoneNav(phone.matches);
-    };
-    apply();
-    rail.addEventListener('change', apply);
-    phone.addEventListener('change', apply);
-    return () => {
-      rail.removeEventListener('change', apply);
-      phone.removeEventListener('change', apply);
-    };
   }, []);
 
   function persistNav(next: boolean): void {
@@ -307,7 +292,7 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
       active: current === item.path,
       badge: item.path === '/portal/voicemail' ? home?.unread_voicemail ?? 0 : undefined,
       onSelect: () => {
-        setNavOpen(false);
+        menu.close();
         onGo(item.path);
       },
     };
@@ -316,27 +301,13 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
   return (
     <AppLayout
       className="portal-shell portal"
-      collapsed={collapsed || railFit}
-      navOpen={navOpen}
-      onDismissNav={() => setNavOpen(false)}
+      collapsed={menu.railOnly}
+      navOpen={menu.navOpen}
+      onDismissNav={menu.close}
       brand={<BrandMark variant="full" href="/portal" onNavigate={onGo} />}
       headerStart={(
         <>
-          <button
-            type="button"
-            className="ax-nav-toggle ax-icon-btn ax-view-ok"
-            aria-expanded={!(collapsed || railFit)}
-            aria-label={collapsed || railFit ? t('nav.expand') : t('nav.collapse')}
-            onClick={() => {
-              if (window.matchMedia('(max-width: 800px)').matches) {
-                setNavOpen((open) => !open);
-                return;
-              }
-              persistNav(!collapsed);
-            }}
-          >
-            <IconPanel />
-          </button>
+          <NavToggle menu={menu} openLabel={t('nav.expand')} closeLabel={t('nav.collapse')} />
           <span className="portal-who">{identity}</span>
         </>
       )}
@@ -364,9 +335,9 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
           <UserProfile user={user} who={who} onLogout={onLogout} />
         </>
       )}
-      nav={<SideNav label={t('title')} groups={navGroups} collapsed={collapsed || railFit} />}
+      nav={<SideNav label={t('title')} groups={navGroups} collapsed={menu.railOnly} />}
       footer={<AppFooter />}
-      dock={phoneNav ? (
+      dock={menu.phone ? (
         <nav className="portal-tabbar" aria-label={t('nav.more')}>
           {visible.filter((item) => ['/portal', '/portal/phone', '/portal/calls', '/portal/voicemail'].includes(item.path)).map((item) => (
             <button key={item.path} type="button" className={`portal-tab${current === item.path ? ' is-active' : ''}`} onClick={() => onGo(item.path)}>
@@ -377,7 +348,7 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
               ) : null}
             </button>
           ))}
-          <button type="button" className="portal-tab" onClick={() => setNavOpen(true)}>
+          <button type="button" className="portal-tab" onClick={() => menu.show()}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="6" cy="12" r="1.4" fill="currentColor" />
               <circle cx="12" cy="12" r="1.4" fill="currentColor" />
