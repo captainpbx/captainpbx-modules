@@ -112,6 +112,9 @@ export function VoiceFields({ agent, options, onChange }: Edit) {
         </select>
         {sample ? (
           <Button variant="ghost" viewOk onClick={() => listen(sample)}>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor" />
+            </svg>
             {t('agent.voice_listen')}
           </Button>
         ) : null}
