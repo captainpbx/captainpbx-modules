@@ -9,6 +9,8 @@ use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Database\Ulid;
 use CaptainPbx\CaptainCore\Media\TenantMediaPaths;
+use CaptainPbx\Modules\CaptainAi\Agent\AgentJourney;
+use CaptainPbx\Modules\CaptainAi\Agent\AgentLines;
 use CaptainPbx\Modules\CaptainAi\Agent\AgentMail;
 use CaptainPbx\Modules\CaptainAi\Agent\AgentSessions;
 use CaptainPbx\Modules\CaptainAi\Transcription\CallSideAudio;
@@ -29,6 +31,8 @@ final class CaptainAiProcessor
         private readonly AgentSessions $agentSessions,
         private readonly AgentMail $agentMail,
         private readonly CaptainAiUsageCheck $usageCheck,
+        private readonly AgentJourney $journey,
+        private readonly AgentLines $lines,
     ) {
     }
 
@@ -39,11 +43,15 @@ final class CaptainAiProcessor
         $this->agentSessions->closeStale();
         $this->agentSessions->forgetOld();
         $this->agentSessions->addLineQuality();
+        $this->agentSessions->explainFaults();
+        $this->journey->follow();
         $this->agentMail->send();
         try {
+            $this->usageCheck->vendorSetups();
+            $this->lines->prepare();
             $this->usageCheck->run();
         } catch (\Throwable) {
-            // Comparing numbers must not hold up transcription.
+            // Recording lines and comparing numbers must not hold up transcription.
         }
         $processed = 0;
         $failed = 0;
@@ -157,7 +165,7 @@ final class CaptainAiProcessor
             'linkedid' => $sourceType === 'call_recording' ? $sourceId : null,
             'owner_user_id' => $ownerUserId,
             'tenant_id' => $tenantId,
-            'provider' => (string) ($vendorRow['driver'] ?? 'deepgram'),
+            'provider' => (string) ($vendorRow['driver'] ?? ''),
             'sentiment_overall' => $result['sentiment_overall'] ?? null,
             'summary' => isset($result['summary']) && is_string($result['summary']) && $result['summary'] !== ''
                 ? $result['summary']

@@ -58,6 +58,26 @@ final class AgentQuality
     }
 
     /**
+     * The rules behind the grade, as the screens explain them: which number, and from where it is fair or poor.
+     *
+     * @return list<array{issue: string, number: string, fair: int|null, poor: int|null, below: bool}>
+     */
+    public static function rules(): array
+    {
+        $out = [];
+        foreach (self::LIMITS as $issue => [$number, $fair, $poor]) {
+            $out[] = ['issue' => $issue, 'number' => $number, 'fair' => $fair, 'poor' => $poor, 'below' => false];
+        }
+
+        return [
+            ...$out,
+            ['issue' => 'line', 'number' => 'mos', 'fair' => self::MOS_FAIR, 'poor' => self::MOS_POOR, 'below' => true],
+            ['issue' => 'quiet', 'number' => 'level_db', 'fair' => self::QUIET_DB, 'poor' => null, 'below' => true],
+            ['issue' => 'reconnect', 'number' => 'tries', 'fair' => 2, 'poor' => null, 'below' => false],
+        ];
+    }
+
+    /**
      * Columns to save for a finished call. Empty when the bridge measured nothing.
      *
      * @return array<string, mixed>
@@ -91,6 +111,12 @@ final class AgentQuality
         $word = static fn (mixed $v): string => is_string($v) ? substr(preg_replace('/[^A-Za-z0-9_]/', '', $v) ?? '', 0, 48) : '';
         $q['warnings'] = array_values(array_filter(array_map($word, is_array($in['warnings'] ?? null) ? array_slice($in['warnings'], 0, 10) : [])));
         $q['error'] = $word($in['error'] ?? '');
+        if ($q['error'] !== '') {
+            // The vendor's own explanation. Long codes in it could be keys or addresses, so they are left out.
+            $text = mb_scrub(is_string($in['error_text'] ?? null) ? $in['error_text'] : '');
+            $q['error_text'] = mb_substr(trim(preg_replace(['/[\p{C}\s]+/u', '/\S*[A-Za-z0-9_-]{24,}\S*/'], [' ', '…'], $text) ?? ''), 0, 200);
+            $q['error_vendor'] = strtolower($word($in['error_vendor'] ?? ''));
+        }
 
         return $q;
     }
@@ -107,7 +133,7 @@ final class AgentQuality
             $issues[] = $issue;
             $worst = max($worst, $level);
         };
-        if (in_array($reason, ['vendor_error', 'vendor_slow', 'bridge_slow'], true)) {
+        if (in_array($reason, ['vendor_error', 'vendor_slow', 'too_slow', 'bridge_slow'], true)) {
             $add('ai_failed', 2);
         } elseif ($reason === 'no_audio' || $reason === 'phone_error') {
             $add('line', 2);
@@ -213,7 +239,7 @@ final class AgentQuality
         }
         $rows = [];
         foreach ($this->db->select(
-            'SELECT agent_id, vendor, vendor_model, MAX(agent_name) AS agent_name, COUNT(*) AS n, AVG(q_reply) AS reply, AVG(q_first) AS first, AVG(q_mos) AS mos, SUM(CASE WHEN q_grade IS NOT NULL THEN 1 ELSE 0 END) AS graded, SUM(CASE WHEN q_grade = \'good\' THEN 1 ELSE 0 END) AS good' . $from . ' GROUP BY agent_id, vendor, vendor_model ORDER BY n DESC LIMIT 20',
+            'SELECT agent_id, vendor, vendor_model, MAX(agent_name) AS agent_name, COUNT(*) AS n, AVG(q_reply) AS reply, AVG(q_first) AS first, AVG(q_mos) AS mos, SUM(CASE WHEN q_grade IS NOT NULL THEN 1 ELSE 0 END) AS graded, SUM(CASE WHEN q_grade = \'good\' THEN 1 ELSE 0 END) AS good' . $from . " AND vendor <> ''" . ' GROUP BY agent_id, vendor, vendor_model ORDER BY n DESC LIMIT 20',
             $params,
         ) as $r) {
             $rows[] = [
@@ -242,6 +268,7 @@ final class AgentQuality
             'broken' => (int) ($a['broken'] ?? 0),
             'issues' => array_map(static fn (string $k, int $n): array => ['issue' => $k, 'calls' => $n], array_map('strval', array_keys($issues)), $issues),
             'by_day' => $byDay,
+            'rules' => self::rules(),
             'rows' => $rows,
         ];
     }
@@ -267,7 +294,7 @@ final class AgentQuality
     {
         $q = json_decode((string) ($r['quality'] ?? ''), true);
 
-        return is_array($q) ? $q + ['vendor' => (string) $r['vendor'], 'model' => (string) $r['vendor_model']] : null;
+        return is_array($q) ? $q + ['vendor' => (string) $r['vendor'], 'model' => (string) $r['vendor_model'], 'rules' => self::rules()] : null;
     }
 
     /** @param array<string, mixed> $r session row */

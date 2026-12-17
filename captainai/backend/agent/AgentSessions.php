@@ -11,6 +11,7 @@ use CaptainPbx\CaptainCore\Http\NotFoundException;
 use CaptainPbx\CaptainCore\Logging\AppLogger;
 use CaptainPbx\CaptainCore\Notification\NotificationCenter;
 use CaptainPbx\CaptainCore\Notification\NotificationSeverity;
+use CaptainPbx\Modules\CaptainAi\Service\CaptainAiPolicy;
 use CaptainPbx\Modules\CaptainAi\Service\CaptainAiUsageService;
 use CaptainPbx\Modules\CaptainAi\Service\CaptainAiVendorService;
 
@@ -21,12 +22,13 @@ use CaptainPbx\Modules\CaptainAi\Service\CaptainAiVendorService;
 final class AgentSessions
 {
     /** Oldest agent bridge this code can work with. */
-    public const MIN_BRIDGE = 2;
+    public const MIN_BRIDGE = 7;
 
+    /** Calls at once in one organization, unless the platform set another number. */
     public const MAX_PER_TENANT = 10;
 
-    /** Seconds the bridge has to pick up a prepared session. */
-    public const CLAIM_SECONDS = 20;
+    /** Seconds the bridge has to pick up a prepared session. A recording notice may play first. */
+    public const CLAIM_SECONDS = 45;
 
     private const MIN_GRANT = 60;
 
@@ -36,7 +38,7 @@ final class AgentSessions
     private const TABLE = 'captainai_agent_sessions';
 
     /** Faults of this server or the vendor; these raise an alert. */
-    private const FAULTS = ['bridge_down', 'bridge_lost', 'bridge_old', 'vendor_error', 'vendor_slow', 'no_vendor'];
+    private const FAULTS = ['bridge_down', 'bridge_lost', 'bridge_old', 'vendor_error', 'vendor_slow', 'too_slow', 'no_vendor', 'full'];
 
     public function __construct(
         private readonly RecordsFactory $factory,
@@ -46,6 +48,11 @@ final class AgentSessions
         private readonly AgentQuality $quality,
         private readonly CaptainAiUsageService $usage,
         private readonly CaptainAiVendorService $vendors,
+        private readonly CaptainAiPolicy $policy,
+        private readonly AgentJourney $journey,
+        private readonly AgentLines $lines,
+        private readonly AgentRecordings $recordings,
+        private readonly AgentFaults $faults,
         private readonly NotificationCenter $notifications,
         private readonly AppLogger $log,
     ) {
@@ -53,67 +60,52 @@ final class AgentSessions
 
     /**
      * @param array{call_id: string, from: string, to?: string, test?: bool} $call test calls skip the number checks
-     * @return array{session: string, reason: string, blocked?: bool} session is empty when the agent may not talk
+     * @return array{session: string, reason: string, blocked?: bool, record?: bool} session is empty when the agent may not talk
      */
     public function prepare(TenantContext $ctx, string $agentId, array $call): array
     {
-        $no = fn (string $reason): array => $this->refuse($ctx, $reason);
         $agent = $this->agents->row($ctx, $agentId);
-        if ($agent === null || !(bool) $agent['enabled']) {
+        if ($agent === null) {
+            return ['session' => '', 'reason' => 'agent_off'];
+        }
+        $no = fn (string $reason, bool $blocked = false): array => $this->refuse($ctx, $agent, $call, $reason, $blocked);
+        if (!(bool) $agent['enabled']) {
             return $no('agent_off');
         }
         $protection = AgentProtection::of($agent);
         $allowed = !empty($call['test']) || AgentProtection::listed($call['from'], $protection['allow_numbers']);
         if (!$allowed && AgentProtection::listed($call['from'], $protection['block_numbers'])) {
-            return ['session' => '', 'reason' => 'blocked_number', 'blocked' => true];
+            return $no('blocked_number', true);
         }
         if (!$allowed && $protection['repeat_calls'] > 0 && $call['from'] !== '' && $this->recentCalls($ctx, $call) >= $protection['repeat_calls']) {
-            return ['session' => '', 'reason' => 'repeat_calls', 'blocked' => true];
+            return $no('repeat_calls', true);
         }
         $vendor = $this->vendors->agentCredentials();
         if ($vendor === null) {
             return $no('no_vendor');
         }
         $session = self::uuid();
+        $most = $this->policy->entitlement((string) $ctx->tenantId())['max_agent_calls'] ?? self::MAX_PER_TENANT;
         $records = $this->factory->tenant(self::TABLE, $ctx);
         $reason = 'limit';
-        $ok = $this->usage->reserveUpTo((string) $ctx->tenantId(), (int) $agent['max_seconds'], self::MIN_GRANT, function (int $seconds) use ($records, $session, $agent, $vendor, $call, &$reason): bool {
+        $ok = $this->usage->reserveUpTo((string) $ctx->tenantId(), 'voice_agent', (int) $agent['max_seconds'], self::MIN_GRANT, function (int $seconds) use ($records, $session, $agent, $vendor, $call, $most, &$reason): bool {
             $live = $records->count([['status', 'IN', ['prepared', 'active']], ['prepared_at', '>=', gmdate('Y-m-d H:i:s', time() - 3600 - 2 * self::GRACE)]]);
-            if ($live >= self::MAX_PER_TENANT) {
+            if ($live >= $most) {
                 $reason = 'busy';
 
                 return false;
             }
             $records->insert([
-                'session_id' => $session,
-                'agent_id' => (string) $agent['id'],
-                'agent_name' => (string) $agent['name'],
-                'linkedid' => $call['call_id'] !== '' ? $call['call_id'] : null,
-                'caller' => $call['from'],
-                'caller_key' => AgentMemory::key($call['from']) ?: null,
-                'called' => ($call['to'] ?? '') ?: null,
                 'status' => 'prepared',
-                'outcome' => '',
-                'reason' => '',
                 'granted_seconds' => $seconds,
-                'seconds' => 0,
                 'vendor' => $vendor['driver'],
-                'vendor_model' => mb_substr((string) ($vendor['models']['think'] ?? ''), 0, 64),
-                'vendor_request_id' => null,
-                'caller_name' => '',
-                'topic' => '',
-                'summary' => null,
-                'mail_status' => '',
-                'mail_tries' => 0,
-                'prepared_at' => gmdate('Y-m-d H:i:s'),
-                'claimed_at' => null,
-                'ended_at' => null,
-            ]);
+                'vendor_model' => mb_substr($vendor['vendor']->agentModel($vendor['settings']), 0, 64),
+            ] + self::newRow($session, $agent, $call));
 
             return true;
         });
 
-        return $ok ? ['session' => $session, 'reason' => ''] : $no($reason);
+        return $ok ? ['session' => $session, 'reason' => '', 'record' => $this->recordings->wanted((string) $ctx->tenantId(), $agent)] : $no($reason);
     }
 
     /**
@@ -141,7 +133,8 @@ final class AgentSessions
             return null;
         }
         $agent = $this->agents->row($ctx, (string) $row['agent_id']);
-        $vendor = $this->vendors->agentCredentials();
+        $vendors = $this->vendors->agentVendors();
+        $vendor = $vendors[0] ?? null;
         if ($agent === null || $vendor === null || $vendor['driver'] !== (string) $row['vendor']) {
             $this->finish($this->bySession($session) ?? $row, 'else', 'agent_off', 0, null);
 
@@ -150,30 +143,116 @@ final class AgentSessions
 
         $protection = AgentProtection::of($agent);
         $known = ['prompt' => '', 'greeting' => '', 'name' => '', 'calls' => 0];
+        $before = ['prompt' => '', 'failed' => false, 'name' => ''];
         try {
+            $before = $this->journey->sameCall($ctx, $agent, $row);
             $known = $this->memory->forCall($ctx, $agent, $row);
-            $this->factory->tenant(self::TABLE, $ctx)->update((string) $row['id'], ['history_calls' => $known['calls'], 'caller_name' => $known['name']]);
+            $this->factory->tenant(self::TABLE, $ctx)->update((string) $row['id'], ['history_calls' => $known['calls'], 'caller_name' => $before['name'] !== '' ? $before['name'] : $known['name']]);
         } catch (\Throwable $e) {
             // A call without history is better than no call.
             $this->log->error('captainai', 'agent', 'Caller history not read: ' . $e->getMessage(), ['tenant_id' => (string) $row['tenant_id']]);
         }
 
-        return [
-            'driver' => $vendor['driver'],
-            'api_key' => $vendor['api_key'],
+        $transfers = array_map(
+            static fn (array $t): array => ['key' => $t['key'], 'name' => $t['name'], 'when' => $t['when']],
+            AgentService::transfers($agent),
+        );
+        // What the agent knows and may do. The same for every vendor.
+        $spec = [
             'language' => (string) $agent['language'],
-            'voice' => (string) $agent['voice'],
-            'greeting' => $known['greeting'] !== '' ? $known['greeting'] : (string) $agent['greeting'],
-            'models' => $vendor['models'],
+            'greeting' => $before['failed'] ? AgentHandoff::text($agent, 'back') : ($known['greeting'] !== '' ? $known['greeting'] : (string) $agent['greeting']),
             'transcript' => AgentMemory::of($agent)['transcript'],
-            'prompt' => $agent['prompt'] . AgentService::faqPrompt($agent) . $known['prompt'] . "\n" . AgentTemplates::RULES . AgentMemory::askPrompt($agent, $row) . "\n- Speak the language with this code unless the caller asks for another: " . $agent['language'] . AgentProtection::prompt($protection),
+            'prompt' => AgentDefaults::prompt(
+                [(string) $agent['prompt'], $before['prompt'], AgentDefaults::aboutPrompt($agent), AgentService::faqPrompt($agent), $known['prompt']],
+                $this->nowPrompt($ctx) . "\n" . AgentDefaults::RULES . AgentMemory::askPrompt($agent, $row) . "\n- Speak the language with this code unless the caller asks for another: " . $agent['language'] . AgentProtection::prompt($protection),
+            ),
             'protection' => AgentProtection::bridge($protection),
             'max_seconds' => (int) $row['granted_seconds'],
             'silence_seconds' => (int) $agent['silence_seconds'],
-            'transfers' => array_map(
-                static fn (array $t): array => ['key' => $t['key'], 'name' => $t['name'], 'when' => $t['when']],
-                AgentService::transfers($agent),
-            ),
+            'transfers' => $transfers,
+            'functions' => AgentActions::forCall($transfers, AgentProtection::bridge($protection)),
+        ];
+
+        $handoff = AgentHandoff::of($agent);
+        $spec += [
+            'max_wait_seconds' => $handoff['max_wait'],
+            'slow_answers' => $handoff['slow_answers'],
+            'resume_text' => AgentHandoff::text($agent, 'resume'),
+            'clips' => ['wait' => $this->lines->samples($ctx, $agent, 'wait')],
+            // The dialplan asks the bridge how the call ended, so the bridge need not wait for the database.
+            'asks_bridge' => true,
+            'standby' => array_values(array_filter(array_map(function (array $v): ?array {
+                try {
+                    return self::reach($v, $agent);
+                } catch (\Throwable $e) {
+                    $this->log->error('captainai', 'agent', 'Standby vendor ' . $v['driver'] . ' skipped: ' . $e->getMessage());
+
+                    return null;
+                }
+            }, array_slice($vendors, 1, 2)))),
+        ];
+
+        // The spec wins on a clash.
+        return $spec + self::reach($vendor, $agent);
+    }
+
+    /**
+     * How to reach a vendor: its bridge adapter (driver), key and its own extras.
+     *
+     * @param array{driver: string, api_key: string, settings: array<string, string>, state: array<string, mixed>, vendor: \CaptainPbx\Modules\CaptainAi\Vendors\RunsVoiceAgents} $v
+     * @param array<string, mixed> $agent row
+     * @return array<string, mixed>
+     */
+    private static function reach(array $v, array $agent): array
+    {
+        return ['driver' => $v['driver'], 'api_key' => $v['api_key'], 'voice' => $v['vendor']->agentVoice((string) $agent['voice'], (string) $agent['language'])]
+            + $v['vendor']->agentConnection($v['api_key'], $v['settings'], $v['state']);
+    }
+
+    /** Agents talk about "today" and "tomorrow". */
+    private function nowPrompt(TenantContext $ctx): string
+    {
+        try {
+            $zone = new \DateTimeZone((string) ($this->factory->global('tenants_tenants')->find((string) $ctx->tenantId())['timezone'] ?? '') ?: 'UTC');
+        } catch (\Throwable) {
+            $zone = new \DateTimeZone('UTC');
+        }
+
+        return "\nThe call started on " . (new \DateTimeImmutable('now', $zone))->format('l, j F Y, H:i') . ' (' . $zone->getName() . ').';
+    }
+
+    /**
+     * A session as it starts, or a call the agent did not take.
+     *
+     * @param array<string, mixed> $agent row
+     * @param array{call_id: string, from: string, to?: string, test?: bool} $call
+     * @return array<string, mixed>
+     */
+    private static function newRow(string $session, array $agent, array $call): array
+    {
+        return [
+            'session_id' => $session,
+            'agent_id' => (string) $agent['id'],
+            'agent_name' => (string) $agent['name'],
+            'linkedid' => $call['call_id'] !== '' ? $call['call_id'] : null,
+            'caller' => $call['from'],
+            'caller_key' => AgentMemory::key($call['from']) ?: null,
+            'called' => ($call['to'] ?? '') ?: null,
+            'outcome' => '',
+            'reason' => '',
+            'granted_seconds' => 0,
+            'seconds' => 0,
+            'vendor' => '',
+            'vendor_model' => '',
+            'vendor_request_id' => null,
+            'caller_name' => '',
+            'topic' => '',
+            'summary' => null,
+            'mail_status' => '',
+            'mail_tries' => 0,
+            'prepared_at' => gmdate('Y-m-d H:i:s'),
+            'claimed_at' => null,
+            'ended_at' => null,
         ];
     }
 
@@ -182,11 +261,23 @@ final class AgentSessions
      *
      * @param array<string, mixed> $about caller_name, topic, summary, urgency, transcript
      * @param mixed $quality what the bridge measured
+     * @param mixed $used every vendor connection: driver, seconds, request_id
+     * @param mixed $events what happened and when, without words
      */
-    public function end(string $session, string $outcome, string $reason, int $seconds, ?string $vendorRequestId, array $about = [], mixed $quality = null): void
+    public function end(string $session, string $outcome, string $reason, int $seconds, ?string $vendorRequestId, array $about = [], mixed $quality = null, mixed $used = null, mixed $events = null): void
     {
         $row = $this->bySession($session);
-        if ($row === null || $row['status'] !== 'active') {
+        if ($row === null) {
+            return;
+        }
+        if ($row['status'] === 'prepared' && $reason === 'full') {
+            $this->finish($row, 'else', 'full', 0, null);
+
+            return;
+        }
+        // A report that comes after the call was written off still says what happened; its time stays the estimate.
+        $late = $row['status'] === 'ended' && $row['reason'] === 'bridge_lost';
+        if ($row['status'] !== 'active' && !$late) {
             return;
         }
         $seconds = max(0, min($seconds, (int) $row['granted_seconds'] + self::GRACE));
@@ -204,8 +295,11 @@ final class AgentSessions
             'transcript' => ($agent === null || AgentMemory::of($agent)['transcript']) && $text('transcript', 1) !== '' ? $text('transcript', 16000) : null,
             'summary' => $summary !== '' ? $summary : null,
             'mail_status' => $summary !== '' && (string) ($agent['notify_email'] ?? '') !== '' ? 'waiting' : '',
-        ] + AgentQuality::columns($quality, self::word($reason)));
-        $this->finish($row, self::outcome($outcome), self::word($reason), $seconds, $vendorRequestId);
+            'timeline' => ($list = AgentJourney::events($events)) !== [] ? json_encode($list, JSON_THROW_ON_ERROR) : null,
+        ] + ($late ? ['outcome' => self::outcome($outcome), 'reason' => self::word($reason)] : []) + AgentQuality::columns($quality, self::word($reason)));
+        if (!$late) {
+            $this->finish($row, self::outcome($outcome), self::word($reason), $seconds, $vendorRequestId, false, self::used($used, $seconds));
+        }
         try {
             $this->memory->learn($ctx, $row, $text('caller_name', 64));
         } catch (\Throwable $e) {
@@ -226,6 +320,11 @@ final class AgentSessions
         $row = $this->bySession($session);
         if ($row === null || (string) $row['tenant_id'] !== (string) $ctx->tenantId()) {
             return ['outcome' => 'else', 'reason' => 'error', 'label' => ''];
+        }
+        // A dialplan from before the bridge answered for itself can get here just ahead of the report.
+        for ($i = 0; $i < 4 && $row['status'] === 'active'; ++$i) {
+            usleep(250000);
+            $row = $this->bySession($session) ?? $row;
         }
         if ($row['status'] === 'prepared') {
             $this->finish($row, 'else', 'bridge_down', 0, null);
@@ -259,47 +358,91 @@ final class AgentSessions
     }
 
     /** @param array<string, mixed> $row */
-    private function finish(array $row, string $outcome, string $reason, int $seconds, ?string $vendorRequestId, bool $estimated = false): void
+    private function finish(array $row, string $outcome, string $reason, int $seconds, ?string $vendorRequestId, bool $estimated = false, array $used = []): void
     {
-        $this->db->transactional(function () use ($row, $outcome, $reason, $seconds, $vendorRequestId, $estimated): void {
+        $used = $used !== [] ? $used : [['driver' => (string) $row['vendor'], 'seconds' => $seconds, 'request_id' => $vendorRequestId]];
+        $this->db->transactional(function () use ($row, $outcome, $reason, $seconds, $vendorRequestId, $estimated, $used): void {
             $changed = $this->db->execute(
-                'UPDATE ' . self::TABLE . " SET status = 'ended', outcome = ?, reason = ?, seconds = ?, vendor_request_id = ?, ended_at = ? WHERE session_id = ? AND status = ?",
-                [$outcome, $reason, $seconds, $vendorRequestId !== null && $vendorRequestId !== '' ? substr($vendorRequestId, 0, 96) : null, gmdate('Y-m-d H:i:s'), (string) $row['session_id'], (string) $row['status']],
+                'UPDATE ' . self::TABLE . " SET status = 'ended', outcome = ?, reason = ?, seconds = ?, vendor_request_id = ?, ended_at = ?, after_result = COALESCE(after_result, ?) WHERE session_id = ? AND status = ?",
+                [$outcome, $reason, $seconds, $vendorRequestId !== null && $vendorRequestId !== '' ? substr($vendorRequestId, 0, 96) : null, gmdate('Y-m-d H:i:s'), AgentJourney::goesOn($outcome, (string) $row['linkedid']) ? 'waiting' : null, (string) $row['session_id'], (string) $row['status']],
             )->rowCount();
             if ($changed !== 1 || $seconds <= 0) {
                 return;
             }
-            $this->usage->record((string) $row['tenant_id'], [
-                'request_key' => 'agent:' . $row['session_id'],
-                'feature' => 'voice_agent',
-                'unit' => 'seconds',
-                'quantity' => $seconds,
-                'cap_seconds' => $seconds,
-                'estimated' => $estimated,
-                'result' => $estimated ? 'unknown' : (str_starts_with($reason, 'vendor_') ? 'failed' : 'success'),
-                'vendor' => (string) $row['vendor'],
-                'vendor_request_id' => $vendorRequestId,
-                'source_module' => 'captainai',
-                'source_type' => 'agent_call',
-                'source_id' => (string) $row['session_id'],
-                'linkedid' => $row['linkedid'],
-                'agent_id' => (string) $row['agent_id'],
-            ]);
+            foreach ($used as $i => $u) {
+                $this->usage->record((string) $row['tenant_id'], [
+                    'request_key' => 'agent:' . $row['session_id'] . ($i > 0 ? ':' . ($i + 1) : ''),
+                    'feature' => 'voice_agent',
+                    'unit' => 'seconds',
+                    'quantity' => $u['seconds'],
+                    'cap_seconds' => $u['seconds'],
+                    'estimated' => $estimated,
+                    'result' => $estimated ? 'unknown' : ($i < count($used) - 1 || str_starts_with($reason, 'vendor_') ? 'failed' : 'success'),
+                    'vendor' => $u['driver'],
+                    'vendor_request_id' => $u['request_id'],
+                    'source_module' => 'captainai',
+                    'source_type' => 'agent_call',
+                    'source_id' => (string) $row['session_id'],
+                    'linkedid' => $row['linkedid'],
+                    'agent_id' => (string) $row['agent_id'],
+                ]);
+            }
+            $last = $used[count($used) - 1]['driver'];
+            if ($last !== (string) $row['vendor']) {
+                // A standby vendor finished the call.
+                $this->db->execute('UPDATE ' . self::TABLE . " SET vendor = ?, vendor_model = '' WHERE session_id = ?", [$last, (string) $row['session_id']]);
+            }
         });
         if (in_array($reason, self::FAULTS, true)) {
             $this->quality->failed((string) $row['session_id']);
-            $this->fault((string) $row['tenant_id'], $reason);
+            $this->fault((string) $row['tenant_id'], $reason, AgentFaults::of($this->bySession((string) $row['session_id']) ?? [], $this->vendors)['words'] ?? '');
         }
     }
 
-    /** @return array{session: string, reason: string} */
-    private function refuse(TenantContext $ctx, string $reason): array
+    /**
+     * Vendor connections of one call. They may not add up to more than the checked total.
+     *
+     * @return list<array{driver: string, seconds: int, request_id: string|null}>
+     */
+    private static function used(mixed $in, int $seconds): array
     {
+        $out = [];
+        foreach (is_array($in) ? array_slice($in, 0, 4) : [] as $u) {
+            $driver = is_string($u['driver'] ?? null) ? preg_replace('/[^a-z0-9_]/', '', $u['driver']) ?? '' : '';
+            if ($driver === '') {
+                continue;
+            }
+            $s = max(0, min($seconds, (int) ($u['seconds'] ?? 0)));
+            $seconds -= $s;
+            $out[] = ['driver' => substr($driver, 0, 32), 'seconds' => $s, 'request_id' => is_string($u['request_id'] ?? null) && $u['request_id'] !== '' ? substr($u['request_id'], 0, 96) : null];
+        }
+
+        return $out;
+    }
+
+    /**
+     * A call the agent does not take is kept too, so reports show every caller.
+     *
+     * @param array<string, mixed> $agent row
+     * @param array{call_id: string, from: string, to?: string, test?: bool} $call
+     * @return array{session: string, reason: string, blocked?: bool}
+     */
+    private function refuse(TenantContext $ctx, array $agent, array $call, string $reason, bool $blocked): array
+    {
+        $outcome = $blocked ? 'blocked' : 'else';
+        try {
+            $this->factory->tenant(self::TABLE, $ctx)->insert([
+                'status' => 'ended', 'outcome' => $outcome, 'reason' => $reason, 'ended_at' => gmdate('Y-m-d H:i:s'),
+                'after_result' => AgentJourney::goesOn($outcome, $call['call_id']) ? 'waiting' : null,
+            ] + self::newRow(self::uuid(), $agent, $call));
+        } catch (\Throwable $e) {
+            $this->log->error('captainai', 'agent', 'Refused call not saved: ' . $e->getMessage(), ['tenant_id' => (string) $ctx->tenantId()]);
+        }
         if (in_array($reason, self::FAULTS, true)) {
             $this->fault((string) $ctx->tenantId(), $reason);
         }
 
-        return ['session' => '', 'reason' => $reason];
+        return ['session' => '', 'reason' => $reason] + ($blocked ? ['blocked' => true] : []);
     }
 
     /** @param array{call_id: string, from: string} $call one call that tries the agent twice counts once */
@@ -307,6 +450,9 @@ final class AgentSessions
     {
         $seen = [];
         foreach ($this->factory->tenant(self::TABLE, $ctx)->filter([['caller', '=', $call['from']], ['prepared_at', '>=', gmdate('Y-m-d H:i:s', time() - 60 * AgentProtection::REPEAT_MINUTES)]], 'prepared_at', 'DESC', 200) as $r) {
+            if ($r['status'] === 'ended' && empty($r['claimed_at'])) {
+                continue; // the agent never talked, so this does not count against the caller
+            }
             $id = (string) $r['linkedid'];
             if ($id === '' || $id !== $call['call_id']) {
                 $seen[$id !== '' ? $id : (string) $r['session_id']] = true;
@@ -336,13 +482,13 @@ final class AgentSessions
     }
 
     /** Alerts and logs never change where a call goes. */
-    private function fault(string $tenantId, string $reason): void
+    private function fault(string $tenantId, string $reason, string $words = ''): void
     {
         try {
             $this->log->error('captainai', 'agent', 'Voice agent call went to its other path: ' . $reason, ['tenant_id' => $tenantId]);
             $this->notifications->publish(
                 'A voice agent could not talk to a caller',
-                'The call was sent to its other path (' . str_replace('_', ' ', $reason) . ').',
+                'The call was sent to its other path (' . str_replace('_', ' ', $reason) . ').' . ($words !== '' ? ' The AI service said: ' . $words : ''),
                 NotificationSeverity::Warning,
                 'captainai',
                 null,
@@ -404,7 +550,7 @@ final class AgentSessions
     /**
      * Calls of the last days. Totals and charts count every call in the period; the outcome filter only narrows the rows.
      *
-     * @param array{agent?: string, outcome?: string, days?: int, q?: string, grade?: string} $filters the search only narrows the rows too
+     * @param array{agent?: string, outcome?: string, days?: int, q?: string, grade?: string, after?: string, from?: string, to?: string} $filters the search and the dates only narrow the rows too
      * @return array<string, mixed>
      */
     public function report(TenantContext $ctx, array $filters, int $page, int $perPage = 25): array
@@ -422,6 +568,7 @@ final class AgentSessions
         for ($i = 0; $i < $days; ++$i) {
             $byDay[gmdate('Y-m-d', strtotime($first . ' UTC') + $i * 86400)] = 0;
         }
+        $secondsByDay = $byDay;
         $seconds = 0;
         $returning = 0;
         $agents = [];
@@ -438,6 +585,7 @@ final class AgentSessions
             $returning += (int) $r['k'];
             if (isset($byDay[$r['d']])) {
                 $byDay[$r['d']] += $n;
+                $secondsByDay[$r['d']] += (int) $r['s'];
             }
             $reasons[(string) $r['reason']] = ($reasons[(string) $r['reason']] ?? 0) + $n;
             $agents[$id] = [
@@ -454,8 +602,24 @@ final class AgentSessions
             $this->db->select('SELECT LOWER(topic) AS topic, COUNT(*) AS n FROM ' . self::TABLE . $where . " AND topic <> '' GROUP BY LOWER(topic) ORDER BY n DESC, topic LIMIT 6", $params),
         );
 
-        $quality = $this->quality->report($where, $params, array_sum($totals));
+        // The same number of days right before this period.
+        $before = $this->db->selectOne(
+            'SELECT COUNT(*) AS n, COALESCE(SUM(seconds), 0) AS s FROM ' . self::TABLE . $where . ' AND prepared_at < ?',
+            [$params[0], gmdate('Y-m-d', strtotime($first . ' UTC') - $days * 86400) . ' 00:00:00', ...array_slice($params, 2), $params[1]],
+        );
 
+        $quality = $this->quality->report($where, $params, array_sum($totals));
+        $after = $this->journey->report($where, $params);
+
+        // Dates of one's own choice replace the period in the list.
+        [$from, $end] = CaptainAiUsageService::dates((string) ($filters['from'] ?? ''), (string) ($filters['to'] ?? ''));
+        if ($from !== '' || $end !== '') {
+            $params[1] = $from !== '' ? $from : '1970-01-01 00:00:00';
+            if ($end !== '') {
+                $where .= ' AND prepared_at < ?';
+                $params[] = $end;
+            }
+        }
         $outcome = (string) ($filters['outcome'] ?? '');
         $shown = array_sum($totals);
         if (isset($totals[$outcome])) {
@@ -472,12 +636,19 @@ final class AgentSessions
         } else {
             $grade = '';
         }
+        $result = (string) ($filters['after'] ?? '');
+        if (in_array($result, AgentJourney::RESULTS, true)) {
+            $where .= ' AND after_result = ?';
+            $params[] = $result;
+        } else {
+            $result = '';
+        }
         $q = mb_substr(trim((string) ($filters['q'] ?? '')), 0, 64);
         if ($q !== '') {
             $where .= ' AND (' . implode(' OR ', array_map(static fn (string $c): string => $c . " LIKE ? ESCAPE '!'", ['caller', 'called', 'caller_name', 'topic', 'summary'])) . ')';
             array_push($params, ...array_fill(0, 5, AgentMemory::like($q)));
         }
-        if ($q !== '' || $grade !== '') {
+        if ($q !== '' || $grade !== '' || $result !== '' || $from !== '' || $end !== '') {
             $shown = (int) ($this->db->selectOne('SELECT COUNT(*) AS n FROM ' . self::TABLE . $where, $params)['n'] ?? 0);
         }
         $page = max(1, $page);
@@ -489,7 +660,10 @@ final class AgentSessions
             'seconds' => $seconds,
             'returning' => $returning,
             'quality' => $quality,
+            'after' => $after,
             'by_day' => $byDay,
+            'seconds_by_day' => $secondsByDay,
+            'before' => ['calls' => (int) ($before['n'] ?? 0), 'seconds' => (int) ($before['s'] ?? 0)],
             'by_agent' => array_slice($agents, 0, 10),
             'by_reason' => array_map(static fn (string $k, int $n): array => ['reason' => $k, 'calls' => $n], array_map('strval', array_keys($reasons)), $reasons),
             'topics' => $topics,
@@ -522,18 +696,87 @@ final class AgentSessions
             'seconds' => (int) $r['seconds'],
             'history' => (int) ($r['history_calls'] ?? 0),
             'quality' => AgentQuality::short($r),
+            'after' => (string) ($r['after_result'] ?? ''),
+            'after_why' => (string) ($r['after_why'] ?? ''),
+            'after_wait' => ($r['after_result'] ?? '') === 'answered' ? AgentJourney::wait($r) : null,
         ];
     }
 
-    /** @return array<string, mixed> one call with what was said */
+    /**
+     * One call with what was said.
+     *
+     * @param string $id the call, or its session as usage records name it
+     * @return array<string, mixed>
+     */
     public function call(TenantContext $ctx, string $id): array
     {
-        $r = $this->factory->tenant(self::TABLE, $ctx)->find($id);
+        $calls = $this->factory->tenant(self::TABLE, $ctx);
+        $r = strlen($id) === 36 ? $calls->filter([['session_id', '=', $id]], 'prepared_at', 'ASC', 1)[0] ?? null : $calls->find($id);
         if ($r === null || $r['status'] !== 'ended') {
             throw new NotFoundException('Unknown call.');
         }
 
-        return self::present($r, ['finished' => 0, 'blocked' => 0, 'else' => 0]) + ['transcript' => (string) ($r['transcript'] ?? ''), 'call_id' => (string) ($r['linkedid'] ?? ''), 'measured' => AgentQuality::details($r)];
+        $sound = $this->recordings->find($ctx, (string) $r['session_id']);
+
+        return self::present($r, ['finished' => 0, 'blocked' => 0, 'else' => 0]) + ['transcript' => (string) ($r['transcript'] ?? ''), 'recording_ms' => $sound['ms'] ?? null, 'call_id' => (string) ($r['linkedid'] ?? ''), 'measured' => AgentQuality::details($r), 'fault' => AgentFaults::of($r, $this->vendors)] + $this->story($ctx, $r);
+    }
+
+    /**
+     * How a test call is going, so the person who started it sees what happened.
+     *
+     * @return array{state: string, id: string, outcome: string, reason: string, fault: array{vendor: string, cause: string, words: string}|null} state is waiting, talking or ended
+     */
+    public function testState(TenantContext $ctx, string $agentId, string $number, int $since): array
+    {
+        $r = $this->factory->tenant(self::TABLE, $ctx)->filter([['agent_id', '=', $agentId], ['caller', '=', $number], ['prepared_at', '>=', gmdate('Y-m-d H:i:s', $since)]], 'prepared_at', 'DESC', 1)[0] ?? null;
+        if ($r === null || $r['status'] !== 'ended') {
+            return ['state' => $r === null ? 'waiting' : 'talking', 'id' => '', 'outcome' => '', 'reason' => '', 'fault' => null];
+        }
+
+        return ['state' => 'ended', 'id' => (string) $r['id'], 'outcome' => self::kind($r, ['finished' => 0, 'blocked' => 0, 'else' => 0]), 'reason' => (string) $r['reason'], 'fault' => $this->faults->explain($r)];
+    }
+
+    /** The recording of one call. Null when there is none. */
+    public function recording(TenantContext $ctx, string $id): ?string
+    {
+        $r = $this->factory->tenant(self::TABLE, $ctx)->find($id);
+
+        return $r === null ? null : $this->recordings->find($ctx, (string) $r['session_id'])['path'] ?? null;
+    }
+
+    /**
+     * What happened in this part of the call, and the other parts of the same call.
+     *
+     * @param array<string, mixed> $r
+     * @return array{turns: list<array{who: string, text: string, at: int|null}>, timeline: list<array{0: int, 1: string, 2: string|int}>, parts: list<array<string, mixed>>}
+     */
+    private function story(TenantContext $ctx, array $r): array
+    {
+        $names = array_column(AgentService::transfers($this->agents->row($ctx, (string) $r['agent_id']) ?? []), 'name', 'key');
+        $events = AgentJourney::events(json_decode((string) ($r['timeline'] ?? ''), true));
+        foreach ($events as $i => [, $event, $detail]) {
+            if ($event === 'action' && is_string($detail) && str_starts_with($detail, 'transfer_call:')) {
+                $events[$i][2] = 'transfer_call:' . ($names[substr($detail, 14)] ?? '');
+            }
+        }
+        $parts = (string) ($r['linkedid'] ?? '') === '' ? [$r] : $this->factory->tenant(self::TABLE, $ctx)->filter([['linkedid', '=', (string) $r['linkedid']]], 'prepared_at', 'ASC', 10);
+
+        return [
+            'turns' => AgentJourney::turns((string) ($r['transcript'] ?? ''), $events),
+            'timeline' => array_values(array_filter($events, static fn (array $e): bool => $e[1] !== 'said')),
+            'parts' => array_map(static fn (array $p): array => [
+                'id' => (string) $p['id'],
+                'at' => (string) $p['prepared_at'],
+                'agent' => (string) $p['agent_name'],
+                'outcome' => self::kind($p, ['finished' => 0, 'blocked' => 0, 'else' => 0]),
+                'to' => (string) ($names[(string) $p['outcome']] ?? ''),
+                'reason' => (string) $p['reason'],
+                'seconds' => (int) $p['seconds'],
+                'after' => (string) ($p['after_result'] ?? ''),
+                'after_why' => (string) ($p['after_why'] ?? ''),
+                'after_wait' => ($p['after_result'] ?? '') === 'answered' ? AgentJourney::wait($p) : null,
+            ], $parts),
+        ];
     }
 
     /**
@@ -551,6 +794,11 @@ final class AgentSessions
     public function forgetOld(): void
     {
         $this->memory->forgetOld();
+    }
+
+    public function explainFaults(): void
+    {
+        $this->faults->explainNew();
     }
 
     /** The phone system's own line measurement arrives after the call. */

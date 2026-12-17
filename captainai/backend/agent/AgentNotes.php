@@ -26,8 +26,25 @@ final class AgentNotes implements CallNoteProvider
         'minutes_used' => 'the monthly minutes ran out',
         'vendor_error' => 'the AI service failed',
         'vendor_slow' => 'the AI service was too slow',
+        'too_slow' => 'the AI answered too slowly several times',
         'bridge_lost' => 'the agent service stopped',
         'bridge_down' => 'the agent service did not answer',
+        'bridge_slow' => 'this server was too slow to start the agent',
+        'bridge_old' => 'the agent service is too old',
+        'full' => 'the agent service had no free place',
+        'busy' => 'the organization already had its most agent calls',
+        'limit' => 'the monthly minutes were used up',
+        'no_vendor' => 'no AI service was set up',
+        'agent_off' => 'the agent was switched off',
+        'blocked_number' => 'the number is on the block list',
+        'repeat_calls' => 'the number called too often',
+    ];
+
+    private const AFTER = [
+        'answered' => 'a person answered',
+        'voicemail' => 'the caller reached voicemail',
+        'missed' => 'nobody answered',
+        'left' => 'the caller hung up first',
     ];
 
     public function __construct(private readonly AgentSessions $sessions)
@@ -45,6 +62,7 @@ final class AgentNotes implements CallNoteProvider
                 (string) ($r['summary'] ?? ''),
                 (int) ($r['history_calls'] ?? 0) > 0 ? 'Earlier calls used: ' . $r['history_calls'] : '',
                 AgentQuality::line($r),
+                isset(self::AFTER[$r['after_result'] ?? '']) ? 'After the agent: ' . self::AFTER[$r['after_result']] : '',
                 'Ended: ' . self::ending($r) . ' · AI time ' . intdiv((int) $r['seconds'], 60) . ':' . sprintf('%02d', (int) $r['seconds'] % 60),
             ]);
             $out[] = [

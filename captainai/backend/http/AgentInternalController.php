@@ -9,6 +9,7 @@ use CaptainPbx\CaptainCore\Database\Ulid;
 use CaptainPbx\CaptainCore\Logging\AppLogger;
 use CaptainPbx\CaptainCore\Module\ModuleManager;
 use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
+use CaptainPbx\Modules\CaptainAi\Agent\AgentJourney;
 use CaptainPbx\Modules\CaptainAi\Agent\AgentSessions;
 use CaptainPbx\Modules\CaptainAi\Agent\LocalSignature;
 use CaptainPbx\Modules\CaptainAi\Service\CaptainAiPolicy;
@@ -29,6 +30,7 @@ final class AgentInternalController
 
     public function __construct(
         private readonly AgentSessions $sessions,
+        private readonly AgentJourney $journey,
         private readonly LocalSignature $signature,
         private readonly CaptainAiPolicy $policy,
         private readonly TenantLookup $tenants,
@@ -57,7 +59,7 @@ final class AgentInternalController
             ]);
 
             return match (true) {
-                $s['session'] !== '' => 'ok:' . $s['session'],
+                $s['session'] !== '' => 'ok:' . $s['session'] . (!empty($s['record']) ? ':1' : ''),
                 !empty($s['blocked']) => 'blocked:' . $s['reason'],
                 default => 'else:' . $s['reason'],
             };
@@ -72,6 +74,17 @@ final class AgentInternalController
             $x = $this->sessions->result($ctx, (string) $r->query->get('session', ''));
 
             return $x['outcome'] . ':' . $x['reason'] . ':' . $x['label'];
+        });
+    }
+
+    /** The caller was sent on and nobody took the call. */
+    #[Route('/api/v1/captainai/internal/missed', methods: ['GET'], priority: 40)]
+    public function missed(Request $r): Response
+    {
+        return $this->phone($r, function (TenantContext $ctx) use ($r): string {
+            $this->journey->missed($ctx, substr(preg_replace('/[^A-Za-z0-9._-]/', '', (string) $r->query->get('call_id', '')) ?? '', 0, 64), (string) $r->query->get('why', ''));
+
+            return 'ok';
         });
     }
 
@@ -98,7 +111,7 @@ final class AgentInternalController
             return new JsonResponse(['error' => 'invalid'], 400);
         }
         $s = static fn (string $k): string => is_scalar($b[$k] ?? null) ? (string) $b[$k] : '';
-        $this->sessions->end($s('session'), $s('outcome'), $s('reason'), (int) $s('seconds'), $s('request_id'), is_array($b['about'] ?? null) ? $b['about'] : [], $b['quality'] ?? null);
+        $this->sessions->end($s('session'), $s('outcome'), $s('reason'), (int) $s('seconds'), $s('request_id'), is_array($b['about'] ?? null) ? $b['about'] : [], $b['quality'] ?? null, $b['used'] ?? null, $b['events'] ?? null);
 
         return new JsonResponse(['ok' => true]);
     }

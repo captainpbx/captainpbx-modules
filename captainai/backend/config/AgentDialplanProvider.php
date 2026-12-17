@@ -8,12 +8,17 @@ use CaptainPbx\CaptainCore\Asterisk\EndpointName;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Destination\DestinationRef;
 use CaptainPbx\CaptainCore\Destination\DestinationRegistry;
+use CaptainPbx\CaptainCore\Dialplan\AiStep;
 use CaptainPbx\CaptainCore\Dialplan\DialplanFragment;
 use CaptainPbx\CaptainCore\Dialplan\DialplanProvider;
+use CaptainPbx\CaptainCore\Dialplan\UnansweredReturn;
 use CaptainPbx\CaptainCore\Logging\AppLogger;
 use CaptainPbx\CaptainCore\Module\ModuleManager;
 use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
+use CaptainPbx\Modules\CaptainAi\Agent\AgentHandoff;
+use CaptainPbx\Modules\CaptainAi\Agent\AgentLines;
 use CaptainPbx\Modules\CaptainAi\Agent\AgentProtection;
+use CaptainPbx\Modules\CaptainAi\Agent\AgentRecordings;
 use CaptainPbx\Modules\CaptainAi\Agent\AgentService;
 use CaptainPbx\Modules\CaptainAi\Agent\LocalSignature;
 use CaptainPbx\Modules\CaptainAi\Http\AgentInternalController;
@@ -22,18 +27,32 @@ use CaptainPbx\Modules\CaptainAi\Http\AgentInternalController;
  * One context per agent. "run" is a subroutine that sets CAPTAIN_AI_RESULT (else, finished or blocked)
  * and CAPTAIN_AI_REASON, or transfers the call. "s" is the direct destination and ends in the
  * agent's own fallback.
+ *
+ * No caller is dropped without a word. A transfer nobody answers comes to "back": the agent takes the
+ * caller again once, after that the fallback does. A fallback nobody answers ends in "bye".
  */
 final class AgentDialplanProvider implements DialplanProvider
 {
     public const BRIDGE = '127.0.0.1:9094';
 
+    /** Where the bridge tells how a call ended. */
+    public const RESULT = 'http://127.0.0.1:9095/result';
+
+    /** Places that may have nobody to answer. A menu or a mailbox always takes the caller. */
+    private const PEOPLE = ['extension', 'ringgroup', 'queue'];
+
     /** AI attempts in one call before it goes to the agent's fixed fallback. */
     public const MAX_TRIES = 2;
+
+    /** Results of an earlier place must not be read as the next one's. */
+    private const FRESH = ['Set(QUEUESTATUS=)', 'Set(CAPTAIN_STATUS=)', 'Set(DIALSTATUS=)', 'Set(CAPTAIN_QCID=)'];
 
     private const API = 'https://127.0.0.1/api/v1/captainai/internal';
 
     public function __construct(
         private readonly AgentService $agents,
+        private readonly AgentLines $lines,
+        private readonly AgentRecordings $recordings,
         private readonly DestinationRegistry $destinations,
         private readonly LocalSignature $signature,
         private readonly TenantLookup $tenants,
@@ -78,19 +97,64 @@ final class AgentDialplanProvider implements DialplanProvider
         $b .= "exten => s,1,NoOp(Voice agent)\n";
         $b .= $same(
             'Set(__CAPTAIN_TENANT_SLUG=' . $slug . ')',
-            'Gosub(run,1)',
-            ...[
-            'GotoIf($["${CAPTAIN_AI_RESULT}" = "finished"]?done,1)',
-            ...(AgentProtection::of($agent)['blocked'] === 'hangup' ? ['GotoIf($["${CAPTAIN_AI_RESULT}" = "blocked"]?done,1)'] : []),
-            'Goto(fallback,1)',
-            ],
+            'Set(' . AiStep::HOME . '=)',
+            'Set(' . AiStep::ELSE_PATH . '=)',
+            'Goto(talk,1)',
         );
+        $b .= "\nexten => talk,1,Gosub(run,1)\n";
+        $b .= $same(
+            'GotoIf($["${CAPTAIN_AI_RESULT}" = "finished"]?done,1)',
+            'GotoIf($["${CAPTAIN_AI_RESULT}" = "blocked"]?blocked,1)',
+            'Goto(fallback,1)',
+        );
+        $b .= "\nexten => blocked,1,Goto(" . (AgentProtection::of($agent)['blocked'] === 'hangup' ? 'done' : 'fallback') . ",1)\n";
         $b .= "\nexten => done,1,Hangup()\n";
-        $b .= "\nexten => fallback,1,NoOp(Voice agent fallback)\n" . $same(...($fallback ?? ['Hangup()']), ...['Hangup()']);
+        $missed = 'Set(CAI_R=${CURL(' . self::API . '/missed?tenant=' . $tid . '&call_id=${URIENCODE(${CHANNEL(linkedid)})}&why=${URIENCODE(${CAI_WHY})})})';
+        $why = 'Set(CAI_WHY=${IF($["${QUEUESTATUS}" != ""]?${QUEUESTATUS}:${IF($["${CAPTAIN_STATUS}" != ""]?${CAPTAIN_STATUS}:${DIALSTATUS})})})';
+        $toPerson = in_array((string) $agent['fallback_type'], self::PEOPLE, true);
+        $b .= "\nexten => fallback,1,NoOp(Voice agent fallback)\n";
+        // An IVR step may have its own path, then that is used once instead.
+        $b .= $same('GotoIf($["${' . AiStep::ELSE_PATH . '}" != ""]?other,1)');
+        if ($fallback === null || (string) $agent['fallback_type'] === 'hangup') {
+            $b .= $same(UnansweredReturn::clear(), 'Goto(bye,1)');
+        } else {
+            $b .= $same(
+                'CELGenUserEvent(AI_FALLBACK,' . self::safe((string) $agent['fallback_type']) . ')',
+                $this->lines->play($ctx, $agent, 'hold'),
+                ...self::FRESH,
+                ...[$toPerson ? UnansweredReturn::set($name, 'bye') : UnansweredReturn::clear()],
+                ...$fallback,
+                ...[$toPerson ? 'Goto(bye,1)' : 'Hangup()'],
+            );
+        }
+        $b .= "\nexten => other,1,Set(CAI_TO=\${" . AiStep::ELSE_PATH . "})\n" . $same(
+            'Set(' . AiStep::ELSE_PATH . '=)',
+            'CELGenUserEvent(AI_FALLBACK,ivr)',
+            ...self::FRESH,
+            ...[UnansweredReturn::clear(), 'Goto(${CAI_TO})'],
+        );
+        $b .= "\nexten => bye,1,NoOp(Nobody answered the fallback)\n" . $same($why, $missed);
+        $b .= $same($this->lines->play($ctx, $agent, 'bye'), 'Hangup()');
+        $b .= "\nexten => back,1,NoOp(Nobody answered the transfer)\n" . $same(
+            UnansweredReturn::clear(),
+            $why,
+            'CELGenUserEvent(AI_UNANSWERED,${FILTER(A-Z,${CAI_WHY})})',
+            // On the way to the fallback the caller may still reach a person, so nothing is reported yet.
+            ...(AgentHandoff::of($agent)['unanswered'] === 'agent' ? [
+                'GotoIf($["${CAI_BACK}" = "1"]?sorry)',
+                $missed,
+                'Set(CAI_BACK=1)',
+                // The IVR step runs the agent again, so its own paths still count.
+                'GotoIf($["${' . AiStep::HOME . '}" != ""]?${' . AiStep::HOME . '})',
+                'Goto(talk,1)',
+            ] : []),
+        );
+        $b .= ' same => n(sorry),' . $this->lines->play($ctx, $agent, 'sorry') . "\n" . $same('Goto(fallback,1)');
 
         $b .= "\nexten => run,1,Set(CAPTAIN_AI_RESULT=else)\n";
         $b .= $same(
             'Set(CAPTAIN_AI_REASON=error)',
+            UnansweredReturn::clear(),
             'Set(__CAPTAIN_AI_TRIES=$[0${CAPTAIN_AI_TRIES} + 1])',
             'GotoIf($[${CAPTAIN_AI_TRIES} > ' . self::MAX_TRIES . ']?many)',
             'Answer()',
@@ -105,11 +169,26 @@ final class AgentDialplanProvider implements DialplanProvider
             'Set(CAI_S=${FILTER(a-f0-9\\-,${CUT(CAI_R,:,2)})})',
             'GotoIf($["${CUT(CAI_R,:,1)}" != "ok"]?refused)',
             'GotoIf($[${LEN(${CAI_S})} != 36]?out)',
-            'CELGenUserEvent(AI_START,' . self::safe((string) $agent['name']) . ')',
+            'GotoIf($["${CUT(CAI_R,:,3)}" != "1"]?speak)',
+            'GotoIf($["${CAI_TOLD}" = "1"]?tape)',
+            ...[...$this->recordings->noticeApps($tid), 'Set(CAI_TOLD=1)'],
+        );
+        // Only the agent's part. It starts with the agent, so the times of the transcript fit.
+        $b .= ' same => n(tape),MixMonitor(' . $this->recordings->prepareDir($tid) . "/\${CAI_S}.wav,i(CAI_TAPE))\n";
+        $b .= ' same => n(speak),CELGenUserEvent(AI_START,' . self::safe((string) $agent['name']) . ")\n";
+        $b .= $same(
             // Without TryExec a bridge that is down would end the call.
             'TryExec(AudioSocket(${CAI_S},' . self::BRIDGE . '))',
+            // What a person says afterwards follows the recording rules of that person's extension.
+            'ExecIf($["${CAI_TAPE}" != ""]?StopMixMonitor(${CAI_TAPE}))',
+            'Set(CAI_TAPE=)',
+            // The bridge knows at once. Only when it is gone the server is asked.
+            'Set(CAI_R=${CURL(' . self::RESULT . '?session=${CAI_S})})',
+            'GotoIf($["${CUT(CAI_R,:,2)}" != ""]?known)',
             'Set(CAI_R=${CURL(' . self::API . '/result?tenant=' . $tid . '&session=${CAI_S})})',
-            'Set(CAPTAIN_AI_REASON=${FILTER(abcdefghijklmnopqrstuvwxyz0123456789_,${CUT(CAI_R,:,2)})})',
+        );
+        $b .= ' same => n(known),Set(CAPTAIN_AI_REASON=${FILTER(abcdefghijklmnopqrstuvwxyz0123456789_,${CUT(CAI_R,:,2)})})' . "\n";
+        $b .= $same(
             'Set(CAI_LABEL=${FILTER(A-Za-z0-9 .\\-,${CUT(CAI_R,:,3)})})',
             'Set(CAI_R=${CUT(CAI_R,:,1)})',
             'CELGenUserEvent(AI_END,${CAPTAIN_AI_REASON})',
@@ -124,7 +203,14 @@ final class AgentDialplanProvider implements DialplanProvider
                 continue;
             }
             $b .= $same('GotoIf($["${CAI_R}" = "' . $key . '"]?' . $key . ',1)');
-            $targets .= "\nexten => {$key},1,StackPop()\n" . $same('CELGenUserEvent(AI_TRANSFER,' . self::safe((string) $t['name']) . ')', ...$apps, ...['Hangup()']);
+            $toPerson = in_array((string) $t['type'], self::PEOPLE, true);
+            $targets .= "\nexten => {$key},1,StackPop()\n" . $same(
+                'CELGenUserEvent(AI_TRANSFER,' . self::safe((string) $t['name']) . ')',
+                ...self::FRESH,
+                ...[$toPerson ? UnansweredReturn::set($name, 'back') : UnansweredReturn::clear()],
+                ...$apps,
+                ...[$toPerson ? 'Goto(back,1)' : 'Hangup()'],
+            );
         }
         $b .= $same('Return()');
         $b .= ' same => n(refused),Set(CAPTAIN_AI_REASON=${FILTER(abcdefghijklmnopqrstuvwxyz0123456789_,${CUT(CAI_R,:,2)})})' . "\n";
@@ -135,7 +221,7 @@ final class AgentDialplanProvider implements DialplanProvider
         $b .= " same => n(out),Return()\n";
         $b .= " same => n(many),Set(CAPTAIN_AI_REASON=too_many_tries)\n";
         // A menu whose Else leads back here must not go round for ever.
-        $b .= $fallback !== null ? $same('StackPop()', 'Goto(fallback,1)') : $same('GotoIf($[${CAPTAIN_AI_TRIES} > 6]?done,1)', 'Return()');
+        $b .= $fallback !== null ? $same('StackPop()', 'Set(' . AiStep::ELSE_PATH . '=)', 'Goto(fallback,1)') : $same('GotoIf($[${CAPTAIN_AI_TRIES} > 6]?bye,1)', 'Return()');
 
         return $b . $targets;
     }

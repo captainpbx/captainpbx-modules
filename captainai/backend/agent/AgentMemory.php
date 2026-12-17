@@ -34,13 +34,14 @@ final class AgentMemory
     public function __construct(
         private readonly RecordsFactory $factory,
         private readonly Connection $db,
+        private readonly AgentRecordings $recordings,
     ) {
     }
 
     /**
      * Full, valid memory settings of an agent.
      *
-     * @return array{scope: string, calls: int, days: int, greeting: string, transcript: bool, ask: string}
+     * @return array{scope: string, calls: int, days: int, greeting: string, transcript: bool, record: bool, ask: string}
      */
     public static function clean(mixed $in): array
     {
@@ -53,13 +54,14 @@ final class AgentMemory
             'days' => $num('days', 1, 365, 90),
             'greeting' => mb_substr(trim(is_scalar($in['greeting'] ?? null) ? (string) $in['greeting'] : ''), 0, 1000),
             'transcript' => !isset($in['transcript']) || !empty($in['transcript']),
+            'record' => !empty($in['record']),
             'ask' => ($in['ask'] ?? '') === 'transfer' ? 'transfer' : 'no',
         ];
     }
 
     /**
      * @param array<string, mixed> $agent row
-     * @return array{scope: string, calls: int, days: int, greeting: string, transcript: bool, ask: string}
+     * @return array{scope: string, calls: int, days: int, greeting: string, transcript: bool, record: bool, ask: string}
      */
     public static function of(array $agent): array
     {
@@ -105,6 +107,9 @@ final class AgentMemory
         $name = self::line((string) ($caller['name'] ?? ''), 64);
         $said = '';
         foreach ($this->factory->tenant(self::SESSIONS, $ctx)->filter($where, 'prepared_at', 'DESC', 100) as $r) {
+            if ((string) $r['linkedid'] !== '' && $r['linkedid'] === ($call['linkedid'] ?? null)) {
+                continue; // an earlier part of this very call, told by AgentJourney
+            }
             $said = $said !== '' ? $said : self::line((string) $r['caller_name'], 64);
             $summary = self::line((string) ($r['summary'] ?? ''), 500);
             if ($summary === '' && (string) $r['topic'] === '') {
@@ -113,7 +118,7 @@ final class AgentMemory
             if (count($calls) < $m['calls']) {
                 $calls[] = '- ' . substr((string) $r['prepared_at'], 0, 10) . ' UTC'
                     . ((string) $r['topic'] !== '' ? ', about: ' . self::line((string) $r['topic'], 64) : '')
-                    . '. Ended: ' . AgentNotes::ending($r) . '.' . ($summary !== '' ? ' Notes: ' . $summary : '');
+                    . '. Ended: ' . AgentNotes::ending($r) . (($r['after_result'] ?? '') === 'missed' ? ', but nobody answered' : '') . '.' . ($summary !== '' ? ' Notes: ' . $summary : '');
             }
         }
         // The saved name may come from another agent.
@@ -136,12 +141,8 @@ final class AgentMemory
             . "\n- Save the caller time: do not ask again for what is known, and ask if the call is about the latest subject."
             . "\n- Name the subject only in general words. Never read out addresses, birth dates, order, account, legal or health details from the history. Let the caller say them, then check."
             . "\n- If the caller says they are somebody else, stop using the history.";
-        $greeting = '';
-        if ($m['greeting'] !== '') {
-            $greeting = str_contains($m['greeting'], '[name]') ? ($name !== '' ? str_replace('[name]', self::spoken($name), $m['greeting']) : '') : $m['greeting'];
-        }
 
-        return ['prompt' => $prompt, 'greeting' => $greeting, 'name' => $name, 'calls' => count($calls)];
+        return ['prompt' => $prompt, 'greeting' => self::greet($m['greeting'], self::spoken($name)), 'name' => $name, 'calls' => count($calls)];
     }
 
     /**
@@ -254,6 +255,8 @@ final class AgentMemory
     public function forget(TenantContext $ctx, string $id): void
     {
         $row = $this->row($ctx, $id);
+        $sessions = array_column($this->db->select('SELECT session_id FROM ' . self::SESSIONS . ' WHERE tenant_id = ? AND caller_key = ?', [(string) $ctx->tenantId(), (string) $row['number']]), 'session_id');
+        $this->recordings->forget((string) $ctx->tenantId(), array_map(strval(...), $sessions));
         $this->db->transactional(function () use ($ctx, $id, $row): void {
             $this->db->execute(
                 'UPDATE ' . self::SESSIONS . " SET caller = '', caller_key = NULL, caller_name = '', topic = '', summary = NULL, transcript = NULL, mail_status = '' WHERE tenant_id = ? AND caller_key = ?",
@@ -288,7 +291,7 @@ final class AgentMemory
         return $days;
     }
 
-    /** Removes texts and callers that are older than each organization keeps them. */
+    /** Removes texts, recordings and callers that are older than each organization keeps them. */
     public function forgetOld(): void
     {
         $keep = [];
@@ -298,7 +301,9 @@ final class AgentMemory
         $tenants = $this->db->select('SELECT DISTINCT tenant_id FROM ' . self::SESSIONS . ' UNION SELECT DISTINCT tenant_id FROM ' . self::CALLERS);
         foreach ($tenants as $t) {
             $id = (string) $t['tenant_id'];
-            $before = gmdate('Y-m-d H:i:s', time() - 86400 * ($keep[$id] ?? self::KEEP_DEFAULT));
+            $since = time() - 86400 * ($keep[$id] ?? self::KEEP_DEFAULT);
+            $before = gmdate('Y-m-d H:i:s', $since);
+            $this->recordings->forgetOlderThan($id, $since);
             $this->db->execute(
                 'UPDATE ' . self::SESSIONS . " SET summary = NULL, transcript = NULL, caller_name = '', topic = '' WHERE tenant_id = ? AND ended_at < ? AND (summary IS NOT NULL OR transcript IS NOT NULL OR caller_name <> '' OR topic <> '')",
                 [$id, $before],
@@ -319,9 +324,17 @@ final class AgentMemory
     }
 
     /** One line without marks that could look like the end of the notes. */
-    private static function line(string $s, int $max): string
+    public static function line(string $s, int $max): string
     {
         return mb_substr(trim(preg_replace('/\s+/u', ' ', str_replace(['<', '>'], ' ', $s)) ?? ''), 0, $max);
+    }
+
+    /** Puts the caller's name in. Without a name, "Hello [name], welcome" becomes "Hello, welcome". */
+    private static function greet(string $text, string $name): string
+    {
+        return $name !== ''
+            ? str_replace('[name]', $name, $text)
+            : trim(preg_replace('/\s*[,，、]?\s*\[name\](?:(?:様|さん)[、,]?\s*)?/u', '', $text) ?? '');
     }
 
     private static function spoken(string $name): string

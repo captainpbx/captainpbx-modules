@@ -12,10 +12,14 @@ use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
 use CaptainPbx\CaptainCore\Destination\DestinationRef;
 use CaptainPbx\CaptainCore\Destination\DestinationRegistry;
+use CaptainPbx\CaptainCore\Destination\DestinationUsage;
+use CaptainPbx\CaptainCore\Http\ConflictException;
 use CaptainPbx\CaptainCore\Http\NotFoundException;
 use CaptainPbx\CaptainCore\Telephony\ExtensionLookup;
 use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
+use CaptainPbx\Modules\CaptainAi\Service\CaptainAiSpeech;
 use CaptainPbx\Modules\CaptainAi\Service\CaptainAiVendorService;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 final class AgentService
 {
@@ -38,6 +42,10 @@ final class AgentService
         private readonly ExtensionLookup $extensions,
         private readonly AmiClient $ami,
         private readonly ApplyState $apply,
+        private readonly CaptainAiSpeech $speech,
+        /** @var iterable<DestinationUsage> */
+        #[AutowireIterator('captain.destination_usage')]
+        private readonly iterable $usage = [],
     ) {
     }
 
@@ -102,6 +110,13 @@ final class AgentService
     public function delete(TenantContext $ctx, string $id): void
     {
         $this->get($ctx, $id);
+        $used = [];
+        foreach ($this->usage as $u) {
+            $used = [...$used, ...$u->usedBy($ctx, 'ai_agent', $id)];
+        }
+        if ($used !== []) {
+            throw new ConflictException('This agent is still used in ' . implode(', ', array_slice($used, 0, 5)) . '. Remove it there first, or switch the agent off: callers then go to its fallback.');
+        }
         $this->factory->tenant('captainai_agents', $ctx)->delete($id);
         $this->apply->markPending();
     }
@@ -114,7 +129,7 @@ final class AgentService
      */
     private static function routing(array $a): array
     {
-        return [$a['name'], $a['fallback'], $a['protection']['blocked'], array_map(static fn (array $t): array => [$t['key'], $t['name'], $t['type'], $t['id'], $t['arg']], $a['transfers'])];
+        return [$a['name'], $a['fallback'], $a['language'], $a['voice'], $a['handoff'], $a['protection']['blocked'], array_map(static fn (array $t): array => [$t['key'], $t['name'], $t['type'], $t['id'], $t['arg']], $a['transfers'])];
     }
 
     /** True when a vendor is switched on for voice agents. */
@@ -123,7 +138,21 @@ final class AgentService
         return $this->vendors->agentCredentials() !== null;
     }
 
-    public function testCall(TenantContext $ctx, string $id, string $extensionId): void
+    /**
+     * Voices of the vendor that runs voice agents, or of the one that would: agents can be prepared before
+     * the platform switches a vendor on. Empty when there is none.
+     *
+     * @return list<array{id: string, label: string, language: string, gender?: string, sample?: string}>
+     */
+    public function voices(): array
+    {
+        $vendor = $this->vendors->agentCredentials() ?? $this->vendors->agentVendors(true)[0] ?? null;
+
+        return $vendor === null ? [] : $this->speech->agentVoices($vendor['vendor'], $vendor['api_key']);
+    }
+
+    /** @return string the number that rings; it is the caller of the test */
+    public function testCall(TenantContext $ctx, string $id, string $extensionId): string
     {
         $agent = $this->get($ctx, $id);
         $ext = null;
@@ -149,6 +178,8 @@ final class AgentService
         if (!$ok) {
             throw new ValidationException(['extension_id' => ['The phone system did not start the call. Press Sync & Apply, then try again.']]);
         }
+
+        return (string) $ext['number'];
     }
 
     /**
@@ -160,12 +191,15 @@ final class AgentService
         $errors = [];
         $text = static fn (string $k, int $max): string => mb_substr(trim(is_scalar($in[$k] ?? null) ? (string) $in[$k] : ''), 0, $max);
         $name = $text('name', 64);
-        $prompt = $text('prompt', 12000);
+        $prompt = $text('prompt', 12000) ?: AgentDefaults::PROMPT;
         if ($name === '') {
             $errors['name'] = ['Give the agent a name.'];
         }
-        if ($prompt === '') {
-            $errors['prompt'] = ['Tell the agent what to do.'];
+        $faqs = self::faqs($in['faqs'] ?? []);
+        $facts = AgentDefaults::facts($in['facts'] ?? null);
+        $own = mb_strlen($prompt) + mb_strlen($text('about', 12000) . implode('', $facts)) + array_sum(array_map(static fn (array $f): int => mb_strlen($f['q'] . $f['a']) + 7, $faqs));
+        if ($own > AgentDefaults::MAX_OWN_TEXT) {
+            $errors['about'] = ['Instructions, facts and ready answers are too long together: ' . number_format($own) . ' of ' . number_format(AgentDefaults::MAX_OWN_TEXT) . ' characters.'];
         }
         $language = $text('language', 16) ?: 'en';
         if (preg_match('/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/', $language) !== 1) {
@@ -218,15 +252,17 @@ final class AgentService
             'voice' => $voice,
             'greeting' => $text('greeting', 1000),
             'prompt' => $prompt,
+            'about' => $text('about', 12000),
+            'facts' => json_encode($facts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             'notify_email' => $email,
-            'template' => preg_replace('/[^a-z0-9_]/', '', $text('template', 32)) ?? '',
             'max_seconds' => max(60, min(3600, (int) ($in['max_seconds'] ?? 600))),
             'silence_seconds' => max(5, min(120, (int) ($in['silence_seconds'] ?? 20))),
             'fallback_type' => $ref->type,
             'fallback_id' => $ref->id,
             'fallback_arg' => $ref->arg,
             'memory' => json_encode(AgentMemory::clean($in['memory'] ?? null), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-            'faqs' => json_encode(self::faqs($in['faqs'] ?? []), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            'handoff' => json_encode(AgentHandoff::clean($in['handoff'] ?? null), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            'faqs' => json_encode($faqs, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             'protection' => json_encode(AgentProtection::clean($in['protection'] ?? null), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             'transfers' => json_encode($transfers, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
         ];
@@ -261,13 +297,15 @@ final class AgentService
             'voice' => (string) $r['voice'],
             'greeting' => (string) $r['greeting'],
             'prompt' => (string) $r['prompt'],
+            'about' => (string) ($r['about'] ?? ''),
+            'facts' => AgentDefaults::facts(json_decode((string) ($r['facts'] ?? ''), true)),
             'notify_email' => (string) $r['notify_email'],
-            'template' => (string) $r['template'],
             'max_seconds' => (int) $r['max_seconds'],
             'silence_seconds' => (int) $r['silence_seconds'],
             'fallback' => ['type' => (string) $r['fallback_type'], 'id' => $r['fallback_id'], 'arg' => $r['fallback_arg']],
             'protection' => AgentProtection::of($r),
             'memory' => AgentMemory::of($r),
+            'handoff' => AgentHandoff::of($r),
             'faqs' => self::faqs(json_decode((string) ($r['faqs'] ?? ''), true)),
             'transfers' => self::transfers($r),
         ];
