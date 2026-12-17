@@ -172,5 +172,7 @@
   "greet.clear_confirm_body": "Callers will hear the stock greeting until a new one is recorded.",
   "greet.temp_on": "Temporary greeting is on. Callers hear this instead of busy or unavailable.",
   "greet.no_mailbox": "No voicemail mailbox for this user.",
-  "greet.failed": "Could not update greetings"
+  "greet.failed": "Could not update greetings",
+  "count.selected": "{{n}} selected",
+  "action.select_row": "Select {{name}}"
 }

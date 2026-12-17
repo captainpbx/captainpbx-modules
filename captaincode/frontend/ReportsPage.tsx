@@ -1,7 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { axFetch } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Button, ColHelp, EmptyState, Page, Pagination, Panel, Spinner, Table } from '@captaincore/ui';
+import {
+  Alert,
+  Button,
+  Chart,
+  DataTable,
+  EmptyState,
+  FilterBar,
+  FilterInput,
+  FilterSelect,
+  Heatmap,
+  Legend,
+  Metric,
+  Page,
+  RangeBar,
+  Ranking,
+  ReportCard,
+  ReportFrame,
+  SearchBox,
+  Spinner,
+  type ChartSeries,
+  type ChartTone,
+  type FilterChip,
+} from '@captaincore/ui';
 import './captaincode.css';
 import { CodeChip, IncidentDialog, StatusBadge } from './Incidents';
 import { call, duration, when, type Code, type IncidentRow, type Options } from './codeTypes';
@@ -24,6 +46,7 @@ type Filters = { from: string; to: string; code_id: string; status: string; exte
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const SEGMENTS = ['resolved', 'false_alarm', 'open'] as const;
+const SEGMENT_TONE: Record<(typeof SEGMENTS)[number], ChartTone> = { resolved: 'good', false_alarm: 'off', open: 'bad' };
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const PER_PAGE = 25;
 
@@ -128,10 +151,6 @@ export function ReportsPage() {
 
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
   const k = summary?.totals;
-  const maxCode = Math.max(1, ...(summary?.by_code ?? []).map((c) => c.count));
-  const maxLoc = Math.max(1, ...(summary?.by_location ?? []).map((c) => c.count));
-  const maxChan = Math.max(1, ...(summary?.responses_by_channel ?? []).map((c) => c.count));
-  const maxDay = Math.max(1, ...(summary?.by_day ?? []).map((d) => d.resolved + d.false_alarm + d.open));
   const heat = new Map((summary?.heatmap ?? []).map((h) => [`${h.weekday}-${h.hour}`, h.count]));
   const maxHeat = Math.max(1, ...(summary?.heatmap ?? []).map((h) => h.count));
 
@@ -149,223 +168,173 @@ export function ReportsPage() {
       ]
     : [];
 
-  const bar = (key: string, label: React.ReactNode, value: number, max: number, color?: string) => (
-    <div key={key} className="cc-bar">
-      <span className="cc-bar__label">{label}</span>
-      <span className="cc-bar__track">
-        <span className={`cc-bar__fill${color ? ` cc-code-${color}` : ''}`} style={{ width: `${(100 * value) / max}%` }} />
-      </span>
-      <span className="cc-bar__value">{value}</span>
-    </div>
-  );
+  const days = (summary?.by_day ?? []).map((item) => item.day);
+  const trend: ChartSeries[] = SEGMENTS.map((key) => ({
+    key,
+    label: t(`segment.${key}`),
+    tone: SEGMENT_TONE[key],
+    values: Object.fromEntries((summary?.by_day ?? []).map((item) => [item.day, item[key]])),
+  }));
+  const chips: FilterChip[] = (
+    [
+      ['extension', t('field.extension')],
+      ['location', t('field.location')],
+      ['department', t('field.department')],
+    ] as Array<['extension' | 'location' | 'department', string]>
+  )
+    .filter(([key]) => filters[key] !== '')
+    .map(([key, label]) => ({ key, label: `${label}: ${filters[key]}`, onClear: () => set({ [key]: '' }) }));
 
   return (
     <Page
-      className="cc-page"
       title={t('reports.title')}
       lede={t('reports.lede')}
-      actions={
-        <span className="cc-inline">
-          <Button type="button" variant="secondary" viewOk disabled={busy || !summary} onClick={() => void download('csv')}>
-            {t('action.export_csv')}
-          </Button>
-          <Button type="button" variant="secondary" viewOk disabled={busy || !summary} onClick={() => void download('pdf')}>
-            {t('action.export_pdf')}
-          </Button>
-          <Button type="button" variant="secondary" viewOk disabled={busy || !summary} onClick={() => void download('json')}>
-            {t('action.export_json')}
-          </Button>
-        </span>
-      }
+      actions={(['csv', 'pdf', 'json'] as const).map((format) => (
+        <Button key={format} viewOk disabled={busy || !summary} onClick={() => void download(format)}>
+          {t(`action.export_${format}`)}
+        </Button>
+      ))}
     >
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <div className="cc-presets" role="group" aria-label={t('reports.range')}>
-        {(['today', '7d', '30d', '90d', 'month'] as Preset[]).map((p) => (
-          <Button
-            key={p}
-            type="button"
-            variant={preset === p ? 'primary' : 'pill'}
-            viewOk
-            onClick={() => {
-              setPreset(p);
-              set(rangeFor(p));
+      <ReportFrame
+        busy={busy}
+        range={
+          <RangeBar
+            presets={(['today', '7d', '30d', '90d', 'month'] as Preset[]).map((key) => ({ key, label: t(`preset.${key}`) }))}
+            value={preset}
+            onPick={(key) => {
+              setPreset(key as Preset);
+              set(rangeFor(key as Preset));
             }}
+            from={filters.from}
+            to={filters.to}
+            onDates={(field, value) => {
+              setPreset('');
+              set({ [field]: value });
+            }}
+          />
+        }
+        filters={
+          <FilterBar
+            search={<SearchBox live label={t('field.search')} placeholder={t('help.search')} value={filters.q} onSearch={(q) => set({ q })} />}
+            chips={chips}
+            onReset={() => set({ extension: '', location: '', department: '' })}
           >
-            {t(`preset.${p}`)}
-          </Button>
-        ))}
-      </div>
-      <div className="cc-toolbar">
-        <label>
-          {t('field.from')}
-          <input type="date" value={filters.from} onChange={(e) => { setPreset(''); set({ from: e.target.value }); }} />
-        </label>
-        <label>
-          {t('field.to')}
-          <input type="date" value={filters.to} onChange={(e) => { setPreset(''); set({ to: e.target.value }); }} />
-        </label>
-        <label>
-          {t('field.code')}
-          <select value={filters.code_id} onChange={(e) => set({ code_id: e.target.value })}>
-            <option value="">{t('reports.all')}</option>
-            {codes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t('field.status')}
-          <select value={filters.status} onChange={(e) => set({ status: e.target.value })}>
-            <option value="">{t('reports.all')}</option>
-            <option value="open">{t('status.open')}</option>
-            {['resolved', 'false_alarm'].map((s) => (
-              <option key={s} value={s}>
-                {t(`status.${s}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t('field.extension')}
-          <input value={filters.extension} inputMode="numeric" size={8} onChange={(e) => set({ extension: e.target.value.replace(/\D/g, '') })} />
-        </label>
-        <label>
-          {t('field.location')}
-          <input value={filters.location} inputMode="numeric" size={8} onChange={(e) => set({ location: e.target.value.replace(/\D/g, '') })} />
-        </label>
-        <label>
-          {t('field.department')}
-          <input value={filters.department} onChange={(e) => set({ department: e.target.value })} />
-        </label>
-        <label className="cc-toolbar__grow">
-          {t('field.search')}
-          <input type="search" value={filters.q} placeholder={t('help.search')} onChange={(e) => set({ q: e.target.value })} />
-        </label>
-        <label className="cc-toolbar__check">
-          <span>
-            <input type="checkbox" checked={filters.tests === '1'} onChange={(e) => set({ tests: e.target.checked ? '1' : '' })} /> {t('field.include_tests')}
-          </span>
-        </label>
-      </div>
-
-      {busy && !summary ? <Spinner block /> : null}
-      {summary && k ? (
-        k.incidents === 0 ? (
-          <EmptyState title={t('reports.empty_title')}>{t('reports.empty_body')}</EmptyState>
-        ) : (
-          <>
-            <div className="cc-tiles">
-              {tiles.map(([key, value]) => (
-                <div key={key} className={`cc-tile${key === 'open' && k.open > 0 ? ' cc-tile--warn' : ''}${key === 'failed_alerts' && k.failed_alerts > 0 ? ' cc-tile--warn' : ''}`}>
-                  <span className="cc-tile__label">
-                    <ColHelp label={t(`kpi.${key}`)} help={t(`help.kpi.${key}`)} />
-                  </span>
-                  <span className="cc-tile__value">{value}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="cc-grid-2">
-              <Panel title={t('reports.by_code')}>
-                <div className="cc-bars">{summary.by_code.map((c) => bar(c.name, <span className={`cc-codechip cc-code-${c.color}`}><span className="cc-dot" aria-hidden="true" />{c.name}</span>, c.count, maxCode, c.color))}</div>
-              </Panel>
-              <Panel title={t('reports.by_channel')}>
-                {summary.responses_by_channel.length ? (
-                  <div className="cc-bars">{summary.responses_by_channel.map((c) => bar(c.channel + c.kind, `${t(`channel.${c.channel}`)} · ${t(`response.${c.kind}`)}`, c.count, maxChan))}</div>
-                ) : (
-                  <p className="cc-muted">{t('reports.no_answers')}</p>
-                )}
-              </Panel>
-            </div>
-
-            <Panel title={t('reports.trend')}>
-              <div className="cc-legend">
-                {SEGMENTS.map((s) => (
-                  <span key={s}>
-                    <i className={`cc-seg--${s}`} />
-                    {t(`segment.${s}`)}
-                  </span>
-                ))}
-              </div>
-              <div className="cc-trend" role="img" aria-label={t('reports.trend')}>
-                {summary.by_day.map((d) => (
-                  <div key={d.day} className="cc-trend__col" title={`${d.day}: ${d.resolved + d.false_alarm + d.open}`}>
-                    {SEGMENTS.map((s) => (d[s] > 0 ? <div key={s} className={`cc-seg--${s}`} style={{ height: `${(100 * d[s]) / maxDay}%` }} /> : null))}
-                  </div>
-                ))}
-              </div>
-            </Panel>
-
-            <div className="cc-grid-2">
-              <Panel title={t('reports.heatmap')}>
-                <p className="cc-muted">{t('reports.heatmap_help', { tz: TZ })}</p>
-                <div className="cc-heat">
-                  <span />
-                  {HOURS.map((h) => (
-                    <span key={h} className="cc-heat__label">
-                      {h % 3 === 0 ? h : ''}
-                    </span>
-                  ))}
-                  {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-                    <div key={d} style={{ display: 'contents' }}>
-                      <span className="cc-heat__label">{t(`day.${d}`)}</span>
-                      {HOURS.map((h) => {
-                        const n = heat.get(`${d}-${h}`) ?? 0;
-                        return (
-                          <span
-                            key={h}
-                            className="cc-heat__cell"
-                            title={`${t(`day.${d}`)} ${h}:00 · ${n}`}
-                            style={{ opacity: n === 0 ? 0.08 : 0.25 + (0.75 * n) / maxHeat }}
-                          />
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-              </Panel>
-              <Panel title={t('reports.by_location')}>
-                <div className="cc-bars">{summary.by_location.map((c) => bar(c.name, c.name, c.count, maxLoc))}</div>
-              </Panel>
-            </div>
-
-            <Panel title={t('reports.incidents')}>
-              <Table
-                columns={[
-                  { key: 'number', header: t('col.incident') },
-                  { key: 'code', header: t('col.code') },
-                  { key: 'when', header: t('col.activated') },
-                  { key: 'where', header: t('col.location') },
-                  { key: 'who', header: t('col.called_by') },
-                  { key: 'status', header: t('col.status') },
-                  { key: 'first', header: <ColHelp label={t('col.first_response')} help={t('help.kpi.first_response')} /> },
-                  { key: 'duration', header: t('col.duration') },
-                  { key: 'open', header: '' },
-                ]}
-                rows={rows.map((r) => ({
-                  key: r.id,
-                  number: r.number + (r.is_test ? ` (${t('incident.test')})` : ''),
-                  code: <CodeChip code={r.code} />,
-                  when: when(r.activated_at),
-                  where: [r.location_name, r.department].filter(Boolean).join(' · ') || '—',
-                  who: r.trigger_user || r.trigger_extension || t(`method.${r.trigger_method}`),
-                  status: <StatusBadge status={r.status} />,
-                  first: r.first_response_at ? duration(Math.max(0, Math.round((Date.parse(r.first_response_at.replace(' ', 'T') + 'Z') - Date.parse(r.activated_at.replace(' ', 'T') + 'Z')) / 1000))) : '—',
-                  duration: ['active', 'acknowledged'].includes(r.status) ? t('reports.ongoing') : duration(r.duration_seconds),
-                  open: (
-                    <Button type="button" variant="secondary" viewOk onClick={() => setOpen(r.id)}>
-                      {t('action.view')}
-                    </Button>
+            <FilterSelect
+              label={t('field.code')}
+              value={filters.code_id}
+              onChange={(code_id) => set({ code_id })}
+              options={[{ value: '', label: t('reports.all') }, ...codes.map((code) => ({ value: code.id, label: code.name }))]}
+            />
+            <FilterSelect
+              label={t('field.status')}
+              value={filters.status}
+              onChange={(status) => set({ status })}
+              options={[{ value: '', label: t('reports.all') }, ...['open', 'resolved', 'false_alarm'].map((value) => ({ value, label: t(`status.${value}`) }))]}
+            />
+            <FilterInput numeric label={t('field.extension')} value={filters.extension} onChange={(extension) => set({ extension })} />
+            <FilterInput numeric label={t('field.location')} value={filters.location} onChange={(location) => set({ location })} />
+            <FilterInput label={t('field.department')} value={filters.department} onChange={(department) => set({ department })} />
+            <label className="ax-filtercheck">
+              <input type="checkbox" className="ax-view-ok" checked={filters.tests === '1'} onChange={(event) => set({ tests: event.target.checked ? '1' : '' })} />
+              {t('field.include_tests')}
+            </label>
+          </FilterBar>
+        }
+        metrics={
+          k && k.incidents > 0
+            ? tiles.map(([key, value]) => (
+                <Metric
+                  key={key}
+                  label={t(`kpi.${key}`)}
+                  help={t(`help.kpi.${key}`)}
+                  value={value}
+                  tone={(key === 'open' && k.open > 0) || (key === 'failed_alerts' && k.failed_alerts > 0) ? 'danger' : 'neutral'}
+                />
+              ))
+            : undefined
+        }
+        picture={
+          summary && k && k.incidents > 0 ? (
+            <>
+              <ReportCard wide title={t('reports.trend')} action={<Legend items={trend} />}>
+                <Chart label={t('reports.trend')} days={days} series={trend} />
+              </ReportCard>
+              <ReportCard title={t('reports.by_code')}>
+                <Ranking empty={t('reports.empty_title')} items={summary.by_code.map((code) => ({ key: code.name, label: <CodeChip code={code} />, value: code.count }))} />
+              </ReportCard>
+              <ReportCard title={t('reports.by_channel')}>
+                <Ranking
+                  empty={t('reports.no_answers')}
+                  items={summary.responses_by_channel.map((item) => ({ key: item.channel + item.kind, label: `${t(`channel.${item.channel}`)} · ${t(`response.${item.kind}`)}`, value: item.count }))}
+                />
+              </ReportCard>
+              <ReportCard title={t('reports.heatmap')} help={t('reports.heatmap_help', { tz: TZ })}>
+                <Heatmap
+                  label={t('reports.heatmap')}
+                  hours={HOURS}
+                  rows={[1, 2, 3, 4, 5, 6, 7].map((day) => ({ key: String(day), label: t(`day.${day}`) }))}
+                  cell={(day, hour) => {
+                    const count = heat.get(`${day}-${hour}`) ?? 0;
+                    return { share: count === 0 ? null : count / maxHeat, title: `${t(`day.${day}`)} ${hour}:00 · ${count}` };
+                  }}
+                />
+              </ReportCard>
+              <ReportCard title={t('reports.by_location')}>
+                <Ranking empty={t('reports.empty_title')} items={summary.by_location.map((item) => ({ key: item.name, label: item.name, value: item.count }))} />
+              </ReportCard>
+            </>
+          ) : undefined
+        }
+      >
+        {busy && !summary ? <Spinner block /> : null}
+        {summary && k ? (
+          k.incidents === 0 ? (
+            <EmptyState title={t('reports.empty_title')}>{t('reports.empty_body')}</EmptyState>
+          ) : (
+            <DataTable
+              title={t('reports.incidents')}
+              label={t('reports.incidents')}
+              loading={busy}
+              rows={rows}
+              rowKey={(row) => row.id}
+              onRow={(row) => setOpen(row.id)}
+              page={page}
+              total={total}
+              perPage={PER_PAGE}
+              pageCount={Math.max(1, Math.ceil(total / PER_PAGE))}
+              onPage={setPage}
+              columns={[
+                {
+                  key: 'number',
+                  label: t('col.incident'),
+                  render: (row) => (
+                    <button type="button" className="ax-linkbtn ax-view-ok" onClick={() => setOpen(row.id)}>
+                      {row.number + (row.is_test ? ` (${t('incident.test')})` : '')}
+                    </button>
                   ),
-                }))}
-              />
-              <Pagination page={page} total={total} perPage={PER_PAGE} pageCount={Math.max(1, Math.ceil(total / PER_PAGE))} onPage={setPage} />
-            </Panel>
-          </>
-        )
-      ) : null}
+                },
+                { key: 'code', label: t('col.code'), render: (row) => <CodeChip code={row.code} /> },
+                { key: 'when', label: t('col.activated'), render: (row) => when(row.activated_at) },
+                { key: 'where', label: t('col.location'), render: (row) => [row.location_name, row.department].filter(Boolean).join(' · ') || '—' },
+                { key: 'who', label: t('col.called_by'), render: (row) => row.trigger_user || row.trigger_extension || t(`method.${row.trigger_method}`) },
+                { key: 'status', label: t('col.status'), render: (row) => <StatusBadge status={row.status} /> },
+                {
+                  key: 'first',
+                  label: t('col.first_response'),
+                  help: t('help.kpi.first_response'),
+                  align: 'end',
+                  render: (row) =>
+                    row.first_response_at
+                      ? duration(Math.max(0, Math.round((Date.parse(row.first_response_at.replace(' ', 'T') + 'Z') - Date.parse(row.activated_at.replace(' ', 'T') + 'Z')) / 1000)))
+                      : '—',
+                },
+                { key: 'duration', label: t('col.duration'), align: 'end', render: (row) => (['active', 'acknowledged'].includes(row.status) ? t('reports.ongoing') : duration(row.duration_seconds)) },
+              ]}
+            />
+          )
+        ) : null}
+      </ReportFrame>
       {open && options ? <IncidentDialog id={open} options={options} onClose={() => setOpen(null)} /> : null}
     </Page>
   );

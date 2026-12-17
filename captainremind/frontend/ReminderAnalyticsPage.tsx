@@ -1,6 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '@captaincore/i18n';
-import { Alert, Button, ColHelp, EmptyState, Page, Panel, Spinner, Table } from '@captaincore/ui';
+import {
+  Alert,
+  Button,
+  Chart,
+  DataTable,
+  EmptyState,
+  FilterBar,
+  FilterSelect,
+  Heatmap,
+  HelpTip,
+  Legend,
+  Metric,
+  Page,
+  RangeBar,
+  Ranking,
+  ReportCard,
+  ReportFrame,
+  Spinner,
+  type ChartSeries,
+  type ChartTone,
+} from '@captaincore/ui';
 import { call, csvCell, downloadText, resultLabel } from './remindTypes';
 import './captainremind.css';
 
@@ -55,6 +75,7 @@ type Report = {
 
 type Preset = '7d' | '30d' | '90d' | 'month' | 'next7';
 const SEGMENTS = ['confirmed', 'cancelled', 'other', 'no_reply', 'unreachable'] as const;
+const SEGMENT_TONE: Record<(typeof SEGMENTS)[number], ChartTone> = { confirmed: 'good', cancelled: 'bad', other: 'a', no_reply: 'off', unreachable: 'warn' };
 const HOURS = Array.from({ length: 14 }, (_, i) => i + 8);
 
 function iso(d: Date): string {
@@ -109,265 +130,162 @@ export function ReminderAnalyticsPage() {
   }
 
   const k = report?.kpis;
-  const maxTrend = Math.max(1, ...(report?.trend.map((d) => d.due) ?? [1]));
-  const maxFunnel = Math.max(1, report?.funnel[0]?.value ?? 1);
-  const heat = new Map<string, Report['heatmap'][number]>((report?.heatmap ?? []).map((h) => [`${h.weekday}-${h.hour}`, h] as [string, Report['heatmap'][number]]));
+  const heat = new Map<string, Report['heatmap'][number]>((report?.heatmap ?? []).map((item) => [`${item.weekday}-${item.hour}`, item]));
+  const days = (report?.trend ?? []).map((item) => item.day);
+  const trend: ChartSeries[] = SEGMENTS.map((key) => ({
+    key,
+    label: t(`segment.${key}`),
+    tone: SEGMENT_TONE[key],
+    values: Object.fromEntries((report?.trend ?? []).map((item) => [item.day, item[key]])),
+  }));
+  const metrics: Array<[string, string]> = k
+    ? [
+        ['due', String(k.due)],
+        ['reach_rate', pct(k.reach_rate)],
+        ['confirmation_rate', pct(k.confirmation_rate)],
+        ['success_rate', pct(k.success_rate)],
+        ['outcome_coverage', pct(k.outcome_coverage)],
+        ['cancelled', String(k.cancelled)],
+        ['change_requested', String(k.change_requested)],
+        ['unreachable', String(k.unreachable)],
+        ['opted_out', String(k.opted_out)],
+        ['attempts', String(k.attempts)],
+        ['minutes', String(k.minutes)],
+        ['attempts_per_confirmation', k.attempts_per_confirmation === null ? '—' : String(k.attempts_per_confirmation)],
+      ]
+    : [];
+  const names = (values: string[]) => [{ value: '', label: t('filter.all') }, ...values.map((value) => ({ value, label: value }))];
 
   const breakdown = (rows: Row[], title: string, help: string) => (
-    <Panel title={title}>
-      <p className="rm-muted">{help}</p>
-      <Table
-        empty={rows.length === 0 ? t('analytics.no_data') : undefined}
-        columns={[
-          { key: 'label', header: t('col.name') },
-          { key: 'due', header: <ColHelp label={t('kpi.due')} help={t('help.kpi.due')} /> },
-          { key: 'reach', header: <ColHelp label={t('kpi.reach_rate')} help={t('help.kpi.reach_rate')} /> },
-          { key: 'confirm', header: <ColHelp label={t('kpi.confirmation_rate')} help={t('help.kpi.confirmation_rate')} /> },
-          { key: 'cancelled', header: t('kpi.cancelled') },
-          { key: 'success', header: <ColHelp label={t('kpi.success_rate')} help={t('help.kpi.success_rate')} /> },
-        ]}
-        rows={rows.map((r) => ({
-          key: r.id,
-          label: r.label,
-          due: r.due,
-          reach: pct(r.reach_rate),
-          confirm: pct(r.confirmation_rate),
-          cancelled: r.cancelled,
-          success: `${pct(r.success_rate)} (${r.success}/${r.with_outcome})`,
-        }))}
-      />
-    </Panel>
+    <DataTable
+      title={
+        <>
+          {title} <HelpTip label={title} help={help} />
+        </>
+      }
+      label={title}
+      rows={rows}
+      rowKey={(row) => row.id}
+      empty={<EmptyState title={t('analytics.no_data')} />}
+      columns={[
+        { key: 'label', label: t('col.name'), render: (row) => row.label },
+        { key: 'due', label: t('kpi.due'), help: t('help.kpi.due'), align: 'end', render: (row) => row.due },
+        { key: 'reach', label: t('kpi.reach_rate'), help: t('help.kpi.reach_rate'), align: 'end', render: (row) => pct(row.reach_rate) },
+        { key: 'confirm', label: t('kpi.confirmation_rate'), help: t('help.kpi.confirmation_rate'), align: 'end', render: (row) => pct(row.confirmation_rate) },
+        { key: 'cancelled', label: t('kpi.cancelled'), align: 'end', render: (row) => row.cancelled },
+        { key: 'success', label: t('kpi.success_rate'), help: t('help.kpi.success_rate'), align: 'end', render: (row) => `${pct(row.success_rate)} (${row.success}/${row.with_outcome})` },
+      ]}
+    />
   );
 
   return (
     <Page
-      className="rm-page"
       title={t('analytics.title')}
       lede={t('analytics.lede')}
       actions={
-        <Button type="button" variant="secondary" viewOk disabled={busy || !report} onClick={exportCsv}>
+        <Button viewOk disabled={busy || !report} onClick={exportCsv}>
           {t('action.export_csv')}
         </Button>
       }
     >
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <div className="rm-toolbar">
-        <div className="rm-industries" role="group" aria-label={t('filter.range')}>
-          {(['7d', '30d', '90d', 'month', 'next7'] as Preset[]).map((p) => (
-            <Button
-              key={p}
-              type="button"
-              variant={preset === p ? 'primary' : 'pill'}
-              viewOk
-              onClick={() => {
-                setPreset(p);
-                setFilters({ ...filters, ...rangeFor(p) });
-              }}
-            >
-              {t(`preset.${p}`)}
-            </Button>
-          ))}
-        </div>
-        <label>
-          {t('filter.from')}
-          <input
-            type="date"
-            value={filters.from}
-            onChange={(e) => {
+      <ReportFrame
+        busy={busy}
+        range={
+          <RangeBar
+            presets={(['7d', '30d', '90d', 'month', 'next7'] as Preset[]).map((key) => ({ key, label: t(`preset.${key}`) }))}
+            value={preset}
+            onPick={(key) => {
+              setPreset(key as Preset);
+              setFilters({ ...filters, ...rangeFor(key as Preset) });
+            }}
+            from={filters.from}
+            to={filters.to}
+            onDates={(field, value) => {
               setPreset('');
-              setFilters({ ...filters, from: e.target.value });
+              setFilters({ ...filters, [field]: value });
             }}
           />
-        </label>
-        <label>
-          {t('filter.to')}
-          <input
-            type="date"
-            value={filters.to}
-            onChange={(e) => {
-              setPreset('');
-              setFilters({ ...filters, to: e.target.value });
-            }}
-          />
-        </label>
-        <label>
-          {t('filter.type')}
-          <select value={filters.type_id} onChange={(e) => setFilters({ ...filters, type_id: e.target.value })}>
-            <option value="">{t('filter.all')}</option>
-            {(report?.types ?? []).map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {(report?.providers.length ?? 0) > 0 ? (
-          <label>
-            {t('filter.provider')}
-            <select value={filters.provider} onChange={(e) => setFilters({ ...filters, provider: e.target.value })}>
-              <option value="">{t('filter.all')}</option>
-              {report?.providers.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        {(report?.locations.length ?? 0) > 0 ? (
-          <label>
-            {t('filter.location')}
-            <select value={filters.location} onChange={(e) => setFilters({ ...filters, location: e.target.value })}>
-              <option value="">{t('filter.all')}</option>
-              {report?.locations.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-      </div>
-
-      {busy && !report ? <Spinner block /> : null}
-      {report && k ? (
-        k.due === 0 ? (
-          <EmptyState title={t('analytics.empty')}>{t('analytics.empty_hint')}</EmptyState>
-        ) : (
-          <>
-            {report.truncated ? <Alert tone="warning">{t('analytics.truncated')}</Alert> : null}
-            <div className="rm-tiles">
-              {(
-                [
-                  ['due', String(k.due)],
-                  ['reach_rate', pct(k.reach_rate)],
-                  ['confirmation_rate', pct(k.confirmation_rate)],
-                  ['success_rate', pct(k.success_rate)],
-                  ['outcome_coverage', pct(k.outcome_coverage)],
-                  ['cancelled', String(k.cancelled)],
-                  ['change_requested', String(k.change_requested)],
-                  ['unreachable', String(k.unreachable)],
-                  ['opted_out', String(k.opted_out)],
-                  ['attempts', String(k.attempts)],
-                  ['minutes', String(k.minutes)],
-                  ['attempts_per_confirmation', k.attempts_per_confirmation === null ? '—' : String(k.attempts_per_confirmation)],
-                ] as [string, string][]
-              ).map(([key, value]) => (
-                <div key={key} className={`rm-tile${key === 'outcome_coverage' && (k.outcome_coverage ?? 100) < 80 ? ' rm-tile--warn' : ''}`}>
-                  <span className="rm-tile__label">
-                    <ColHelp label={t(`kpi.${key}`)} help={t(`help.kpi.${key}`)} />
-                  </span>
-                  <span className="rm-tile__value">{value}</span>
-                </div>
-              ))}
-            </div>
-            {k.outcome_coverage !== null && k.outcome_coverage < 80 ? <Alert tone="info">{t('analytics.coverage_low')}</Alert> : null}
-
-            <div className="rm-grid-2 rm-panel-gap">
-              <Panel title={t('analytics.funnel')}>
-                <div className="rm-bars">
-                  {report.funnel.map((f) => (
-                    <div key={f.step} className="rm-bar">
-                      <span>{t(`funnel.${f.step}`)}</span>
-                      <span className="rm-bar__track">
-                        <span className="rm-bar__fill" style={{ display: 'block', width: `${(100 * f.value) / maxFunnel}%` }} />
-                      </span>
-                      <span className="rm-bar__value">{f.value}</span>
-                    </div>
-                  ))}
-                </div>
-              </Panel>
-              <Panel title={t('analytics.success_by_response')}>
-                <p className="rm-muted">{t('analytics.success_by_response_help')}</p>
-                <div className="rm-bars">
-                  {report.success_by_response.map((g) => (
-                    <div key={g.group} className="rm-bar">
-                      <span>{t(`group.${g.group}`)}</span>
-                      <span className="rm-bar__track">
-                        <span className="rm-bar__fill" style={{ display: 'block', width: `${g.rate ?? 0}%` }} />
-                      </span>
-                      <span className="rm-bar__value">{pct(g.rate)}</span>
-                    </div>
-                  ))}
-                </div>
-              </Panel>
-            </div>
-
-            <Panel title={t('analytics.trend')}>
-              <div className="rm-legend">
-                {SEGMENTS.map((s) => (
-                  <span key={s}>
-                    <i className={`rm-trend__seg--${s}`} />
-                    {t(`segment.${s}`)}
-                  </span>
-                ))}
-              </div>
-              <div className="rm-trend" role="img" aria-label={t('analytics.trend')}>
-                {report.trend.map((d) => (
-                  <div key={d.day} className="rm-trend__col" title={`${d.day}: ${d.due}`}>
-                    {SEGMENTS.map((s) =>
-                      d[s] > 0 ? <div key={s} className={`rm-trend__seg--${s}`} style={{ height: `${(100 * d[s]) / maxTrend}%` }} /> : null,
-                    )}
-                  </div>
-                ))}
-              </div>
-            </Panel>
-
-            <div className="rm-grid-2 rm-panel-gap">
-              <Panel title={t('analytics.heatmap')}>
-                <p className="rm-muted">{t('analytics.heatmap_help')}</p>
-                <div className="rm-heat">
-                  <span />
-                  {HOURS.map((h) => (
-                    <span key={h} className="rm-heat__label">
-                      {h}
-                    </span>
-                  ))}
-                  {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-                    <div key={d} style={{ display: 'contents' }}>
-                      <span className="rm-heat__label">{t(`day.${d}`)}</span>
-                      {HOURS.map((h) => {
-                        const cell = heat.get(`${d}-${h}`);
-                        const rate = cell && cell.calls > 0 ? cell.reached / cell.calls : null;
-                        return (
-                          <span
-                            key={h}
-                            className="rm-heat__cell"
-                            title={cell ? t('analytics.heat_cell', { calls: cell.calls, reached: cell.reached }) : ''}
-                            style={{
-                              background:
-                                rate === null
-                                  ? 'var(--captain-color-chip)'
-                                  : `color-mix(in srgb, var(--captain-color-accent) ${Math.round(15 + rate * 85)}%, transparent)`,
-                            }}
-                          >
-                            {rate === null ? '' : Math.round(rate * 100)}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-              </Panel>
-              <Panel title={t('analytics.failures')}>
-                <p className="rm-muted">{t('analytics.failures_help')}</p>
-                <Table
-                  empty={report.failures.length === 0 ? t('analytics.no_failures') : undefined}
-                  columns={[
-                    { key: 'result', header: t('col.reason') },
-                    { key: 'count', header: t('col.count') },
-                  ]}
-                  rows={report.failures.map((f) => ({ key: f.result, result: resultLabel(t, f.result), count: f.count }))}
+        }
+        filters={
+          <FilterBar>
+            <FilterSelect
+              label={t('filter.type')}
+              value={filters.type_id}
+              onChange={(type_id) => setFilters({ ...filters, type_id })}
+              options={[{ value: '', label: t('filter.all') }, ...(report?.types ?? []).map((item) => ({ value: item.id, label: item.name }))]}
+            />
+            {report?.providers.length ? (
+              <FilterSelect label={t('filter.provider')} value={filters.provider} onChange={(provider) => setFilters({ ...filters, provider })} options={names(report.providers)} />
+            ) : null}
+            {report?.locations.length ? (
+              <FilterSelect label={t('filter.location')} value={filters.location} onChange={(location) => setFilters({ ...filters, location })} options={names(report.locations)} />
+            ) : null}
+          </FilterBar>
+        }
+        metrics={
+          k && k.due > 0
+            ? metrics.map(([key, value]) => (
+                <Metric
+                  key={key}
+                  label={t(`kpi.${key}`)}
+                  help={t(`help.kpi.${key}`)}
+                  value={value}
+                  tone={key === 'outcome_coverage' && (k.outcome_coverage ?? 100) < 80 ? 'warning' : 'neutral'}
                 />
-              </Panel>
-            </div>
-
-            {breakdown(report.by_type, t('analytics.by_type'), t('analytics.by_type_help'))}
-            {report.by_provider.length ? breakdown(report.by_provider, t('analytics.by_provider'), t('analytics.by_provider_help')) : null}
-            {report.by_location.length ? breakdown(report.by_location, t('analytics.by_location'), t('analytics.by_location_help')) : null}
-          </>
-        )
-      ) : null}
+              ))
+            : undefined
+        }
+        picture={
+          report && k && k.due > 0 ? (
+            <>
+              <ReportCard wide title={t('analytics.trend')} action={<Legend items={trend} />}>
+                <Chart label={t('analytics.trend')} days={days} series={trend} />
+              </ReportCard>
+              <ReportCard title={t('analytics.funnel')}>
+                <Ranking empty={t('analytics.no_data')} items={report.funnel.map((item) => ({ key: item.step, label: t(`funnel.${item.step}`), value: item.value }))} />
+              </ReportCard>
+              <ReportCard title={t('analytics.success_by_response')} help={t('analytics.success_by_response_help')}>
+                <Ranking
+                  empty={t('analytics.no_data')}
+                  items={report.success_by_response.map((item) => ({ key: item.group, label: t(`group.${item.group}`), value: item.rate ?? 0, text: pct(item.rate) }))}
+                />
+              </ReportCard>
+              <ReportCard title={t('analytics.heatmap')} help={t('analytics.heatmap_help')}>
+                <Heatmap
+                  label={t('analytics.heatmap')}
+                  hours={HOURS}
+                  rows={[1, 2, 3, 4, 5, 6, 7].map((day) => ({ key: String(day), label: t(`day.${day}`) }))}
+                  cell={(day, hour) => {
+                    const item = heat.get(`${day}-${hour}`);
+                    return item && item.calls > 0
+                      ? { share: item.reached / item.calls, title: t('analytics.heat_cell', { calls: item.calls, reached: item.reached }) }
+                      : { share: null };
+                  }}
+                />
+              </ReportCard>
+              <ReportCard title={t('analytics.failures')} help={t('analytics.failures_help')}>
+                <Ranking tone="bad" empty={t('analytics.no_failures')} items={report.failures.map((item) => ({ key: item.result, label: resultLabel(t, item.result), value: item.count }))} />
+              </ReportCard>
+            </>
+          ) : undefined
+        }
+      >
+        {busy && !report ? <Spinner block /> : null}
+        {report && k ? (
+          k.due === 0 ? (
+            <EmptyState title={t('analytics.empty')}>{t('analytics.empty_hint')}</EmptyState>
+          ) : (
+            <>
+              {report.truncated ? <Alert tone="warning">{t('analytics.truncated')}</Alert> : null}
+              {k.outcome_coverage !== null && k.outcome_coverage < 80 ? <Alert tone="info">{t('analytics.coverage_low')}</Alert> : null}
+              {breakdown(report.by_type, t('analytics.by_type'), t('analytics.by_type_help'))}
+              {report.by_provider.length ? breakdown(report.by_provider, t('analytics.by_provider'), t('analytics.by_provider_help')) : null}
+              {report.by_location.length ? breakdown(report.by_location, t('analytics.by_location'), t('analytics.by_location_help')) : null}
+            </>
+          )
+        ) : null}
+      </ReportFrame>
     </Page>
   );
 }

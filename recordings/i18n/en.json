@@ -170,5 +170,8 @@
   "toast.settings_saved": "Settings saved",
   "unit.days": "Days",
   "unit.weeks": "Weeks",
-  "unit.months": "Months"
+  "unit.months": "Months",
+  "filter.all": "All",
+  "count.selected": "{{n}} selected",
+  "action.select_row": "Select {{name}}"
 }

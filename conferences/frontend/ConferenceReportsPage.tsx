@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, AudioPlayer, Button, ColHelp, EmptyState, Page, Spinner, Table } from '@captaincore/ui';
+import { AudioPlayer, Button, CellTitle, DataTable, EmptyState, FilterBar, FilterSelect, Metric, Page, RangeBar, ReportFrame, Tabs } from '@captaincore/ui';
 import './conferences.css';
 
 export const routePath = '/conference-analytics';
@@ -141,9 +141,6 @@ export function ConferenceReportsPage() {
   const t = useT('conferences');
   const initial = presetRange('7d');
   const [template, setTemplate] = useState<TemplateId>('overview');
-  const [from, setFrom] = useState(initial.from);
-  const [to, setTo] = useState(initial.to);
-  const [roomId, setRoomId] = useState('');
   const [preset, setPreset] = useState<PresetKey | ''>('7d');
   const [applied, setApplied] = useState({ from: initial.from, to: initial.to, room_id: '' });
   const [report, setReport] = useState<Report | null>(null);
@@ -179,18 +176,6 @@ export function ConferenceReportsPage() {
     void load(applied);
   }, [applied, load]);
 
-  function apply(): void {
-    setApplied({ from, to, room_id: roomId });
-  }
-
-  function applyPreset(key: PresetKey): void {
-    const next = presetRange(key);
-    setFrom(next.from);
-    setTo(next.to);
-    setPreset(key);
-    setApplied({ from: next.from, to: next.to, room_id: roomId });
-  }
-
   function downloadCsv(): void {
     const rows = template === 'rooms' || template === 'overview'
       ? (report?.by_room ?? []).map((r) => [r.room_name, r.room_number, String(r.sessions), String(r.peak), String(r.participants), String(r.recorded)])
@@ -224,198 +209,104 @@ export function ConferenceReportsPage() {
     return items;
   }
 
-  const dirty = from !== applied.from || to !== applied.to || roomId !== applied.room_id;
   const kpis = report?.kpis;
+  const sessions = visibleSessions();
+  const rooms = report?.by_room ?? [];
+
+  function change(next: Partial<{ from: string; to: string; room_id: string }>, key: PresetKey | '' = preset): void {
+    setPreset(key);
+    setApplied((old) => ({ ...old, ...next }));
+  }
 
   return (
     <Page
-      className="ca-page"
       title={t('page.analytics_title')}
       lede={t('page.analytics_lede')}
       actions={
-        <div className="ca-export">
-          <Button type="button" variant="secondary" disabled={busy || !report} onClick={downloadCsv}>
-            {t('export.csv')}
-          </Button>
-        </div>
+        <Button viewOk disabled={busy || !report} onClick={downloadCsv}>
+          {t('export.csv')}
+        </Button>
       }
     >
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-
-      <div className="ca-templates" role="tablist" aria-label={t('tpl.label')}>
-        {TEMPLATES.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={template === id}
-            className={template === id ? 'is-active' : ''}
-            onClick={() => setTemplate(id)}
-          >
-            <strong>{t(`tpl.${id}`)}</strong>
-            <span>{t(`tpl.${id}.lede`)}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="ca-toolbar">
-        <div className="ca-presets" role="group" aria-label={t('filter.range')}>
-          {PRESETS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              className={preset === key ? 'is-active' : ''}
-              onClick={() => applyPreset(key)}
-            >
-              {t(`preset.${key}`)}
-            </button>
-          ))}
-        </div>
-        <label>
-          <span className="ca-filter-label">{t('filter.from')}</span>
-          <input
+      <Tabs
+        aria-label={t('tpl.label')}
+        tabs={TEMPLATES.map((id) => ({ id, label: t(`tpl.${id}`) }))}
+        current={template}
+        onChange={(id) => setTemplate(id as TemplateId)}
+      />
+      <ReportFrame
+        busy={busy}
+        range={
+          <RangeBar
+            presets={PRESETS.map((key) => ({ key, label: t(`preset.${key}`) }))}
+            value={preset}
+            onPick={(key) => change(presetRange(key as PresetKey), key as PresetKey)}
             type="datetime-local"
-            value={from}
-            onChange={(e) => {
-              setFrom(e.target.value);
-              setPreset('');
-            }}
+            from={applied.from}
+            to={applied.to}
+            onDates={(field, value) => change({ [field]: value }, '')}
           />
-        </label>
-        <label>
-          <span className="ca-filter-label">{t('filter.to')}</span>
-          <input
-            type="datetime-local"
-            value={to}
-            onChange={(e) => {
-              setTo(e.target.value);
-              setPreset('');
-            }}
-          />
-        </label>
-        <label>
-          <span className="ca-filter-label">{t('filter.room')}</span>
-          <select
-            value={roomId}
-            onChange={(e) => {
-              const next = e.target.value;
-              setRoomId(next);
-              setApplied({ from, to, room_id: next });
-            }}
-          >
-            <option value="">{t('filter.room.all')}</option>
-            {(report?.rooms ?? []).map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name} ({r.number})
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button type="button" disabled={busy} onClick={apply}>
-          {busy ? t('filter.applying') : t('filter.apply')}
-        </Button>
-      </div>
-      {dirty && !busy ? <p className="ca-pending">{t('filter.pending')}</p> : null}
-
-      <div className={`ca-body${busy ? ' is-loading' : ''}`}>
-        {busy ? (
-          <div className="ca-body__spinner">
-            <Spinner block />
-          </div>
-        ) : null}
-        <div className="ca-body__content">
-          {kpis ? (
-            <div className="ca-kpis">
-              <div>
-                <span className="ca-kpi-label">
-                  <ColHelp label={t('kpi.sessions')} help={t('help.kpi.sessions')} />
-                </span>
-                <strong>{kpis.sessions}</strong>
-              </div>
-              <div>
-                <span className="ca-kpi-label">
-                  <ColHelp label={t('kpi.open')} help={t('help.kpi.open')} />
-                </span>
-                <strong>{kpis.open}</strong>
-              </div>
-              <div>
-                <span className="ca-kpi-label">
-                  <ColHelp label={t('kpi.rooms')} help={t('help.kpi.rooms')} />
-                </span>
-                <strong>{kpis.rooms}</strong>
-              </div>
-              <div>
-                <span className="ca-kpi-label">
-                  <ColHelp label={t('kpi.peak')} help={t('help.kpi.peak')} />
-                </span>
-                <strong>{kpis.peak}</strong>
-              </div>
-              <div>
-                <span className="ca-kpi-label">
-                  <ColHelp label={t('kpi.participants')} help={t('help.kpi.participants')} />
-                </span>
-                <strong>{kpis.participants}</strong>
-              </div>
-              <div>
-                <span className="ca-kpi-label">
-                  <ColHelp label={t('kpi.recorded')} help={t('help.kpi.recorded')} />
-                </span>
-                <strong>{kpis.recorded}</strong>
-              </div>
-            </div>
-          ) : null}
-
-          {template === 'overview' || template === 'rooms' ? (
-            (report?.by_room.length ?? 0) === 0 ? (
-              <EmptyState title={t('report.empty')}>{t('report.empty_hint')}</EmptyState>
-            ) : (
-              <Table
-                columns={[
-                  { key: 'room', header: t('col.name') },
-                  { key: 'number', header: t('col.number') },
-                  { key: 'sessions', header: t('col.sessions') },
-                  { key: 'peak', header: t('col.peak') },
-                  { key: 'people', header: t('col.people') },
-                  { key: 'mix', header: t('col.recorded') },
-                ]}
-                rows={(report?.by_room ?? []).map((r) => ({
-                  key: String(r.room_id ?? r.room_number),
-                  room: r.room_name,
-                  number: r.room_number,
-                  sessions: r.sessions,
-                  peak: r.peak,
-                  people: r.participants,
-                  mix: r.recorded,
-                }))}
-              />
-            )
-          ) : (visibleSessions().length === 0 ? (
-            <EmptyState title={t('report.empty')}>{t('report.empty_hint')}</EmptyState>
-          ) : (
-            <Table
-              columns={[
-                { key: 'when', header: t('col.when') },
-                { key: 'ended', header: t('col.ended') },
-                { key: 'room', header: t('col.name') },
-                { key: 'dur', header: t('col.duration') },
-                { key: 'peak', header: t('col.peak') },
-                { key: 'people', header: t('col.people') },
-                { key: 'mix', header: t('col.mix') },
+        }
+        filters={
+          <FilterBar>
+            <FilterSelect
+              label={t('filter.room')}
+              value={applied.room_id}
+              onChange={(room_id) => change({ room_id })}
+              options={[
+                { value: '', label: t('filter.room.all') },
+                ...(report?.rooms ?? []).map((room) => ({ value: room.id, label: `${room.name} (${room.number})` })),
               ]}
-              rows={visibleSessions().map((s) => ({
-                key: s.id,
-                when: fmtWhen(s.started_at),
-                ended: s.open ? t('status.open') : fmtWhen(s.ended_at),
-                room: `${s.room_name} (${s.room_number})`,
-                dur: fmtDur(s.duration_seconds),
-                peak: s.peak,
-                people: s.participants,
-                mix: s.has_mix && s.stream_url ? <AudioPlayer fetchUrl={s.stream_url} /> : t('mix.no'),
-              }))}
             />
-          ))}
-        </div>
-      </div>
+          </FilterBar>
+        }
+        metrics={
+          kpis
+            ? (['sessions', 'open', 'rooms', 'peak', 'participants', 'recorded'] as const).map((key) => (
+                <Metric key={key} label={t(`kpi.${key}`)} help={t(`help.kpi.${key}`)} value={kpis[key]} />
+              ))
+            : undefined
+        }
+      >
+        {template === 'overview' || template === 'rooms' ? (
+          <DataTable
+            label={t('tpl.rooms')}
+            loading={busy}
+            error={error || undefined}
+            onRetry={() => void load(applied)}
+            rows={rooms}
+            rowKey={(row) => String(row.room_id ?? row.room_number)}
+            empty={<EmptyState title={t('report.empty')}>{t('report.empty_hint')}</EmptyState>}
+            columns={[
+              { key: 'room', label: t('col.name'), render: (row) => <CellTitle>{row.room_name}</CellTitle> },
+              { key: 'number', label: t('col.number'), render: (row) => row.room_number },
+              { key: 'sessions', label: t('col.sessions'), align: 'end', render: (row) => row.sessions },
+              { key: 'peak', label: t('col.peak'), align: 'end', render: (row) => row.peak },
+              { key: 'people', label: t('col.people'), align: 'end', render: (row) => row.participants },
+              { key: 'mix', label: t('col.recorded'), align: 'end', render: (row) => row.recorded },
+            ]}
+          />
+        ) : (
+          <DataTable
+            label={t('tpl.sessions')}
+            loading={busy}
+            error={error || undefined}
+            onRetry={() => void load(applied)}
+            rows={sessions}
+            rowKey={(row) => row.id}
+            empty={<EmptyState title={t('report.empty')}>{t('report.empty_hint')}</EmptyState>}
+            columns={[
+              { key: 'when', label: t('col.when'), render: (row) => fmtWhen(row.started_at) },
+              { key: 'ended', label: t('col.ended'), render: (row) => (row.open ? <span className="ax-status is-ok">{t('status.open')}</span> : fmtWhen(row.ended_at)) },
+              { key: 'room', label: t('col.name'), render: (row) => `${row.room_name} (${row.room_number})` },
+              { key: 'dur', label: t('col.duration'), align: 'end', render: (row) => fmtDur(row.duration_seconds) },
+              { key: 'peak', label: t('col.peak'), align: 'end', render: (row) => row.peak },
+              { key: 'people', label: t('col.people'), align: 'end', render: (row) => row.participants },
+              { key: 'mix', label: t('col.mix'), render: (row) => (row.has_mix && row.stream_url ? <AudioPlayer fetchUrl={row.stream_url} /> : t('mix.no')) },
+            ]}
+          />
+        )}
+      </ReportFrame>
     </Page>
   );
 }

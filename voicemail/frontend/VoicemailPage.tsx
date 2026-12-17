@@ -1,7 +1,38 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, axFetch } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, AudioPlayer, Button, Confirm, EmptyState, Field, Fields, Page, Pagination, Panel, PanelGrid, RichTextEditor, TabPanel, Table, Tabs, Toggle, htmlToPlain, toEditorHtml, useToast, type RichTextEditorHandle } from '@captaincore/ui';
+import {
+  Alert,
+  AudioPlayer,
+  Button,
+  CellSub,
+  CellTitle,
+  Confirm,
+  DataTable,
+  EmptyState,
+  Field,
+  Fields,
+  FilterBar,
+  FilterInput,
+  FilterSelect,
+  Metric,
+  Page,
+  Panel,
+  PanelGrid,
+  RangeBar,
+  ReportFrame,
+  RichTextEditor,
+  SearchBox,
+  TabPanel,
+  Tabs,
+  Toggle,
+  htmlToPlain,
+  toEditorHtml,
+  useToast,
+  type DataColumn,
+  type FilterChip,
+  type RichTextEditorHandle,
+} from '@captaincore/ui';
 import './voicemail.css';
 
 export const routePath = '/voicemail';
@@ -134,60 +165,6 @@ function fmtSec(ms: number): string {
 
 type SortKey = 'when' | 'len' | 'size';
 
-function IconDownload() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
-      <path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v8.6l2.3-2.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L11 12.6V4a1 1 0 0 1 1-1Zm-7 14a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z" />
-    </svg>
-  );
-}
-
-function IconTrash() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
-      <path fill="currentColor" d="M9 3a1 1 0 0 0-1 1v1H5a1 1 0 0 0 0 2h1v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7h1a1 1 0 1 0 0-2h-3V4a1 1 0 0 0-1-1H9Zm2 2h2v1h-2V5Zm-2 4a1 1 0 0 1 1 1v7a1 1 0 1 1-2 0v-7a1 1 0 0 1 1-1Zm6 0a1 1 0 0 1 1 1v7a1 1 0 1 1-2 0v-7a1 1 0 0 1 1-1Z" />
-    </svg>
-  );
-}
-
-function sortHint(t: (k: string) => string, col: SortKey, dir: 'asc' | 'desc'): string {
-  if (col === 'when') return dir === 'desc' ? t('sort.newest') : t('sort.oldest');
-  if (col === 'len') return dir === 'desc' ? t('sort.longest') : t('sort.shortest');
-  return dir === 'desc' ? t('sort.largest') : t('sort.smallest');
-}
-
-function SortHead({
-  label,
-  col,
-  sort,
-  dir,
-  onSort,
-  t,
-}: {
-  label: string;
-  col: SortKey;
-  sort: SortKey;
-  dir: 'asc' | 'desc';
-  onSort: (col: SortKey) => void;
-  t: (k: string) => string;
-}) {
-  const active = sort === col;
-  return (
-    <button
-      type="button"
-      className={`vm-sort${active ? ' is-active' : ''}`}
-      title={sortHint(t, col, active ? dir : 'desc')}
-      aria-label={`${label}. ${sortHint(t, col, active ? dir : 'desc')}`}
-      onClick={() => onSort(col)}
-    >
-      {label}
-      <span className="vm-sort__mark" aria-hidden>
-        {active ? (dir === 'asc' ? '↑' : '↓') : '↕'}
-      </span>
-    </button>
-  );
-}
-
 type Message = {
   id: string;
   mailbox_id: string;
@@ -262,7 +239,6 @@ export function VoicemailPage() {
 function MessagesPanel() {
   const t = useT('voicemail');
   const toast = useToast();
-  const [draft, setDraft] = useState<Filters>(defaultFilters);
   const [applied, setApplied] = useState<Filters>(defaultFilters);
   const [preset, setPreset] = useState<PresetKey | ''>('7d');
   const [page, setPage] = useState(1);
@@ -316,9 +292,8 @@ function MessagesPanel() {
     void load();
   }, [load]);
 
-  function applyFilters(next: Partial<Filters>, nextPreset: PresetKey | '', from?: Filters): void {
-    const merged = { ...(from ?? draft), ...next };
-    setDraft(merged);
+  function applyFilters(next: Partial<Filters>, nextPreset: PresetKey | ''): void {
+    const merged = { ...applied, ...next };
     setApplied(merged);
     setPreset(nextPreset);
     setPage(1);
@@ -330,21 +305,11 @@ function MessagesPanel() {
   }
 
   function applyFolder(folder: string): void {
-    applyFilters({ folder: applied.folder === folder ? 'all' : folder }, preset, applied);
+    applyFilters({ folder: applied.folder === folder ? 'all' : folder }, preset);
   }
 
   function applyEmailFailed(): void {
-    applyFilters({ email_status: applied.email_status === 'failed' ? '' : 'failed' }, preset, applied);
-  }
-
-  function applySort(col: SortKey): void {
-    if (sort === col) {
-      setDir((d) => (d === 'desc' ? 'asc' : 'desc'));
-    } else {
-      setSort(col);
-      setDir('desc');
-    }
-    setPage(1);
+    applyFilters({ email_status: applied.email_status === 'failed' ? '' : 'failed' }, preset);
   }
 
   async function download(row: ReportRow) {
@@ -408,258 +373,169 @@ function MessagesPanel() {
   const win = summary.window;
   const storage = summary.storage;
 
-  return (
-    <section className={`vm-reports${loading ? ' is-loading' : ''}`}>
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      <form
-        className="vm-reports__toolbar"
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          applyFilters({}, '');
-        }}
-      >
-        <div className="vm-reports__top">
-          <div className="vm-reports__presets" role="group" aria-label={t('aria.date_range')}>
-            {PRESETS.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                className={`vm-chip${preset === p.key ? ' is-active' : ''}`}
-                onClick={() => applyPreset(p.key)}
-              >
-                {t(p.labelKey)}
-              </button>
-            ))}
-          </div>
-          <div className="vm-reports__actions">
-            <Button type="submit">{t('action.apply')}</Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                const next = defaultFilters();
-                setDraft(next);
-                applyFilters(next, '7d');
-              }}
-            >
-              {t('action.reset')}
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => void exportCsv()}>
-              {t('action.export')}
-            </Button>
-          </div>
-        </div>
-        <div className="vm-reports__fields">
-          <label>
-            <span>{t('filter.from')}</span>
-            <input type="datetime-local" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
-          </label>
-          <label>
-            <span>{t('filter.to')}</span>
-            <input type="datetime-local" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
-          </label>
-          <label>
-            <span>{t('filter.mailbox')}</span>
-            <input
-              value={draft.mailbox}
-              onChange={(e) => setDraft({ ...draft, mailbox: e.target.value.replace(/\s+/g, '') })}
-              placeholder={t('filter.mailbox_ph')}
-              inputMode="numeric"
-              autoComplete="off"
-            />
-          </label>
-          <label>
-            <span>{t('filter.search')}</span>
-            <input
-              value={draft.q}
-              onChange={(e) => setDraft({ ...draft, q: e.target.value })}
-              placeholder={t('filter.search_ph')}
-            />
-          </label>
-          <label>
-            <span>{t('filter.min_seconds')}</span>
-            <input
-              type="number"
-              min={0}
-              value={draft.min_seconds}
-              onChange={(e) => setDraft({ ...draft, min_seconds: e.target.value })}
-            />
-          </label>
-          <label>
-            <span>{t('filter.email')}</span>
-            <select value={draft.email_status} onChange={(e) => setDraft({ ...draft, email_status: e.target.value })}>
-              <option value="">{t('filter.email_all')}</option>
-              <option value="sent">{t('filter.email_sent')}</option>
-              <option value="failed">{t('filter.email_failed')}</option>
-              <option value="skipped">{t('filter.email_skipped')}</option>
-            </select>
-          </label>
-        </div>
-      </form>
-
-      <div className="vm-reports__kpis">
-        <div className="vm-kpi">
-          <span className="vm-kpi__label">{t('kpi.storage')}</span>
-          <strong className="vm-kpi__value">{fmtBytes(storage.bytes)}</strong>
-          <span className="vm-kpi__hint">
-            {t('kpi.storage_hint', { n: String(storage.mailboxes), cap: fmtBytes(storage.max_bytes) })}
-          </span>
-        </div>
-        <button
-          type="button"
-          className={`vm-kpi vm-kpi--btn${applied.folder === 'all' && applied.email_status === '' ? ' is-active' : ''}`}
-          onClick={() => applyFilters({ folder: 'all', email_status: '' }, preset, applied)}
-        >
-          <span className="vm-kpi__label">{t('kpi.messages')}</span>
-          <strong className="vm-kpi__value">{win.messages}</strong>
-          <span className="vm-kpi__hint">{fmtSec(win.duration_ms)}</span>
-        </button>
-        <button
-          type="button"
-          className={`vm-kpi vm-kpi--btn${applied.folder === 'inbox' ? ' is-active' : ''}`}
-          onClick={() => applyFolder('inbox')}
-        >
-          <span className="vm-kpi__label">{t('kpi.new')}</span>
-          <strong className="vm-kpi__value">{win.new}</strong>
-        </button>
-        <button
-          type="button"
-          className={`vm-kpi vm-kpi--btn${applied.folder === 'old' ? ' is-active' : ''}`}
-          onClick={() => applyFolder('old')}
-        >
-          <span className="vm-kpi__label">{t('kpi.old')}</span>
-          <strong className="vm-kpi__value">{win.old}</strong>
-        </button>
-        <button
-          type="button"
-          className={`vm-kpi vm-kpi--btn${applied.email_status === 'failed' ? ' is-active' : ''}`}
-          onClick={applyEmailFailed}
-        >
-          <span className="vm-kpi__label">{t('kpi.email_failed')}</span>
-          <strong className="vm-kpi__value">{win.email_failed}</strong>
-        </button>
-      </div>
-
-      <div className="vm-list-head">
-        <h2>{t('list.title')}</h2>
-        <div className="vm-list-head__tools">
-          <Button type="button" variant="danger" disabled={picked.length === 0 || busy === 'bulk'} onClick={() => setPendingIds(picked)}>
-            {t('action.delete_selected')}
-          </Button>
-          <label className="vm-page-size">
-            <span>{t('filter.per_page')}</span>
-            <select
-              value={perPage}
-              onChange={(e) => {
-                setPerPage(Number(e.target.value));
-                setPage(1);
-              }}
-            >
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </select>
-          </label>
-        </div>
-      </div>
-      {rows.length === 0 && !error ? (
-        <EmptyState title={t('report.empty')}>{t('report.empty_hint')}</EmptyState>
-      ) : (
-        <Table
-          className="ax-table-compact"
-          columns={[
-            {
-              key: 'pick',
-              className: 'ax-col-check',
-              header: (
-                <input
-                  type="checkbox"
-                  checked={rows.length > 0 && picked.length === rows.length}
-                  ref={(el) => {
-                    if (el) el.indeterminate = picked.length > 0 && picked.length < rows.length;
-                  }}
-                  onChange={(e) => togglePickAll(e.target.checked)}
-                  aria-label={t('action.select_all')}
-                />
-              ),
-            },
-            {
-              key: 'when',
-              header: <SortHead label={t('col.when')} col="when" sort={sort} dir={dir} onSort={applySort} t={t} />,
-            },
-            { key: 'mailbox', header: t('col.mailbox') },
-            { key: 'from', header: t('col.from') },
-            {
-              key: 'len',
-              header: <SortHead label={t('col.duration')} col="len" sort={sort} dir={dir} onSort={applySort} t={t} />,
-            },
-            {
-              key: 'size',
-              header: <SortHead label={t('col.size')} col="size" sort={sort} dir={dir} onSort={applySort} t={t} />,
-            },
-            { key: 'play', header: t('col.play'), className: 'vm-col-play' },
-            { key: 'actions', header: t('col.actions'), className: 'vm-col-actions' },
-          ]}
-          rows={rows.map((row) => ({
-            key: row.id,
-            pick: (
-              <input
-                type="checkbox"
-                checked={picked.includes(row.id)}
-                onChange={(e) => togglePick(row.id, e.target.checked)}
-                aria-label={row.id}
-              />
-            ),
-            when: fmtWhen(row.received_at),
-            mailbox: row.extension_name
-              ? `${row.extension_number ?? ''} ${row.extension_name}`.trim()
-              : row.extension_number || '—',
-            from: (
-              <span>
-                {row.caller_name || row.caller_id || t('caller.unknown')}
-                {row.caller_name && row.caller_id ? <code className="vm-cid">{row.caller_id}</code> : null}
-              </span>
-            ),
-            len: fmtSec(row.duration_ms),
-            size: fmtBytes(row.bytes ?? 0),
-            play: (
-              <AudioPlayer className="vm-player" fetchUrl={row.audio_url} durationMs={row.duration_ms} />
-            ),
-            actions: (
-              <div className="ax-row-actions">
-                <button
-                  type="button"
-                  className="vm-icon-btn"
-                  disabled={busy === row.id}
-                  title={t('action.download')}
-                  aria-label={t('action.download')}
-                  onClick={() => void download(row)}
-                >
-                  <IconDownload />
-                </button>
-                <button
-                  type="button"
-                  className="vm-icon-btn vm-icon-btn--danger"
-                  disabled={busy === row.id}
-                  title={t('action.delete')}
-                  aria-label={t('action.delete')}
-                  onClick={() => setPendingIds([row.id])}
-                >
-                  <IconTrash />
-                </button>
-              </div>
-            ),
-          }))}
+  const filterChips: FilterChip[] =
+    applied.folder === 'inbox' || applied.folder === 'old'
+      ? [{ key: 'folder', label: t(applied.folder === 'inbox' ? 'kpi.new' : 'kpi.old'), onClear: () => applyFilters({ folder: 'all' }, preset) }]
+      : [];
+  const columns: DataColumn<ReportRow>[] = [
+    {
+      key: 'pick',
+      label: t('action.select_all'),
+      className: 'ax-col-check',
+      head: (
+        <input
+          type="checkbox"
+          checked={rows.length > 0 && picked.length === rows.length}
+          ref={(el) => {
+            if (el) el.indeterminate = picked.length > 0 && picked.length < rows.length;
+          }}
+          onChange={(event) => togglePickAll(event.target.checked)}
+          aria-label={t('action.select_all')}
         />
-      )}
-      <Pagination
-        page={page}
-        pageCount={pageCount ?? undefined}
-        hasMore={hasMore}
-        total={total}
-        perPage={perPage}
-        onPage={setPage}
-      />
+      ),
+      render: (row) => (
+        <input
+          type="checkbox"
+          checked={picked.includes(row.id)}
+          onChange={(event) => togglePick(row.id, event.target.checked)}
+          aria-label={t('action.select_row', { name: row.caller_name || row.caller_id || fmtWhen(row.received_at) })}
+        />
+      ),
+    },
+    { key: 'when', label: t('col.when'), sort: 'when', render: (row) => fmtWhen(row.received_at) },
+    {
+      key: 'mailbox',
+      label: t('col.mailbox'),
+      render: (row) => (row.extension_name ? `${row.extension_number ?? ''} ${row.extension_name}`.trim() : row.extension_number || '—'),
+    },
+    {
+      key: 'from',
+      label: t('col.from'),
+      render: (row) => (
+        <>
+          <CellTitle>{row.caller_name || row.caller_id || t('caller.unknown')}</CellTitle>
+          {row.caller_name && row.caller_id ? <CellSub>{row.caller_id}</CellSub> : null}
+        </>
+      ),
+    },
+    { key: 'len', label: t('col.duration'), sort: 'len', align: 'end', render: (row) => fmtSec(row.duration_ms) },
+    { key: 'size', label: t('col.size'), sort: 'size', align: 'end', render: (row) => fmtBytes(row.bytes ?? 0) },
+    { key: 'play', label: t('col.play'), render: (row) => <AudioPlayer fetchUrl={row.audio_url} durationMs={row.duration_ms} /> },
+    {
+      key: 'actions',
+      label: t('col.actions'),
+      hideLabel: true,
+      align: 'end',
+      render: (row) => (
+        <div className="ax-row-actions">
+          <Button variant="ghost" viewOk disabled={busy === row.id} onClick={() => void download(row)}>
+            {t('action.download')}
+          </Button>
+          <Button variant="danger" disabled={busy === row.id} onClick={() => setPendingIds([row.id])}>
+            {t('action.delete')}
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <ReportFrame
+        busy={loading}
+        range={
+          <RangeBar
+            presets={PRESETS.map((item) => ({ key: item.key, label: t(item.labelKey) }))}
+            value={preset}
+            onPick={(key) => applyPreset(key as PresetKey)}
+            type="datetime-local"
+            from={applied.from}
+            to={applied.to}
+            onDates={(field, value) => applyFilters({ [field]: value }, '')}
+          />
+        }
+        filters={
+          <FilterBar
+            search={<SearchBox label={t('filter.search_ph')} value={applied.q} onSearch={(q) => applyFilters({ q }, preset)} />}
+            chips={filterChips}
+            action={
+              <Button viewOk onClick={() => void exportCsv()}>
+                {t('action.export')}
+              </Button>
+            }
+          >
+            <FilterInput numeric label={t('filter.mailbox')} value={applied.mailbox} onChange={(mailbox) => applyFilters({ mailbox }, preset)} />
+            <FilterSelect
+              label={t('filter.email')}
+              value={applied.email_status}
+              onChange={(email_status) => applyFilters({ email_status }, preset)}
+              options={[
+                { value: '', label: t('filter.email_all') },
+                { value: 'sent', label: t('filter.email_sent') },
+                { value: 'failed', label: t('filter.email_failed') },
+                { value: 'skipped', label: t('filter.email_skipped') },
+              ]}
+            />
+            <FilterInput numeric label={t('filter.min_seconds')} value={applied.min_seconds} onChange={(min_seconds) => applyFilters({ min_seconds }, preset)} />
+          </FilterBar>
+        }
+        metrics={
+          <>
+            <Metric
+              label={t('kpi.storage')}
+              value={fmtBytes(storage.bytes)}
+              note={t('kpi.storage_hint', { n: String(storage.mailboxes), cap: fmtBytes(storage.max_bytes) })}
+            />
+            <Metric label={t('kpi.messages')} value={win.messages.toLocaleString()} note={fmtSec(win.duration_ms)} onClick={() => applyFilters({ folder: 'all', email_status: '' }, preset)} />
+            <Metric label={t('kpi.new')} value={win.new.toLocaleString()} pressed={applied.folder === 'inbox'} onClick={() => applyFolder('inbox')} />
+            <Metric label={t('kpi.old')} value={win.old.toLocaleString()} pressed={applied.folder === 'old'} onClick={() => applyFolder('old')} />
+            <Metric
+              label={t('kpi.email_failed')}
+              value={win.email_failed.toLocaleString()}
+              tone={win.email_failed > 0 ? 'danger' : 'neutral'}
+              pressed={applied.email_status === 'failed'}
+              onClick={applyEmailFailed}
+            />
+          </>
+        }
+      >
+        <DataTable
+          label={t('list.title')}
+          loading={loading}
+          error={error ?? undefined}
+          onRetry={() => void load()}
+          rows={rows}
+          rowKey={(row) => row.id}
+          columns={columns}
+          sort={{ by: sort, dir }}
+          onSort={(next) => {
+            setSort(next.by as SortKey);
+            setDir(next.dir);
+            setPage(1);
+          }}
+          page={page}
+          pageCount={pageCount ?? undefined}
+          hasMore={hasMore}
+          total={total}
+          perPage={perPage}
+          onPage={setPage}
+          onPerPage={(size) => {
+            setPerPage(size);
+            setPage(1);
+          }}
+          empty={<EmptyState title={t('report.empty')}>{t('report.empty_hint')}</EmptyState>}
+          tools={
+            picked.length > 0 ? (
+              <div className="ax-bulkbar">
+                <span>{t('count.selected', { n: picked.length })}</span>
+                <Button variant="danger" disabled={busy === 'bulk'} onClick={() => setPendingIds(picked)}>
+                  {t('action.delete_selected')}
+                </Button>
+              </div>
+            ) : undefined
+          }
+        />
+      </ReportFrame>
       {pendingIds && pendingIds.length > 0 ? (
         <Confirm
           title={pendingIds.length === 1 ? t('confirm.delete_title') : t('confirm.delete_bulk_title')}
@@ -678,7 +554,7 @@ function MessagesPanel() {
           }}
         />
       ) : null}
-    </section>
+    </>
   );
 }
 
@@ -729,7 +605,7 @@ function SettingsPanel() {
   async function load() {
     const st = await api('GET', '/api/v1/voicemail/settings');
     if (!st.ok) {
-      setError('Select a tenant to manage voicemail settings');
+      setError(t('error.select_tenant'));
       setSettings(EMPTY_SETTINGS);
       return;
     }

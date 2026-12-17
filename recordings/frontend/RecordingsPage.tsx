@@ -4,6 +4,15 @@ import { useT } from '@captaincore/i18n';
 import {
   Alert,
   AudioPlayer,
+  DataTable,
+  FilterBar,
+  FilterInput,
+  FilterSelect,
+  Metric,
+  RangeBar,
+  ReportFrame,
+  SearchBox,
+  type DataColumn,
   TranscriptPanel,
   Button,
   Confirm,
@@ -11,7 +20,6 @@ import {
   Field,
   Fields,
   Page,
-  Pagination,
   Table,
   Tabs,
   Toggle,
@@ -239,60 +247,6 @@ function fmtBytes(n: number): string {
 
 type SortKey = 'when' | 'len' | 'size';
 
-function IconDownload() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
-      <path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v8.6l2.3-2.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L11 12.6V4a1 1 0 0 1 1-1Zm-7 14a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z" />
-    </svg>
-  );
-}
-
-function IconTrash() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
-      <path fill="currentColor" d="M9 3a1 1 0 0 0-1 1v1H5a1 1 0 0 0 0 2h1v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7h1a1 1 0 1 0 0-2h-3V4a1 1 0 0 0-1-1H9Zm2 2h2v1h-2V5Zm-2 4a1 1 0 0 1 1 1v7a1 1 0 1 1-2 0v-7a1 1 0 0 1 1-1Zm6 0a1 1 0 0 1 1 1v7a1 1 0 1 1-2 0v-7a1 1 0 0 1 1-1Z" />
-    </svg>
-  );
-}
-
-function sortHint(t: (k: string) => string, col: SortKey, dir: 'asc' | 'desc'): string {
-  if (col === 'when') return dir === 'desc' ? t('sort.newest') : t('sort.oldest');
-  if (col === 'len') return dir === 'desc' ? t('sort.longest') : t('sort.shortest');
-  return dir === 'desc' ? t('sort.largest') : t('sort.smallest');
-}
-
-function SortHead({
-  label,
-  col,
-  sort,
-  dir,
-  onSort,
-  t,
-}: {
-  label: string;
-  col: SortKey;
-  sort: SortKey;
-  dir: 'asc' | 'desc';
-  onSort: (col: SortKey) => void;
-  t: (k: string) => string;
-}) {
-  const active = sort === col;
-  return (
-    <button
-      type="button"
-      className={`rec-sort${active ? ' is-active' : ''}`}
-      title={sortHint(t, col, active ? dir : 'desc')}
-      aria-label={`${label}. ${sortHint(t, col, active ? dir : 'desc')}`}
-      onClick={() => onSort(col)}
-    >
-      {label}
-      <span className="rec-sort__mark" aria-hidden>
-        {active ? (dir === 'asc' ? '↑' : '↓') : '↕'}
-      </span>
-    </button>
-  );
-}
-
 function fmtWhen(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -328,7 +282,6 @@ export function RecordingsPage() {
   const [tab, setTab] = useState('report');
   const [canAdmin, setCanAdmin] = useState(false);
   const [error, setError] = useState('');
-  const [draft, setDraft] = useState<Filters>(defaultFilters);
   const [applied, setApplied] = useState<Filters>(defaultFilters);
   const [preset, setPreset] = useState<PresetKey | ''>('7d');
   const [page, setPage] = useState(1);
@@ -449,8 +402,7 @@ export function RecordingsPage() {
   }, [applied, page, loadReport]);
 
   function applyFilters(next?: Partial<Filters>, nextPreset: PresetKey | '' = ''): void {
-    const merged = { ...draft, ...next };
-    setDraft(merged);
+    const merged = { ...applied, ...next };
     setApplied(merged);
     setPreset(nextPreset);
     setPage(1);
@@ -463,16 +415,6 @@ export function RecordingsPage() {
 
   function applyDirection(next: 'inbound' | 'outbound' | 'internal'): void {
     applyFilters({ direction: applied.direction === next ? '' : next }, preset);
-  }
-
-  function applySort(col: SortKey): void {
-    if (sort === col) {
-      setDir((d) => (d === 'desc' ? 'asc' : 'desc'));
-    } else {
-      setSort(col);
-      setDir('desc');
-    }
-    setPage(1);
   }
 
   async function reloadAll(): Promise<void> {
@@ -572,238 +514,155 @@ export function RecordingsPage() {
   const storage = summary.storage;
   const win = summary.window;
 
+  const columns: DataColumn<ReportRow>[] = [
+    { key: 'when', label: t('col.when'), sort: 'when', render: (row) => fmtWhen(row.start_at) },
+    { key: 'from', label: t('col.from'), render: (row) => row.source || '—' },
+    { key: 'to', label: t('col.to'), render: (row) => row.destination || '—' },
+    { key: 'direction', label: t('col.direction'), render: (row) => t(`dir.${row.direction || 'unknown'}`) },
+    { key: 'talk', label: t('col.talk'), sort: 'len', align: 'end', render: (row) => fmtSec(row.billsec) },
+    { key: 'size', label: t('col.size'), sort: 'size', align: 'end', render: (row) => fmtBytes(row.bytes) },
+    {
+      key: 'play',
+      label: t('col.play'),
+      render: (row) =>
+        recordingPlayable(row) ? (
+          <div>
+            <AudioPlayer fetchUrl={row.stream_url} durationMs={row.billsec * 1000} />
+            <TranscriptPanel sourceType="call_recording" sourceId={row.linkedid} />
+          </div>
+        ) : (
+          <span className="ax-metric__note">{t(recordingPlayLabelKey(row))}</span>
+        ),
+    },
+    {
+      key: 'actions',
+      label: t('col.actions'),
+      hideLabel: true,
+      align: 'end',
+      render: (row) => (
+        <div className="ax-row-actions">
+          {recordingPlayable(row) ? (
+            <Button variant="ghost" viewOk onClick={() => void downloadRow(row.download_url, `${row.linkedid}.wav`)}>
+              {t('action.download')}
+            </Button>
+          ) : null}
+          {canAdmin ? (
+            <Button variant="danger" onClick={() => setPendingIds([row.linkedid])}>
+              {t('action.delete')}
+            </Button>
+          ) : null}
+        </div>
+      ),
+    },
+  ];
+  if (canAdmin) {
+    columns.unshift({
+      key: 'pick',
+      label: t('action.select_all'),
+      className: 'ax-col-check',
+      head: (
+        <input
+          type="checkbox"
+          checked={report.items.length > 0 && picked.length === report.items.length}
+          ref={(el) => {
+            if (el) el.indeterminate = picked.length > 0 && picked.length < report.items.length;
+          }}
+          onChange={(event) => setPicked(event.target.checked ? report.items.map((row) => row.linkedid) : [])}
+          aria-label={t('action.select_all')}
+        />
+      ),
+      render: (row) => (
+        <input
+          type="checkbox"
+          checked={picked.includes(row.linkedid)}
+          onChange={(event) => setPicked((prev) => (event.target.checked ? [...prev, row.linkedid] : prev.filter((id) => id !== row.linkedid)))}
+          aria-label={t('action.select_row', { name: row.source || fmtWhen(row.start_at) })}
+        />
+      ),
+    });
+  }
+
   return (
-    <Page title={t('page.title')} loading={loading}>
+    <Page title={t('page.title')} lede={t('page.lede')} loading={loading}>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <Tabs tabs={tabs} current={tab} onChange={setTab} />
 
       {tab === 'report' ? (
-        <section className={`rec-reports${busy ? ' is-loading' : ''}`}>
-          <div className="rec-reports__toolbar">
-            <div className="rec-reports__top">
-              <div className="rec-reports__presets" role="group" aria-label={t('aria.date_range')}>
-                {PRESETS.map((p) => (
-                  <button
-                    key={p.key}
-                    type="button"
-                    className={`rec-chip${preset === p.key ? ' is-active' : ''}`}
-                    onClick={() => applyPreset(p.key)}
-                  >
-                    {t(p.labelKey)}
-                  </button>
-                ))}
-              </div>
-              <div className="rec-reports__actions">
-                <Button type="button" onClick={() => applyFilters({}, '')}>
-                  {t('action.apply')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    const next = defaultFilters();
-                    setDraft(next);
-                    applyFilters(next, '7d');
-                  }}
-                >
-                  {t('action.reset')}
-                </Button>
-                <Button type="button" variant="secondary" onClick={() => void downloadRow(`/api/v1/recordings/export?${filterParams(applied)}`, 'recordings.csv')}>
+        <ReportFrame
+          busy={busy}
+          range={
+            <RangeBar
+              presets={PRESETS.map((item) => ({ key: item.key, label: t(item.labelKey) }))}
+              value={preset}
+              onPick={(key) => applyPreset(key as PresetKey)}
+              type="datetime-local"
+              from={applied.from}
+              to={applied.to}
+              onDates={(field, value) => applyFilters({ [field]: value }, '')}
+            />
+          }
+          filters={
+            <FilterBar
+              search={<SearchBox label={t('filter.search_ph')} value={applied.q} onSearch={(q) => applyFilters({ q }, preset)} />}
+              action={
+                <Button viewOk onClick={() => void downloadRow(`/api/v1/recordings/export?${filterParams(applied)}`, 'recordings.csv')}>
                   {t('action.export')}
                 </Button>
-              </div>
-            </div>
-            <div className="rec-reports__fields">
-              <label>
-                <span>{t('filter.from')}</span>
-                <input type="datetime-local" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
-              </label>
-              <label>
-                <span>{t('filter.to')}</span>
-                <input type="datetime-local" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
-              </label>
-              <label>
-                <span>{t('filter.min_seconds')}</span>
-                <input
-                  type="number"
-                  min={0}
-                  value={draft.min_seconds}
-                  onChange={(e) => setDraft({ ...draft, min_seconds: e.target.value })}
-                />
-              </label>
-              <label>
-                <span>{t('filter.search')}</span>
-                <input
-                  value={draft.q}
-                  onChange={(e) => setDraft({ ...draft, q: e.target.value })}
-                  placeholder={t('filter.search_ph')}
-                />
-              </label>
-            </div>
-          </div>
-
-          <div className="rec-reports__kpis">
-            <div className="rec-kpi">
-              <span className="rec-kpi__label">{t('kpi.storage')}</span>
-              <strong className="rec-kpi__value">{fmtBytes(storage.bytes_ready)}</strong>
-            </div>
-            <button
-              type="button"
-              className={`rec-kpi rec-kpi--btn${applied.direction === 'inbound' ? ' is-active' : ''}`}
-              onClick={() => applyDirection('inbound')}
+              }
             >
-              <span className="rec-kpi__label">{t('kpi.inbound')}</span>
-              <strong className="rec-kpi__value">{win.inbound}</strong>
-            </button>
-            <button
-              type="button"
-              className={`rec-kpi rec-kpi--btn${applied.direction === 'outbound' ? ' is-active' : ''}`}
-              onClick={() => applyDirection('outbound')}
-            >
-              <span className="rec-kpi__label">{t('kpi.outbound')}</span>
-              <strong className="rec-kpi__value">{win.outbound}</strong>
-            </button>
-            <button
-              type="button"
-              className={`rec-kpi rec-kpi--btn${applied.direction === 'internal' ? ' is-active' : ''}`}
-              onClick={() => applyDirection('internal')}
-            >
-              <span className="rec-kpi__label">{t('kpi.internal')}</span>
-              <strong className="rec-kpi__value">{win.internal}</strong>
-            </button>
-          </div>
-
-          <div className="rec-list-head">
-            <h2>{t('list.title')}</h2>
-            <div className="rec-list-head__tools">
-              {canAdmin ? (
-                <Button type="button" variant="danger" disabled={picked.length === 0} onClick={() => setPendingIds(picked)}>
-                  {t('action.delete_selected')}
-                </Button>
-              ) : null}
-              <label className="rec-page-size">
-                <span>{t('filter.per_page')}</span>
-                <select
-                  value={perPage}
-                  onChange={(e) => {
-                    setPerPage(Number(e.target.value));
-                    setPage(1);
-                  }}
-                >
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-              </label>
-            </div>
-          </div>
-          {report.items.length === 0 ? (
-            <EmptyState title={t('report.empty')}>{t('report.empty_hint')}</EmptyState>
-          ) : (
-            <Table
-              className="ax-table-compact"
-              columns={[
-                ...(canAdmin
-                  ? [
-                      {
-                        key: 'pick',
-                        className: 'ax-col-check',
-                        header: (
-                          <input
-                            type="checkbox"
-                            checked={report.items.length > 0 && picked.length === report.items.length}
-                            ref={(el) => {
-                              if (el) el.indeterminate = picked.length > 0 && picked.length < report.items.length;
-                            }}
-                            onChange={(e) => setPicked(e.target.checked ? report.items.map((r) => r.linkedid) : [])}
-                            aria-label={t('action.select_all')}
-                          />
-                        ),
-                      },
-                    ]
-                  : []),
-                {
-                  key: 'when',
-                  header: <SortHead label={t('col.when')} col="when" sort={sort} dir={dir} onSort={applySort} t={t} />,
-                },
-                { key: 'from', header: t('col.from') },
-                { key: 'to', header: t('col.to') },
-                { key: 'direction', header: t('col.direction') },
-                {
-                  key: 'talk',
-                  header: <SortHead label={t('col.talk')} col="len" sort={sort} dir={dir} onSort={applySort} t={t} />,
-                },
-                {
-                  key: 'size',
-                  header: <SortHead label={t('col.size')} col="size" sort={sort} dir={dir} onSort={applySort} t={t} />,
-                },
-                { key: 'play', header: t('col.play'), className: 'rec-col-play' },
-                { key: 'actions', header: t('col.actions'), className: 'rec-col-actions' },
-              ]}
-              rows={report.items.map((r) => ({
-                key: r.linkedid,
-                pick: canAdmin ? (
-                  <input
-                    type="checkbox"
-                    checked={picked.includes(r.linkedid)}
-                    onChange={(e) => {
-                      setPicked((prev) => (e.target.checked ? [...prev, r.linkedid] : prev.filter((id) => id !== r.linkedid)));
-                    }}
-                    aria-label={r.linkedid}
-                  />
-                ) : null,
-                when: fmtWhen(r.start_at),
-                from: r.source || '—',
-                to: r.destination || '—',
-                direction: t(`dir.${r.direction || 'unknown'}`),
-                talk: fmtSec(r.billsec),
-                size: fmtBytes(r.bytes),
-                play: recordingPlayable(r) ? (
-                  <div>
-                    <AudioPlayer className="rec-player" fetchUrl={r.stream_url} durationMs={r.billsec * 1000} />
-                    <TranscriptPanel sourceType="call_recording" sourceId={r.linkedid} />
-                  </div>
-                ) : (
-                  <span className="rec-status">{t(recordingPlayLabelKey(r))}</span>
-                ),
-                actions: (
-                  <div className="ax-row-actions">
-                    {recordingPlayable(r) ? (
-                      <button
-                        type="button"
-                        className="rec-icon-btn"
-                        title={t('action.download')}
-                        aria-label={t('action.download')}
-                        onClick={() => void downloadRow(r.download_url, `${r.linkedid}.wav`)}
-                      >
-                        <IconDownload />
-                      </button>
-                    ) : null}
-                    {canAdmin ? (
-                      <button
-                        type="button"
-                        className="rec-icon-btn rec-icon-btn--danger"
-                        title={t('action.delete')}
-                        aria-label={t('action.delete')}
-                        onClick={() => setPendingIds([r.linkedid])}
-                      >
-                        <IconTrash />
-                      </button>
-                    ) : null}
-                  </div>
-                ),
-              }))}
-            />
-          )}
-          <Pagination
+              <FilterSelect
+                label={t('col.direction')}
+                value={applied.direction}
+                onChange={(direction) => applyFilters({ direction }, preset)}
+                options={[{ value: '', label: t('filter.all') }, ...['inbound', 'outbound', 'internal'].map((value) => ({ value, label: t(`dir.${value}`) }))]}
+              />
+              <FilterInput numeric label={t('filter.min_seconds')} value={applied.min_seconds} onChange={(min_seconds) => applyFilters({ min_seconds }, preset)} />
+            </FilterBar>
+          }
+          metrics={
+            <>
+              <Metric label={t('kpi.storage')} value={fmtBytes(storage.bytes_ready)} />
+              {(['inbound', 'outbound', 'internal'] as const).map((key) => (
+                <Metric key={key} label={t(`kpi.${key}`)} value={win[key].toLocaleString()} pressed={applied.direction === key} onClick={() => applyDirection(key)} />
+              ))}
+            </>
+          }
+        >
+          <DataTable
+            label={t('list.title')}
+            loading={busy}
+            rows={report.items}
+            rowKey={(row) => row.linkedid}
+            sort={{ by: sort, dir }}
+            onSort={(next) => {
+              setSort(next.by as SortKey);
+              setDir(next.dir);
+              setPage(1);
+            }}
             page={page}
             pageCount={report.page_count ?? undefined}
             hasMore={report.has_more}
             total={report.total}
             perPage={perPage}
             onPage={setPage}
+            onPerPage={(size) => {
+              setPerPage(size);
+              setPage(1);
+            }}
+            empty={<EmptyState title={t('report.empty')}>{t('report.empty_hint')}</EmptyState>}
+            tools={
+              canAdmin && picked.length > 0 ? (
+                <div className="ax-bulkbar">
+                  <span>{t('count.selected', { n: picked.length })}</span>
+                  <Button variant="danger" onClick={() => setPendingIds(picked)}>
+                    {t('action.delete_selected')}
+                  </Button>
+                </div>
+              ) : undefined
+            }
+            columns={columns}
           />
-        </section>
+        </ReportFrame>
       ) : null}
 
       {tab === 'settings' && canAdmin ? (

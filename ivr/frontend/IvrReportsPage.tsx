@@ -1,7 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, ColHelp, Page, Pagination, Table, usePageLoading } from '@captaincore/ui';
+import {
+  Alert,
+  DataTable,
+  Drawer,
+  EmptyState,
+  FilterBar,
+  FilterSelect,
+  Metric,
+  Page,
+  RangeBar,
+  Ranking,
+  ReportCard,
+  ReportFrame,
+  SearchBox,
+  Tabs,
+  usePageLoading,
+} from '@captaincore/ui';
 import './ivr.css';
 
 export const routePath = '/ivr-analytics';
@@ -99,24 +115,14 @@ type TemplateId =
   | 'exits'
   | 'sessions';
 
-const PRESETS: Array<{ key: PresetKey; label: string }> = [
-  { key: 'today', label: 'Today' },
-  { key: 'yesterday', label: 'Yesterday' },
-  { key: '7d', label: '7 days' },
-  { key: '30d', label: '30 days' },
-  { key: 'month', label: 'This month' },
-];
+const PRESETS: PresetKey[] = ['today', 'yesterday', '7d', '30d', 'month'];
 
-const FALLBACK_TEMPLATES: ReportTemplate[] = [
-  { id: 'overview', title: 'IVR performance', blurb: 'Sessions, goal rate, timeouts, and invalids at a glance.', range: '7d' },
-  { id: 'menu', title: 'Menu analysis', blurb: 'What callers pressed at each prompt, including timeout and invalid.', range: '7d' },
-  { id: 'funnel', title: 'Drop-off funnel', blurb: 'How many sessions reached each node, in walk order.', range: '7d' },
-  { id: 'timeouts', title: 'Timeouts & invalids', blurb: 'Prompt health — callers who waited too long or pressed a dead key.', range: '7d' },
-  { id: 'paths', title: 'Path traversal', blurb: 'Most common routes through the tree, start to exit.', range: '7d' },
-  { id: 'timing', title: 'Node timing', blurb: 'Time spent on each step (min / avg / max).', range: '7d' },
-  { id: 'exits', title: 'Exits & goals', blurb: 'Where callers left the IVR — destination, hangup, or still in tree.', range: '7d' },
-  { id: 'sessions', title: 'Caller sessions', blurb: 'Per-call path from first node to last, joined to CDR by linkedid.', range: '7d' },
-];
+const FALLBACK_TEMPLATES: ReportTemplate[] = ['overview', 'menu', 'funnel', 'timeouts', 'paths', 'timing', 'exits', 'sessions'].map((id) => ({
+  id,
+  title: id,
+  blurb: '',
+  range: '7d',
+}));
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -193,12 +199,6 @@ function fmtWhen(iso: string): string {
   return iso.replace('T', ' ').slice(0, 19);
 }
 
-function inputLabel(input: string): string {
-  if (input === 't' || input === 'timeout') return 'timeout';
-  if (input === 'i' || input === 'invalid') return 'invalid';
-  return input;
-}
-
 function fmtMs(ms: number): string {
   if (!ms || ms < 0) return '—';
   if (ms < 1000) return `${ms} ms`;
@@ -227,13 +227,12 @@ export function IvrReportsPage() {
   const initialLinked = paramFromUrl('linkedid');
   const initialTemplate = isTemplate(paramFromUrl('template')) ? paramFromUrl('template') : 'overview';
   const range7 = presetRange('7d');
-  const [draft, setDraft] = useState<Filters>({
+  const [applied, setApplied] = useState<Filters>({
     from: range7.from,
     to: range7.to,
     flow_id: '',
     linkedid: initialLinked,
   });
-  const [applied, setApplied] = useState<Filters>(draft);
   const [preset, setPreset] = useState<PresetKey | ''>(initialLinked ? '' : '7d');
   const [template, setTemplate] = useState<TemplateId>(initialTemplate as TemplateId);
   const [templates, setTemplates] = useState<ReportTemplate[]>(FALLBACK_TEMPLATES);
@@ -285,7 +284,7 @@ export function IvrReportsPage() {
         api('GET', `/api/v1/ivr/reports/exits?${q}`),
       ]);
       if (!sumRes.ok) {
-        setError('Select a tenant with ivr.reports to view IVR analytics');
+        setError(t('report.no_access'));
         return;
       }
       if (sumRes.data.summary) {
@@ -300,7 +299,7 @@ export function IvrReportsPage() {
       setLoading(false);
       finishLoading();
     }
-  }, [finishLoading]);
+  }, [finishLoading, t]);
 
   const loadSessions = useCallback(async (filters: Filters, pageNum: number) => {
     const q = filterQs(filters) + `&page=${pageNum}&per_page=${perPage}`;
@@ -354,8 +353,7 @@ export function IvrReportsPage() {
   }
 
   function applyFilters(next?: Partial<Filters>, nextPreset: PresetKey | '' = '') {
-    const merged = { ...draft, ...next };
-    setDraft(merged);
+    const merged = { ...applied, ...next };
     setApplied(merged);
     setPreset(nextPreset);
     setPage(1);
@@ -379,7 +377,6 @@ export function IvrReportsPage() {
 
   function openSession(row: SessionRow) {
     setSelectedLinked(row.linkedid);
-    setDraft((d) => ({ ...d, linkedid: row.linkedid }));
     if (template !== 'sessions' && template !== 'overview') {
       setTemplate('sessions');
       writeUrl('sessions', row.linkedid);
@@ -390,10 +387,8 @@ export function IvrReportsPage() {
 
   const listTotal = total ?? summary.sessions;
   const pageCount = Math.max(1, Math.ceil((listTotal || 0) / perPage));
-  const maxDigit = Math.max(1, ...digits.map((d) => d.presses));
-  const maxFunnel = Math.max(1, ...funnel.map((f) => f.sessions));
-  const maxPath = Math.max(1, ...paths.map((p) => p.sessions));
-  const maxExit = Math.max(1, ...exits.map((e) => e.sessions));
+  const inputText = (input: string): string =>
+    input === 't' || input === 'timeout' ? t('report.no_key') : input === 'i' || input === 'invalid' ? t('report.wrong_key') : t('report.key', { key: input });
   const flowName = (id: string) => flows.find((f) => f.id === id)?.name ?? id.slice(0, 8);
   const timeoutDigits = digits.filter((d) => d.input === 't' || d.input === 'i' || d.input === 'timeout' || d.input === 'invalid');
   function show(id: TemplateId): boolean {
@@ -401,445 +396,217 @@ export function IvrReportsPage() {
     if (template !== 'overview') return false;
     return id === 'overview' || id === 'menu' || id === 'funnel';
   }
-  const activeTpl = templates.find((x) => x.id === template) ?? templates[0];
   const pct = (n: number | undefined) => Math.round((n ?? 0) * 100);
 
+  const kind = (value: string) => t(`report.kind.${value}`) === `report.kind.${value}` ? value : t(`report.kind.${value}`);
+  const pressed = (row: DigitRow) => `${row.node_label || row.node_id}: ${inputText(row.input)}`;
+  const none = t('report.empty');
+
   return (
-    <Page
-      title={t('nav.ivr-reports')}
-      lede="Click a report template, pick a date range, and walk from IVR start to exit. Path events are stored per call and join CDR by linkedid."
-      loading={pageLoading}
-    >
+    <Page title={t('nav.ivr-reports')} lede={t('report.lede')} loading={pageLoading}>
       {error ? <Alert tone="danger">{error}</Alert> : null}
-
-      <section className={`ivr-reports${loading ? ' is-loading' : ''}`}>
-        <div className="ivr-templates" role="list">
-          {templates.map((tpl) => (
-            <button
-              key={tpl.id}
-              type="button"
-              role="listitem"
-              className={`ivr-template${template === tpl.id ? ' is-active' : ''}`}
-              onClick={() => openTemplate(tpl.id as TemplateId)}
-            >
-              <strong>{tpl.title}</strong>
-              <span>{tpl.blurb}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="ivr-reports__toolbar">
-          <div className="ivr-reports__presets" role="group" aria-label={t('aria-label.date_range')}>
-            {PRESETS.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                className={`ivr-chip${preset === p.key ? ' is-active' : ''}`}
-                onClick={() => applyPreset(p.key)}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <div className="ivr-reports__fields">
-            <label>
-              <span>From</span>
-              <input
-                type="datetime-local"
-                value={draft.from}
-                onChange={(e) => setDraft({ ...draft, from: e.target.value })}
-              />
-            </label>
-            <label>
-              <span>To</span>
-              <input
-                type="datetime-local"
-                value={draft.to}
-                onChange={(e) => setDraft({ ...draft, to: e.target.value })}
-              />
-            </label>
-            <label>
-              <span>Flow</span>
-              <select
-                value={draft.flow_id}
-                onChange={(e) => setDraft({ ...draft, flow_id: e.target.value })}
-              >
-                <option value="">All flows</option>
-                {flows.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Linkedid</span>
-              <input
-                type="text"
-                value={draft.linkedid}
-                placeholder={t('placeholder.cdr_linkedid')}
-                onChange={(e) => setDraft({ ...draft, linkedid: e.target.value.trim() })}
-              />
-            </label>
-            <div className="ivr-reports__actions">
-              <Button type="button" onClick={() => applyFilters({}, '')}>
-                Apply
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  const r = presetRange('7d');
-                  applyFilters({ ...r, flow_id: '', linkedid: '' }, '7d');
-                  setSelectedLinked('');
-                  setTemplate('overview');
-                  writeUrl('overview', '');
+      <Tabs
+        aria-label={t('report.views')}
+        tabs={templates.map((item) => ({ id: item.id, label: isTemplate(item.id) ? t(`report.view.${item.id}`) : item.title }))}
+        current={template}
+        onChange={(id) => openTemplate(id as TemplateId)}
+      />
+      <ReportFrame
+        busy={loading}
+        range={
+          <RangeBar
+            presets={PRESETS.map((key) => ({ key, label: t(`preset.${key}`) }))}
+            value={preset}
+            onPick={(key) => applyPreset(key as PresetKey)}
+            type="datetime-local"
+            from={applied.from}
+            to={applied.to}
+            onDates={(field, value) => applyFilters({ [field]: value }, '')}
+          />
+        }
+        filters={
+          <FilterBar
+            search={
+              <SearchBox
+                label={t('placeholder.cdr_linkedid')}
+                value={applied.linkedid}
+                onSearch={(value) => {
+                  const linkedid = value.trim();
+                  applyFilters({ linkedid }, preset);
+                  if (linkedid === '') {
+                    setSelectedLinked('');
+                  }
                 }}
-              >
-                Reset
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        <p className="ivr-reports__lede">
-          <strong>{activeTpl?.title}</strong>
-          {activeTpl?.blurb ? ` — ${activeTpl.blurb}` : null}
-        </p>
-
-        {show('overview') ? (
-          <div className="ivr-reports__kpis">
-            <div className="ivr-kpi">
-              <span className="ivr-kpi__label">
-                <ColHelp label="Sessions" help={t('help.report.sessions')} />
-              </span>
-              <span className="ivr-kpi__value">{summary.sessions}</span>
-            </div>
-            <div className="ivr-kpi">
-              <span className="ivr-kpi__label">
-                <ColHelp label="Calls" help={t('help.report.calls')} />
-              </span>
-              <span className="ivr-kpi__value">{summary.calls}</span>
-            </div>
-            <div className="ivr-kpi">
-              <span className="ivr-kpi__label">
-                <ColHelp label="Digit presses" help={t('help.report.digit_presses')} />
-              </span>
-              <span className="ivr-kpi__value">{summary.digit_presses}</span>
-            </div>
-            <div className="ivr-kpi is-warn">
-              <span className="ivr-kpi__label">
-                <ColHelp label="Timeouts" help={t('help.report.timeouts')} />
-              </span>
-              <span className="ivr-kpi__value">{summary.timeouts}</span>
-            </div>
-            <div className="ivr-kpi is-warn">
-              <span className="ivr-kpi__label">
-                <ColHelp label="Invalids" help={t('help.report.invalids')} />
-              </span>
-              <span className="ivr-kpi__value">{summary.invalids}</span>
-            </div>
-            <div className="ivr-kpi is-good">
-              <span className="ivr-kpi__label">
-                <ColHelp label="Goal rate" help={t('help.report.goal_rate')} />
-              </span>
-              <span className="ivr-kpi__value">{pct(summary.goal_rate)}%</span>
-            </div>
-          </div>
-        ) : null}
-
-        {show('menu') ? (
-          <div className="ivr-panel">
-            <header>
-              <strong>Menu analysis</strong>
-              <span>Presses per prompt in this range</span>
-            </header>
-            {digits.length === 0 ? (
-              <p className="ivr-empty">No digit events yet. Place a call into a published IVR menu.</p>
-            ) : (
-              <ul className="ivr-bars">
-                {digits.slice(0, template === 'menu' ? 40 : 12).map((d) => (
-                  <li key={`${d.node_id}-${d.input}`}>
-                    <div className="ivr-bars__meta">
-                      <span>
-                        {d.node_label || d.node_id} · <code>{inputLabel(d.input)}</code>
-                      </span>
-                      <span>{d.presses}</span>
-                    </div>
-                    <div className="ivr-bars__track">
-                      <i style={{ width: `${(d.presses / maxDigit) * 100}%` }} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : null}
-
-        {show('funnel') ? (
-          <div className="ivr-panel">
-            <header>
-              <strong>Drop-off funnel</strong>
-              <span>Sessions reaching each node</span>
-            </header>
-            {funnel.length === 0 ? (
-              <p className="ivr-empty">No funnel data yet.</p>
-            ) : (
-              <ul className="ivr-bars">
-                {funnel.map((f) => (
-                  <li key={f.node_id}>
-                    <div className="ivr-bars__meta">
-                      <span>
-                        {f.node_label || f.node_id}{' '}
-                        <Badge tone="muted">{f.node_kind}</Badge>
-                      </span>
-                      <span>{f.sessions}</span>
-                    </div>
-                    <div className="ivr-bars__track">
-                      <i style={{ width: `${(f.sessions / maxFunnel) * 100}%` }} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : null}
-
-        {show('timeouts') ? (
-          <div className="ivr-panel">
-            <header>
-              <strong>Timeouts & invalids</strong>
-              <span>
-                {pct(summary.timeout_rate)}% timeout · {pct(summary.invalid_rate)}% invalid of {summary.sessions} sessions
-              </span>
-            </header>
-            {timeoutDigits.length === 0 ? (
-              <p className="ivr-empty">No timeout or invalid presses in this range.</p>
-            ) : (
-              <ul className="ivr-bars">
-                {timeoutDigits.map((d) => (
-                  <li key={`to-${d.node_id}-${d.input}`}>
-                    <div className="ivr-bars__meta">
-                      <span>
-                        {d.node_label || d.node_id} · <code>{inputLabel(d.input)}</code>
-                      </span>
-                      <span>{d.presses}</span>
-                    </div>
-                    <div className="ivr-bars__track">
-                      <i className="is-warn" style={{ width: `${(d.presses / maxDigit) * 100}%` }} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : null}
-
-        {show('paths') ? (
-          <div className="ivr-panel">
-            <header>
-              <strong>Path traversal</strong>
-              <span>Most common walks through the tree</span>
-            </header>
-            {paths.length === 0 ? (
-              <p className="ivr-empty">No complete paths yet.</p>
-            ) : (
-              <ul className="ivr-bars ivr-bars--paths">
-                {paths.map((p) => (
-                  <li key={p.signature}>
-                    <div className="ivr-bars__meta">
-                      <span className="ivr-path-sig">{p.signature}</span>
-                      <span>
-                        {p.sessions}
-                        {p.goals > 0 ? ` · ${p.goals} goal` : ''}
-                      </span>
-                    </div>
-                    <div className="ivr-bars__track">
-                      <i style={{ width: `${(p.sessions / maxPath) * 100}%` }} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : null}
-
+              />
+            }
+          >
+            <FilterSelect
+              label={t('report.flow')}
+              value={applied.flow_id}
+              onChange={(flow_id) => applyFilters({ flow_id }, preset)}
+              options={[{ value: '', label: t('report.flow_all') }, ...flows.map((flow) => ({ value: flow.id, label: flow.name }))]}
+            />
+          </FilterBar>
+        }
+        metrics={
+          show('overview') ? (
+            <>
+              <Metric label={t('report.sessions')} help={t('help.report.sessions')} value={summary.sessions.toLocaleString()} />
+              <Metric label={t('report.calls')} help={t('help.report.calls')} value={summary.calls.toLocaleString()} />
+              <Metric label={t('report.digit_presses')} help={t('help.report.digit_presses')} value={summary.digit_presses.toLocaleString()} />
+              <Metric label={t('report.timeouts')} help={t('help.report.timeouts')} value={summary.timeouts.toLocaleString()} />
+              <Metric label={t('report.invalids')} help={t('help.report.invalids')} value={summary.invalids.toLocaleString()} />
+              <Metric label={t('report.goal_rate')} help={t('help.report.goal_rate')} value={`${pct(summary.goal_rate)}%`} />
+            </>
+          ) : undefined
+        }
+        picture={
+          template === 'timing' || template === 'sessions' ? undefined : (
+            <>
+              {show('menu') ? (
+                <ReportCard wide={template !== 'overview'} title={t('report.view.menu')} help={t('report.menu_help')}>
+                  <Ranking
+                    empty={t('report.empty_menu')}
+                    items={digits.slice(0, template === 'menu' ? 40 : 12).map((row) => ({ key: `${row.node_id}-${row.input}`, label: pressed(row), value: row.presses }))}
+                  />
+                </ReportCard>
+              ) : null}
+              {show('funnel') ? (
+                <ReportCard wide={template !== 'overview'} title={t('report.view.funnel')} help={t('report.funnel_help')}>
+                  <Ranking empty={none} items={funnel.map((row) => ({ key: row.node_id, label: row.node_label || kind(row.node_kind), value: row.sessions }))} />
+                </ReportCard>
+              ) : null}
+              {show('timeouts') ? (
+                <ReportCard
+                  wide
+                  title={t('report.view.timeouts')}
+                  help={t('report.timeouts_help')}
+                  action={<span className="ax-metric__note">{t('report.timeouts_share', { timeout: pct(summary.timeout_rate), invalid: pct(summary.invalid_rate), sessions: summary.sessions })}</span>}
+                >
+                  <Ranking tone="warn" empty={t('report.empty_timeouts')} items={timeoutDigits.map((row) => ({ key: `${row.node_id}-${row.input}`, label: pressed(row), value: row.presses }))} />
+                </ReportCard>
+              ) : null}
+              {show('paths') ? (
+                <ReportCard wide title={t('report.view.paths')} help={t('report.paths_help')}>
+                  <Ranking
+                    empty={none}
+                    items={paths.map((row) => ({
+                      key: row.signature,
+                      label: row.signature,
+                      value: row.sessions,
+                      text: row.goals > 0 ? t('report.with_goal', { sessions: row.sessions, goals: row.goals }) : undefined,
+                    }))}
+                  />
+                </ReportCard>
+              ) : null}
+              {show('exits') ? (
+                <ReportCard
+                  wide
+                  title={t('report.view.exits')}
+                  help={t('report.exits_help')}
+                  action={<span className="ax-metric__note">{t('report.exits_share', { goal: summary.goal_sessions, exit: summary.exit_sessions ?? 0, abandoned: summary.abandoned_sessions ?? 0 })}</span>}
+                >
+                  <Ranking
+                    empty={none}
+                    items={exits.map((row) => ({
+                      key: `${row.outcome}-${row.input}-${row.label}`,
+                      label: [row.label || t('nav.ivr'), row.outcome, row.input ? inputText(row.input) : ''].filter(Boolean).join(', '),
+                      value: row.sessions,
+                    }))}
+                  />
+                </ReportCard>
+              ) : null}
+            </>
+          )
+        }
+      >
         {show('timing') ? (
-          <div className="ivr-panel">
-            <header>
-              <strong>Node timing</strong>
-              <span>Time on each step before the next event</span>
-            </header>
-            {timing.length === 0 ? (
-              <p className="ivr-empty">Timing appears after two or more path events on a call.</p>
-            ) : (
-              <div className="ivr-table-wrap">
-                <Table>
-                  <thead>
-                    <tr>
-                      <th><ColHelp label="Node" help={t('help.report.node')} /></th>
-                      <th><ColHelp label="Kind" help={t('help.report.kind')} /></th>
-                      <th><ColHelp label="Visits" help={t('help.report.visits')} /></th>
-                      <th><ColHelp label="Min" help={t('help.report.min')} /></th>
-                      <th><ColHelp label="Avg" help={t('help.report.avg')} /></th>
-                      <th><ColHelp label="Max" help={t('help.report.max')} /></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {timing.map((row) => (
-                      <tr key={row.node_id}>
-                        <td>{row.node_label || row.node_id}</td>
-                        <td>
-                          <Badge tone="muted">{row.node_kind}</Badge>
-                        </td>
-                        <td className="is-end">{row.visits}</td>
-                        <td className="ivr-mono">{fmtMs(row.min_ms)}</td>
-                        <td className="ivr-mono">{fmtMs(row.avg_ms)}</td>
-                        <td className="ivr-mono">{fmtMs(row.max_ms)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </div>
-            )}
-          </div>
+          <DataTable
+            title={t('report.view.timing')}
+            label={t('report.view.timing')}
+            loading={loading}
+            rows={timing}
+            rowKey={(row) => row.node_id}
+            empty={<EmptyState title={t('report.empty_timing')} />}
+            columns={[
+              { key: 'node', label: t('report.step'), help: t('help.report.node'), render: (row) => row.node_label || kind(row.node_kind) },
+              { key: 'kind', label: t('report.kind'), help: t('help.report.kind'), render: (row) => kind(row.node_kind) },
+              { key: 'visits', label: t('report.visits'), help: t('help.report.visits'), align: 'end', render: (row) => row.visits.toLocaleString() },
+              { key: 'min', label: t('report.min'), help: t('help.report.min'), align: 'end', render: (row) => fmtMs(row.min_ms) },
+              { key: 'avg', label: t('report.avg'), help: t('help.report.avg'), align: 'end', render: (row) => fmtMs(row.avg_ms) },
+              { key: 'max', label: t('report.max'), help: t('help.report.max'), align: 'end', render: (row) => fmtMs(row.max_ms) },
+            ]}
+          />
         ) : null}
-
-        {show('exits') ? (
-          <div className="ivr-panel">
-            <header>
-              <strong>Exits & goals</strong>
-              <span>
-                {summary.goal_sessions} goal · {summary.exit_sessions ?? 0} exit · {summary.abandoned_sessions ?? 0} timeout
-              </span>
-            </header>
-            {exits.length === 0 ? (
-              <p className="ivr-empty">No session exits in this range.</p>
-            ) : (
-              <ul className="ivr-bars">
-                {exits.map((e) => (
-                  <li key={`${e.outcome}-${e.input}-${e.label}`}>
-                    <div className="ivr-bars__meta">
-                      <span>
-                        {e.label || 'IVR'} · {e.outcome || 'step'}
-                        {e.input ? ` · ${inputLabel(e.input)}` : ''}
-                      </span>
-                      <span>{e.sessions}</span>
-                    </div>
-                    <div className="ivr-bars__track">
-                      <i style={{ width: `${(e.sessions / maxExit) * 100}%` }} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : null}
-
         {show('sessions') ? (
-          <div className="ivr-reports__split">
-            <div className="ivr-panel ivr-panel--grow">
-              <header>
-                <strong>Sessions</strong>
-                <span>
-                  Showing {sessions.length === 0 ? 0 : (page - 1) * perPage + 1}–
-                  {Math.min(page * perPage, total)} of {total}
-                </span>
-              </header>
-              <div className="ivr-table-wrap">
-                <Table>
-                  <thead>
-                    <tr>
-                      <th><ColHelp label="Started" help={t('help.report.started')} /></th>
-                      <th><ColHelp label="Flow" help={t('help.report.flow')} /></th>
-                      <th><ColHelp label="Last step" help={t('help.report.last_step')} /></th>
-                      <th><ColHelp label="Steps" help={t('help.report.steps')} /></th>
-                      <th><ColHelp label="Goal" help={t('help.report.goal')} /></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sessions.map((row) => (
-                      <tr
-                        key={row.session_id}
-                        className={selectedLinked === row.linkedid ? 'is-selected' : undefined}
-                        onClick={() => openSession(row)}
-                      >
-                        <td className="ivr-mono">{fmtWhen(row.started_at)}</td>
-                        <td>{flowName(row.flow_id)}</td>
-                        <td>
-                          {row.last_label || '—'}
-                          {row.last_input ? ` · ${inputLabel(row.last_input)}` : ''}
-                        </td>
-                        <td className="is-end">{row.steps}</td>
-                        <td>
-                          <Badge tone={row.goal_reached ? 'ok' : 'muted'}>
-                            {row.goal_reached ? 'Yes' : 'No'}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                    {sessions.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="ivr-empty-row">
-                          No IVR sessions in this range.
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </Table>
-              </div>
-              <div className="ivr-pager">
-                <Pagination
-                  page={page}
-                  pageCount={listTotal ? pageCount : undefined}
-                  hasMore={hasMore}
-                  onPage={setPage}
-                  total={listTotal || null}
-                  perPage={perPage}
-                />
-              </div>
-            </div>
-
-            <div className="ivr-panel">
-              <header>
-                <strong>Caller path</strong>
-                <span>{selectedLinked || 'Select a session'}</span>
-              </header>
-              {selectedLinked ? (
-                <div className="ivr-path-actions">
-                  <a className="ivr-link" href={`/cdr?q=${encodeURIComponent(selectedLinked)}`}>
-                    Open in Call analytics
-                  </a>
-                </div>
-              ) : null}
-              {!selectedLinked ? <p className="ivr-empty">Pick a session to see the node sequence.</p> : null}
-              {selectedLinked && pathSteps.length === 0 ? (
-                <p className="ivr-empty">No path steps for this linkedid.</p>
-              ) : null}
-              {pathSteps.length > 0 ? (
-                <ol className="ivr-path">
-                  {pathSteps.map((step, idx) => (
-                    <li key={`${step.session_id}-${step.seq}-${idx}`}>
-                      <time>{fmtWhen(step.entered_at).slice(11, 19)}</time>
-                      <div>
-                        <strong>
-                          {step.node_label || step.node_id}
-                          {step.goal_reached ? ' · goal' : ''}
-                        </strong>
-                        <span>
-                          {step.node_kind}
-                          {step.input ? ` · ${inputLabel(step.input)}` : ''}
-                          {step.outcome ? ` · ${step.outcome}` : ''}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : null}
-            </div>
-          </div>
+          <DataTable
+            title={t('report.view.sessions')}
+            label={t('report.view.sessions')}
+            loading={loading}
+            rows={sessions}
+            rowKey={(row) => row.session_id}
+            onRow={openSession}
+            page={page}
+            pageCount={listTotal ? pageCount : undefined}
+            hasMore={hasMore}
+            onPage={setPage}
+            total={listTotal || null}
+            perPage={perPage}
+            empty={<EmptyState title={t('report.empty_sessions')} />}
+            columns={[
+              {
+                key: 'started',
+                label: t('report.started'),
+                help: t('help.report.started'),
+                render: (row) => (
+                  <button type="button" className="ax-linkbtn ax-view-ok" onClick={() => openSession(row)}>
+                    {fmtWhen(row.started_at)}
+                  </button>
+                ),
+              },
+              { key: 'flow', label: t('report.flow'), help: t('help.report.flow'), render: (row) => flowName(row.flow_id) },
+              { key: 'last', label: t('report.last_step'), help: t('help.report.last_step'), render: (row) => [row.last_label || '—', row.last_input ? inputText(row.last_input) : ''].filter(Boolean).join(', ') },
+              { key: 'steps', label: t('report.steps'), help: t('help.report.steps'), align: 'end', render: (row) => row.steps },
+              {
+                key: 'goal',
+                label: t('report.goal'),
+                help: t('help.report.goal'),
+                render: (row) => <span className={`ax-status is-${row.goal_reached ? 'ok' : 'off'}`}>{t(row.goal_reached ? 'report.yes' : 'report.no')}</span>,
+              },
+            ]}
+          />
         ) : null}
-      </section>
+      </ReportFrame>
+      {show('sessions') && selectedLinked ? (
+        <Drawer
+          title={t('report.path_title')}
+          onClose={() => {
+            setSelectedLinked('');
+            writeUrl(template, '');
+          }}
+          footer={
+            <a className="ax-btn ax-btn-secondary ax-view-ok" href={`/call-analytics?q=${encodeURIComponent(selectedLinked)}`}>
+              {t('report.open_call')}
+            </a>
+          }
+        >
+          {pathSteps.length === 0 ? (
+            <p>{t('report.path_empty')}</p>
+          ) : (
+            <ol className="ax-timeline">
+              {pathSteps.map((step, index) => (
+                <li key={`${step.session_id}-${step.seq}-${index}`}>
+                  <time>{fmtWhen(step.entered_at).slice(11, 19)}</time>
+                  <div>
+                    <strong>{step.node_label || kind(step.node_kind)}</strong>
+                    <span>{[kind(step.node_kind), step.input ? inputText(step.input) : '', step.outcome, step.goal_reached ? t('report.goal_reached') : ''].filter(Boolean).join(', ')}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Drawer>
+      ) : null}
     </Page>
   );
 }
