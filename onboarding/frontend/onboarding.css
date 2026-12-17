@@ -129,6 +129,10 @@
   line-height: 1.45;
 }
 
+.onboarding-card .ax-help-text:has(+ .ax-fields) {
+  margin-bottom: var(--captain-space-4);
+}
+
 .onboarding-callout {
   margin: 0 0 1rem;
   padding: 0.75rem 0.9rem;
