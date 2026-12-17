@@ -315,6 +315,19 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
       )}
       nav={<SideNav label={t('title')} groups={navGroups} />}
       footer={<AppFooter />}
+      dock={(
+        <nav className="portal-tabbar" aria-label={t('title')}>
+          {visible.filter((item) => ['/portal', '/portal/phone', '/portal/calls', '/portal/voicemail'].includes(item.path)).map((item) => (
+            <button key={item.path} type="button" className={`portal-tab${current === item.path ? ' is-active' : ''}`} onClick={() => onGo(item.path)}>
+              <item.Icon />
+              <span>{t(item.key)}</span>
+            </button>
+          ))}
+          <button type="button" className="portal-tab" onClick={() => setNavOpen(true)}>
+            <span>{t('nav.more')}</span>
+          </button>
+        </nav>
+      )}
     >
           <EmergencyBanner />
           <ScreenPopCard />
