@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import { Alert, BootSplash, EmptyState } from '@captaincore/ui';
@@ -322,7 +322,7 @@ export function PortalWallboardPage({ liveQueues = {}, connected = false, displa
             <Hero label={t('wall.kpi.talking')} value={totals.talking} tone="cyan" />
             <Hero label={t('wall.kpi.ready')} value={totals.ready} tone={readyTone(totals.ready, totals.waiting)} />
           </div>
-          <div className="portal-tv-grid">
+          <div className="portal-tv-grid" style={{ '--tv-cols': wallColumns(board.length) } as CSSProperties}>
             {board.map((queue) => {
               const sla = answeredPct(queue.answered_today, queue.abandoned_today);
               const left = abandonPct(queue.answered_today, queue.abandoned_today);
@@ -345,7 +345,7 @@ export function PortalWallboardPage({ liveQueues = {}, connected = false, displa
                 >
                   <header>
                     <div>
-                      <strong>{queue.name}</strong>
+                      <strong title={queue.name}>{queue.name}</strong>
                       <span>
                         {t('wall.tile.mix', {
                           ready: String(ready),
@@ -420,6 +420,17 @@ export function PortalWallboardPage({ liveQueues = {}, connected = false, displa
       ) : null}
     </section>
   );
+}
+
+/** Cards per row, so the rows fill a wide screen with the largest cards that fit. */
+export function wallColumns(queues: number): number {
+  if (queues <= 3) {
+    return Math.max(1, queues);
+  }
+  if (queues === 4) {
+    return 2;
+  }
+  return queues <= 6 || queues === 9 ? 3 : queues <= 12 ? 4 : 5;
 }
 
 function Hero({ label, value, tone }: { label: string; value: string | number; tone?: Tone }) {

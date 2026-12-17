@@ -2050,16 +2050,24 @@
 }
 
 .portal-shell.is-display .portal-main {
-  padding: 0;
-}
-
-.portal-main:has(.portal-queues.is-desk),
-.portal-main:has(.portal-queues.is-agent),
-.portal-main:has(.portal-tv) {
+  height: 100dvh;
   padding: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.ax-main-fill:has(> .portal-queues.is-desk, > .portal-queues.is-agent, > .portal-tv) {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The board always ends at the bottom of the screen. A long list scrolls between the totals and the ticker. */
+@media (min-width: 901px) {
+  .ax-main-fill:has(> .portal-tv) {
+    flex: 1 1 0;
+    min-height: 0;
+  }
 }
 
 .portal-queues.is-desk,

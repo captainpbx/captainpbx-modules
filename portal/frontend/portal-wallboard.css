@@ -183,17 +183,27 @@ html[data-theme='light'] .portal-tv {
   line-height: 1;
 }
 
+/* Every row is full: the cards of a short last row share its width. */
 .portal-tv-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-  gap: 0.65rem;
+  --tv-gap: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: stretch;
+  gap: var(--tv-gap);
   padding: 0.9rem 1.1rem;
   overflow: auto;
   flex: 1;
-  align-content: start;
+  min-height: 0;
 }
 
+/* The card is measured so its text can grow with it. */
 .portal-tv-tile {
+  container-type: size;
+  flex: 1 0 max(min(18rem, 100%), calc((100% - (var(--tv-cols) - 1) * var(--tv-gap)) / var(--tv-cols)));
+  min-width: 0;
+  min-height: 11rem;
+  display: flex;
+  flex-direction: column;
   padding: 0.9rem 1.1rem 1rem;
   border: 1px solid var(--tv-line);
   border-radius: 0.65rem;
@@ -228,9 +238,17 @@ html[data-theme='light'] .portal-tv {
   margin-bottom: 0.75rem;
 }
 
+.portal-tv-tile > header > div {
+  min-width: 0;
+}
+
 .portal-tv-tile > header strong {
   display: block;
-  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(0.95rem, min(7cqh, 5cqw), 2rem);
+  line-height: 1.25;
   font-weight: 600;
 }
 
@@ -251,7 +269,7 @@ html[data-theme='light'] .portal-tv-tile.is-heat-hot > header strong {
   display: block;
   color: var(--tv-muted);
   font-variant-numeric: tabular-nums;
-  font-size: var(--captain-text-xs);
+  font-size: clamp(var(--captain-text-xs), min(4.6cqh, 3.2cqw), 1.25rem);
 }
 
 .portal-tv-tile > header em {
@@ -266,20 +284,27 @@ html[data-theme='light'] .portal-tv-tile.is-heat-hot > header strong {
 
 .portal-tv-metrics {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 1.3fr));
+  align-content: space-evenly;
   gap: 0.55rem 0.5rem;
+}
+
+.portal-tv-metrics span {
+  white-space: nowrap;
+  font-size: clamp(var(--captain-text-xs), min(4.8cqh, 3.2cqw), 1.25rem);
 }
 
 .portal-tv-metrics strong {
   display: block;
   font-variant-numeric: tabular-nums;
-  font-size: 1.05rem;
+  font-size: clamp(1rem, min(11cqh, 5.5cqw), 3.5rem);
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.1;
 }
 
 .portal-tv-metrics strong.is-lg {
-  font-size: 1.4rem;
+  font-size: clamp(1.2rem, min(18cqh, 8.5cqw), 6rem);
   white-space: nowrap;
 }
 
@@ -343,11 +368,6 @@ html[data-theme='light'] .portal-tv-tile.is-heat-hot > header strong {
   font-size: 2.6rem;
 }
 
-.portal-tv.is-display .portal-tv-grid {
-  grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr));
-  gap: 0.8rem;
-}
-
 .portal-tv.is-display .portal-tv-ticker {
   padding: 1.05rem 0;
 }
@@ -379,6 +399,28 @@ html[data-theme='light'] .portal-tv-tile.is-heat-hot > header strong {
 
   .portal-tv-clock time {
     font-size: 1.35rem;
+  }
+}
+
+@media (max-width: 700px) {
+  .portal-tv-top {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 0.6rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .portal-tv-pbx {
+    justify-self: center;
+    align-items: center;
+  }
+
+  .portal-tv-pbx.is-empty {
+    display: none;
+  }
+
+  .portal-tv-hero strong {
+    font-size: 1.4rem;
   }
 }
 

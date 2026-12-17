@@ -311,6 +311,7 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
           <span className="portal-who">{identity}</span>
         </>
       )}
+      banner={user.portal_readonly ? <p className="view-only-banner" role="status">{t('banner.viewOnly')}</p> : null}
       headerEnd={(
         <>
           <button
@@ -461,16 +462,10 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
 }
 
 export function PortalApp(props: Props) {
-  const t = useT('portal');
   const [dnd, setDnd] = useState(false);
   const locked = props.user.portal_readonly === true;
   return (
     <ViewOnlyProvider value={locked}>
-      {locked ? (
-        <p className="view-only-banner" role="status">
-          {t('banner.viewOnly')}
-        </p>
-      ) : null}
       <PortalPhoneProvider dnd={dnd}>
         <PortalChrome {...props} onDnd={setDnd} />
       </PortalPhoneProvider>
