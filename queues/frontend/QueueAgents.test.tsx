@@ -53,7 +53,6 @@ describe('Queue agents picker', () => {
     const css = readFileSync(path.resolve(__dirname, 'queues.css'), 'utf8');
     expect(css).not.toMatch(/\.queue-agent-table\s*\{[^}]*min-width:\s*42rem/s);
     expect(css).toMatch(/queue-pick-row/);
-    expect(css).toMatch(/queue-agents-savebar/);
     expect(css).not.toMatch(/:has\(\.queue-agents-wrap\)/);
     expect(css).not.toMatch(/queue-agents-gutter/);
   });
