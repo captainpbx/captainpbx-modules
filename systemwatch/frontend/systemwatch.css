@@ -483,7 +483,8 @@
 .pulse-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  flex: 1;
+  grid-auto-rows: 1fr;
+  flex: 1 0 auto;
   gap: 1px;
   margin: 0;
   border: 1px solid var(--captain-color-line);
@@ -658,9 +659,10 @@
 
 .pulse-spark {
   display: block;
-  flex: 1;
+  flex: 1 1 1.25rem;
+  height: 1.25rem;
   width: 100%;
-  min-height: 2.15rem;
+  min-height: 1.25rem;
   max-height: 5rem;
   margin-top: auto;
   padding-top: 0.35rem;
