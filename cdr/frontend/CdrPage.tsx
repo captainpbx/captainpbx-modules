@@ -1,7 +1,30 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, AudioPlayer, Badge, Button, HelpTip, Page, Pagination, Panel, RowExpandButton, Table, usePageLoading } from '@captaincore/ui';
+import {
+  AudioPlayer,
+  Badge,
+  Button,
+  Chart,
+  DataTable,
+  FilterBar,
+  FilterSelect,
+  Legend,
+  Metric,
+  Page,
+  RangeBar,
+  Ranking,
+  ReportCard,
+  ReportFrame,
+  RowExpandButton,
+  SearchBox,
+  Split,
+  useToast,
+  type ChartTone,
+  type DataColumn,
+  type FilterChip,
+  type SortState,
+} from '@captaincore/ui';
 import './cdr.css';
 
 export const routePath = '/call-analytics';
@@ -73,41 +96,14 @@ type FlowStep = {
 
 const DEFAULT_PRESET: PresetKey = '60d';
 
-const VOLUME_PRESETS: Array<{ key: Extract<PresetKey, 'today' | '7d' | '30d' | '60d' | '90d'>; label: string }> = [
-  { key: 'today', label: 'Today' },
-  { key: '7d', label: '7 days' },
-  { key: '30d', label: '30 days' },
-  { key: '60d', label: '60 days' },
-  { key: '90d', label: '90 days' },
-];
-
-const DISP_COLOR: Record<string, string> = {
-  ANSWERED: '#12805c',
-  'NO ANSWER': '#c2410c',
-  BUSY: '#b45309',
-  CANCEL: '#a16207',
-  FAILED: '#b42318',
-  UNKNOWN: '#64748b',
+/** The color of each way a call can end. Anything else is neutral. */
+const ENDED: Record<string, ChartTone> = {
+  ANSWERED: 'good',
+  'NO ANSWER': 'bad',
+  FAILED: 'bad',
+  BUSY: 'warn',
+  CANCEL: 'warn',
 };
-
-function dispColor(name: string): string {
-  return DISP_COLOR[name.toUpperCase()] ?? '#5b6b7c';
-}
-
-function donutGradient(mix: Array<{ disposition: string; calls: number }>, total: number): string {
-  if (total <= 0 || mix.length === 0) {
-    return 'conic-gradient(#e2e8f0 0 100%)';
-  }
-  let acc = 0;
-  const parts: string[] = [];
-  mix.forEach((row, i) => {
-    const start = (acc / total) * 100;
-    acc += row.calls;
-    const end = i === mix.length - 1 ? 100 : (acc / total) * 100;
-    parts.push(`${dispColor(row.disposition)} ${start}% ${end}%`);
-  });
-  return `conic-gradient(${parts.join(', ')})`;
-}
 
 type Filters = {
   from: string;
@@ -119,41 +115,9 @@ type Filters = {
   q: string;
 };
 
-type SortKey = 'start' | 'talk' | 'ring' | 'mos' | 'from' | 'to' | 'did' | 'status' | 'dir';
-type SortDir = 'asc' | 'desc';
-
-const SORT_CHOICES: Array<{ value: `${SortKey}:${SortDir}`; label: string }> = [
-  { value: 'start:desc', label: 'Newest first' },
-  { value: 'start:asc', label: 'Oldest first' },
-  { value: 'talk:desc', label: 'Longest talk' },
-  { value: 'talk:asc', label: 'Shortest talk' },
-  { value: 'ring:desc', label: 'Longest ring' },
-  { value: 'ring:asc', label: 'Shortest ring' },
-  { value: 'mos:desc', label: 'Highest MOS' },
-  { value: 'mos:asc', label: 'Lowest MOS' },
-  { value: 'from:asc', label: 'From A–Z' },
-  { value: 'from:desc', label: 'From Z–A' },
-  { value: 'to:asc', label: 'To A–Z' },
-  { value: 'to:desc', label: 'To Z–A' },
-  { value: 'did:asc', label: 'DID A–Z' },
-  { value: 'did:desc', label: 'DID Z–A' },
-  { value: 'status:asc', label: 'Status A–Z' },
-  { value: 'status:desc', label: 'Status Z–A' },
-  { value: 'dir:asc', label: 'Direction A–Z' },
-  { value: 'dir:desc', label: 'Direction Z–A' },
-];
-
 type PresetKey = 'today' | 'yesterday' | '7d' | '30d' | '60d' | '90d' | 'month';
 
-const PRESETS: Array<{ key: PresetKey; label: string }> = [
-  { key: 'today', label: 'Today' },
-  { key: 'yesterday', label: 'Yesterday' },
-  { key: '7d', label: '7 days' },
-  { key: '30d', label: '30 days' },
-  { key: '60d', label: '60 days' },
-  { key: '90d', label: '90 days' },
-  { key: 'month', label: 'This month' },
-];
+const PRESETS: PresetKey[] = ['today', 'yesterday', '7d', '30d', '60d', '90d', 'month'];
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -206,15 +170,17 @@ function toApiDateTime(local: string, endOfMinute = false): string {
   return `${full[1]} ${full[2]}:${full[3]}:${sec}.000000`;
 }
 
-function formatFilterRange(from: string, to: string): string {
-  const tidy = (v: string) => v.replace('T', ' ').slice(0, 16);
-  if (!from && !to) return 'All time';
-  if (from && to) return `${tidy(from)} → ${tidy(to)}`;
-  if (from) return `From ${tidy(from)}`;
-  return `Until ${tidy(to)}`;
+/** The applied dates, such as "Oct 19 – Dec 17, 2026". */
+function rangeText(from: string, to: string): string {
+  const a = new Date(from);
+  const b = new Date(to);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) {
+    return '';
+  }
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).formatRange(a, b);
 }
 
-function qs(filters: Filters, page: number, perPage: number, sort: SortKey, dir: SortDir): string {
+function filterQs(filters: Filters, sort: SortState): string {
   const p = new URLSearchParams();
   if (filters.from) p.set('from', toApiDateTime(filters.from, false));
   if (filters.to) p.set('to', toApiDateTime(filters.to, true));
@@ -223,95 +189,14 @@ function qs(filters: Filters, page: number, perPage: number, sort: SortKey, dir:
   if (filters.disposition) p.set('disposition', filters.disposition);
   if (filters.quality) p.set('quality', filters.quality);
   if (filters.q) p.set('q', filters.q);
-  p.set('page', String(page));
-  p.set('per_page', String(perPage));
-  p.set('sort', sort);
-  p.set('dir', dir);
+  p.set('sort', sort.by);
+  p.set('dir', sort.dir);
   return p.toString();
 }
 
-function filterQs(filters: Filters, sort?: SortKey, dir?: SortDir): string {
-  const p = new URLSearchParams();
-  if (filters.from) p.set('from', toApiDateTime(filters.from, false));
-  if (filters.to) p.set('to', toApiDateTime(filters.to, true));
-  if (filters.direction) p.set('direction', filters.direction);
-  if (filters.did) p.set('did', filters.did);
-  if (filters.disposition) p.set('disposition', filters.disposition);
-  if (filters.quality) p.set('quality', filters.quality);
-  if (filters.q) p.set('q', filters.q);
-  if (sort) p.set('sort', sort);
-  if (dir) p.set('dir', dir);
-  return p.toString();
-}
-
-function sortHint(col: SortKey, dir: SortDir): string {
-  if (col === 'start') return dir === 'desc' ? 'Newest first' : 'Oldest first';
-  if (col === 'talk') return dir === 'desc' ? 'Longest talk' : 'Shortest talk';
-  if (col === 'ring') return dir === 'desc' ? 'Longest ring' : 'Shortest ring';
-  if (col === 'mos') return dir === 'desc' ? 'Highest MOS' : 'Lowest MOS';
-  if (col === 'from') return dir === 'asc' ? 'From A–Z' : 'From Z–A';
-  if (col === 'to') return dir === 'asc' ? 'To A–Z' : 'To Z–A';
-  if (col === 'did') return dir === 'asc' ? 'DID A–Z' : 'DID Z–A';
-  if (col === 'status') return dir === 'asc' ? 'Status A–Z' : 'Status Z–A';
-  return dir === 'asc' ? 'A–Z' : 'Z–A';
-}
-
-function SortHead({
-  label,
-  col,
-  sort,
-  dir,
-  onSort,
-  align = 'start',
-}: {
-  label: string;
-  col: SortKey;
-  sort: SortKey;
-  dir: SortDir;
-  onSort: (col: SortKey) => void;
-  align?: 'start' | 'end';
-}) {
-  const active = sort === col;
-  return (
-    <button
-      type="button"
-      className={`cdr-sort${active ? ' is-active' : ''}${align === 'end' ? ' is-end' : ''}`}
-      title={sortHint(col, active ? dir : col === 'from' || col === 'to' || col === 'did' || col === 'status' ? 'asc' : 'desc')}
-      aria-label={`${label}. ${sortHint(col, active ? dir : 'desc')}`}
-      onClick={() => onSort(col)}
-    >
-      {label}
-      <span className="cdr-sort__mark" aria-hidden>
-        {active ? (dir === 'asc' ? '↑' : '↓') : '↕'}
-      </span>
-    </button>
-  );
-}
-
-function dirTone(dir: string): 'ok' | 'warn' | 'muted' | 'bad' {
-  if (dir === 'inbound') return 'ok';
-  if (dir === 'outbound') return 'warn';
-  return 'muted';
-}
-
-function dirLabel(dir: string): string {
-  if (dir === 'inbound') return 'In';
-  if (dir === 'outbound') return 'Out';
-  if (dir === 'internal') return 'Int';
-  return dir || '—';
-}
-
-function dispTone(d: string): 'ok' | 'warn' | 'muted' | 'bad' {
-  if (d === 'ANSWERED') return 'ok';
-  if (d === 'NO ANSWER' || d === 'BUSY' || d === 'CANCEL') return 'bad';
-  return 'muted';
-}
-
-function fmtSec(n: number): string {
-  const s = Math.max(0, Math.floor(n));
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return m > 0 ? `${m}m ${pad(r)}s` : `${r}s`;
+function endedTone(value: string): 'ok' | 'warn' | 'bad' | 'off' {
+  const tone = ENDED[value.toUpperCase()];
+  return tone === 'good' ? 'ok' : tone === 'warn' ? 'warn' : tone === 'bad' ? 'bad' : 'off';
 }
 
 function fmtHms(n: number): string {
@@ -322,10 +207,16 @@ function fmtHms(n: number): string {
   return `${h}:${pad(m)}:${pad(r)}`;
 }
 
+/** Short times read as 1:05 and long ones as 1:02:05. */
+function fmtShort(n: number): string {
+  const s = Math.max(0, Math.floor(n));
+  return s >= 3600 ? fmtHms(s) : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+}
+
 function fmtWhen(value: string | null): string {
   if (!value) return '—';
-  const raw = String(value).replace('T', ' ');
-  return raw.length >= 16 ? raw.slice(0, 16) : raw.slice(0, 19);
+  const at = new Date(String(value).slice(0, 19).replace(' ', 'T'));
+  return Number.isNaN(at.getTime()) ? String(value) : at.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 function mosTone(q: CallRow['quality']): 'ok' | 'warn' | 'bad' | 'muted' {
@@ -368,26 +259,23 @@ const emptySummary: Summary = {
 
 export function CdrPage() {
   const t = useT('cdr');
-  const initial = presetRange(DEFAULT_PRESET);
+  const toast = useToast();
   const initialQ = qFromUrl();
-  const [draft, setDraft] = useState<Filters>({
-    from: initial.from,
-    to: initial.to,
+  const [filters, setFilters] = useState<Filters>({
+    ...presetRange(DEFAULT_PRESET),
     direction: '',
     did: '',
     disposition: '',
     quality: '',
     q: initialQ,
   });
-  const [applied, setApplied] = useState<Filters>(draft);
-  const [preset, setPreset] = useState<PresetKey | ''>(initialQ ? '' : DEFAULT_PRESET);
+  const [preset, setPreset] = useState<PresetKey | ''>(DEFAULT_PRESET);
   const [rows, setRows] = useState<CallRow[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(PAGE_SIZE);
-  const [sort, setSort] = useState<SortKey>('start');
-  const [dir, setDir] = useState<SortDir>('desc');
+  const [sort, setSort] = useState<SortState>({ by: 'start', dir: 'desc' });
   const [summary, setSummary] = useState<Summary>(emptySummary);
   const [charts, setCharts] = useState<Charts | null>(null);
   const [dids, setDids] = useState<Array<{ did: string; calls: number }>>([]);
@@ -397,176 +285,83 @@ export function CdrPage() {
   const [flowIvrUrl, setFlowIvrUrl] = useState<string | null>(null);
   const [flowLoading, setFlowLoading] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [tableLoading, setTableLoading] = useState(false);
-  const [pageLoading, finishLoading] = usePageLoading();
-  const [volHover, setVolHover] = useState<{
-    bucket: string;
-    inbound: number;
-    outbound: number;
-    internal: number;
-    calls: number;
-    x: number;
-    y: number;
-  } | null>(null);
-  const volChartRef = useRef<HTMLDivElement | null>(null);
+  const [tableLoading, setTableLoading] = useState(true);
 
-  const loadMeta = useCallback(async (filters: Filters) => {
-    setError(null);
+  const loadMeta = useCallback(async (next: Filters) => {
     setLoading(true);
     try {
-      const q = filterQs(filters);
+      const q = filterQs(next, { by: 'start', dir: 'desc' });
       const [sumRes, chartRes, didRes] = await Promise.all([
         api('GET', `/api/v1/cdr/summary?${q}`),
         api('GET', `/api/v1/cdr/charts?${q}`),
         api('GET', `/api/v1/cdr/filters/dids?${q}`),
       ]);
-      if (!sumRes.ok && !chartRes.ok) {
-        setError('Select a tenant to view call analytics');
-        return;
-      }
       if (sumRes.ok && sumRes.data.summary) {
         setSummary(sumRes.data.summary as Summary);
       }
-      if (chartRes.ok && chartRes.data.charts) {
-        setCharts(chartRes.data.charts as Charts);
-      } else {
-        setCharts(null);
-      }
+      setCharts(chartRes.ok && chartRes.data.charts ? (chartRes.data.charts as Charts) : null);
       if (didRes.ok && Array.isArray(didRes.data.dids)) {
         setDids(didRes.data.dids as Array<{ did: string; calls: number }>);
       }
     } finally {
       setLoading(false);
-      finishLoading();
-    }
-  }, [finishLoading]);
-
-  const loadCalls = useCallback(async (filters: Filters, pageNum: number, size: number, sortKey: SortKey, sortDir: SortDir) => {
-    setTableLoading(true);
-    const res = await api('GET', `/api/v1/cdr/calls?${qs(filters, pageNum, size, sortKey, sortDir)}`);
-    setTableLoading(false);
-    if (!res.ok) {
-      setError('Select a tenant to view call analytics');
-      setRows([]);
-      setTotal(null);
-      setHasMore(false);
-      return;
-    }
-    setRows(Array.isArray(res.data.items) ? (res.data.items as CallRow[]) : []);
-    setTotal(typeof res.data.total === 'number' ? res.data.total : null);
-    setHasMore(res.data.has_more === true);
-    const serverPage = Number(res.data.page ?? pageNum);
-    if (serverPage !== pageNum) {
-      setPage(serverPage);
     }
   }, []);
 
-  useEffect(() => {
-    void loadMeta(applied);
-  }, [applied, loadMeta]);
+  const loadCalls = useCallback(
+    async (next: Filters, pageNum: number, size: number, order: SortState) => {
+      setTableLoading(true);
+      const res = await api('GET', `/api/v1/cdr/calls?${filterQs(next, order)}&page=${pageNum}&per_page=${size}`);
+      setTableLoading(false);
+      if (!res.ok) {
+        setError(t('error.load'));
+        setRows([]);
+        setTotal(null);
+        setHasMore(false);
+        return;
+      }
+      setError(null);
+      setRows(Array.isArray(res.data.items) ? (res.data.items as CallRow[]) : []);
+      setTotal(typeof res.data.total === 'number' ? res.data.total : null);
+      setHasMore(res.data.has_more === true);
+      const serverPage = Number(res.data.page ?? pageNum);
+      if (serverPage !== pageNum) {
+        setPage(serverPage);
+      }
+    },
+    [t],
+  );
 
   useEffect(() => {
-    void loadCalls(applied, page, perPage, sort, dir);
-  }, [applied, page, perPage, sort, dir, loadCalls]);
+    void loadMeta(filters);
+  }, [filters, loadMeta]);
 
-  function applyFilters(next?: Partial<Filters>, nextPreset: PresetKey | '' = '') {
-    const merged = { ...draft, ...next };
-    setDraft(merged);
-    setApplied(merged);
+  useEffect(() => {
+    void loadCalls(filters, page, perPage, sort);
+  }, [filters, page, perPage, sort, loadCalls]);
+
+  function change(next: Partial<Filters>, nextPreset: PresetKey | '' = preset): void {
+    setFilters((current) => ({ ...current, ...next }));
     setPreset(nextPreset);
     setPage(1);
     setExpanded(null);
-    setVolHover(null);
   }
 
-  function applyPreset(key: PresetKey) {
-    // Pressing the active range again returns to the default 60-day window.
-    const next = preset === key ? DEFAULT_PRESET : key;
-    applyFilters(presetRange(next), next);
+  function retry(): void {
+    void loadMeta(filters);
+    void loadCalls(filters, page, perPage, sort);
   }
 
   type KpiFilter = { direction?: string; disposition?: string; quality?: string };
 
   function kpiActive(match: KpiFilter): boolean {
-    if (match.direction !== undefined && applied.direction !== match.direction) {
-      return false;
-    }
-    if (match.disposition !== undefined && applied.disposition !== match.disposition) {
-      return false;
-    }
-    if (match.quality !== undefined && applied.quality !== match.quality) {
-      return false;
-    }
-    return true;
+    return (Object.keys(match) as Array<keyof KpiFilter>).every((key) => filters[key] === match[key]);
   }
 
-  function toggleKpiFilter(match: KpiFilter): void {
-    if (kpiActive(match)) {
-      applyFilters(
-        {
-          ...(match.direction !== undefined ? { direction: '' } : {}),
-          ...(match.disposition !== undefined ? { disposition: '' } : {}),
-          ...(match.quality !== undefined ? { quality: '' } : {}),
-        },
-        preset,
-      );
-      return;
-    }
-    applyFilters(
-      {
-        ...(match.direction !== undefined ? { direction: match.direction } : {}),
-        ...(match.disposition !== undefined ? { disposition: match.disposition } : {}),
-        ...(match.quality !== undefined ? { quality: match.quality } : {}),
-      },
-      preset,
-    );
-  }
-
-  function applyField(field: keyof Filters, value: string): void {
-    applyFilters({ [field]: value }, field === 'from' || field === 'to' ? '' : preset);
-  }
-
-  function clearFilter(field: 'direction' | 'did' | 'disposition' | 'quality' | 'q'): void {
-    applyFilters({ [field]: '' }, preset);
-  }
-
-  function applySort(col: SortKey): void {
-    if (sort === col) {
-      setDir((d) => (d === 'desc' ? 'asc' : 'desc'));
-    } else {
-      setSort(col);
-      setDir(col === 'from' || col === 'to' || col === 'did' || col === 'status' ? 'asc' : 'desc');
-    }
-    setPage(1);
-    setExpanded(null);
-  }
-
-  function applyDateField(field: 'from' | 'to', value: string) {
-    const merged = { ...draft, [field]: value };
-    setDraft(merged);
-    setApplied(merged);
-    setPreset('');
-    setPage(1);
-    setExpanded(null);
-    setVolHover(null);
-  }
-
-  function onVolumeBarPointer(
-    v: Charts['volume'][number],
-    e: ReactPointerEvent<HTMLDivElement>,
-  ): void {
-    const box = volChartRef.current?.getBoundingClientRect();
-    if (!box) return;
-    const totalV = v.calls || v.inbound + v.outbound + v.internal;
-    setVolHover({
-      bucket: v.bucket,
-      inbound: v.inbound,
-      outbound: v.outbound,
-      internal: v.internal,
-      calls: totalV,
-      x: Math.min(box.width - 12, Math.max(12, e.clientX - box.left)),
-      y: Math.max(8, e.clientY - box.top - 8),
-    });
+  /** A second press on the same number clears what the first one set. */
+  function toggleKpi(match: KpiFilter): void {
+    const on = kpiActive(match);
+    change(Object.fromEntries(Object.entries(match).map(([key, value]) => [key, on ? '' : value])));
   }
 
   async function toggleExpand(id: string) {
@@ -590,10 +385,10 @@ export function CdrPage() {
   }
 
   async function downloadExport(format: 'csv' | 'json') {
-    const q = filterQs(applied, sort, dir) + `&format=${format}`;
+    const q = `${filterQs(filters, sort)}&format=${format}`;
     const res = await fetch(`/api/v1/cdr/export?${q}`, { credentials: 'same-origin' });
     if (!res.ok) {
-      setError(res.status === 403 ? 'Export requires cdr.export permission' : 'Export failed (check row cap / filters)');
+      toast.error(t('export.failed'), t(res.status === 403 ? 'export.no_permission' : 'export.too_many'));
       return;
     }
     const blob = await res.blob();
@@ -606,637 +401,284 @@ export function CdrPage() {
   }
 
   const listTotal = total ?? summary.calls;
-  const pageCount = Math.max(1, Math.ceil((listTotal || 0) / perPage));
-  const maxVol = Math.max(1, ...(charts?.volume ?? []).map((v) => v.inbound + v.outbound + v.internal));
-  const maxDid = Math.max(1, ...(charts?.top_dids ?? []).map((d) => d.calls));
-  const maxDisp = Math.max(1, ...(charts?.disposition_mix ?? []).map((d) => d.calls));
+  const volume = charts?.volume ?? [];
+  const byBucket = (field: 'inbound' | 'outbound' | 'internal') => Object.fromEntries(volume.map((v) => [v.bucket, v[field]]));
+  const ended = (value: string): string => {
+    const key = `ended.${value.toLowerCase().replace(/ /g, '_')}`;
+    const label = t(key);
+    return label === key ? value || t('ended.unknown') : label;
+  };
+  const way = (value: string): string => (['inbound', 'outbound', 'internal'].includes(value) ? t(`direction.${value}`) : value || '—');
 
-  const kpis: Array<{
-    label: string;
-    value: string | number;
-    match: KpiFilter | null;
-    danger?: boolean;
-  }> = [
-    { label: 'Incoming', value: summary.incoming, match: { direction: 'inbound', disposition: '' } },
-    { label: 'Outgoing', value: summary.outgoing, match: { direction: 'outbound', disposition: '' } },
-    { label: 'Missed', value: summary.missed, match: { direction: 'inbound', disposition: 'missed' }, danger: true },
-    { label: 'Answered', value: summary.answered, match: { disposition: 'ANSWERED' } },
-    { label: 'Poor quality', value: summary.poor_quality, match: { quality: 'poor' }, danger: true },
-    { label: 'Talk time', value: fmtHms(summary.talk_seconds), match: null },
-    { label: 'ASR', value: `${Math.round(summary.asr * 100)}%`, match: null },
+  const kpis: Array<{ key: string; value: string; match?: KpiFilter; bad?: boolean }> = [
+    { key: 'incoming', value: summary.incoming.toLocaleString(), match: { direction: 'inbound', disposition: '' } },
+    { key: 'outgoing', value: summary.outgoing.toLocaleString(), match: { direction: 'outbound', disposition: '' } },
+    { key: 'missed', value: summary.missed.toLocaleString(), match: { direction: 'inbound', disposition: 'missed' }, bad: summary.missed > 0 },
+    { key: 'answered', value: summary.answered.toLocaleString(), match: { disposition: 'ANSWERED' } },
+    { key: 'poor_quality', value: summary.poor_quality.toLocaleString(), match: { quality: 'poor' }, bad: summary.poor_quality > 0 },
+    { key: 'talk', value: fmtHms(summary.talk_seconds) },
+    { key: 'asr', value: `${Math.round(summary.asr * 100)}%` },
   ];
 
-  const activeChips: Array<{ key: string; label: string; clear: () => void }> = [];
-  if (applied.direction === 'inbound' && applied.disposition === 'missed') {
-    activeChips.push({ key: 'missed', label: 'Missed inbound', clear: () => applyFilters({ direction: '', disposition: '' }, preset) });
-  } else {
-    if (applied.direction === 'inbound') {
-      activeChips.push({ key: 'dir', label: 'Incoming', clear: () => clearFilter('direction') });
-    } else if (applied.direction === 'outbound') {
-      activeChips.push({ key: 'dir', label: 'Outgoing', clear: () => clearFilter('direction') });
-    } else if (applied.direction === 'internal') {
-      activeChips.push({ key: 'dir', label: 'Internal', clear: () => clearFilter('direction') });
-    }
-    if (applied.disposition === 'ANSWERED') {
-      activeChips.push({ key: 'disp', label: 'Answered', clear: () => clearFilter('disposition') });
-    } else if (applied.disposition === 'missed') {
-      activeChips.push({ key: 'disp', label: 'Missed', clear: () => clearFilter('disposition') });
-    } else if (applied.disposition === 'NO ANSWER') {
-      activeChips.push({ key: 'disp', label: 'No answer', clear: () => clearFilter('disposition') });
-    } else if (applied.disposition === 'BUSY') {
-      activeChips.push({ key: 'disp', label: 'Busy', clear: () => clearFilter('disposition') });
-    } else if (applied.disposition === 'FAILED') {
-      activeChips.push({ key: 'disp', label: 'Failed', clear: () => clearFilter('disposition') });
-    }
+  const chips: FilterChip[] = [];
+  if (filters.q) {
+    chips.push({ key: 'q', label: filters.q, onClear: () => change({ q: '' }) });
   }
-  if (applied.did) {
-    activeChips.push({ key: 'did', label: `DID ${applied.did}`, clear: () => clearFilter('did') });
+  if (filters.direction) {
+    chips.push({ key: 'direction', label: way(filters.direction), onClear: () => change({ direction: '' }) });
   }
-  if (applied.q) {
-    activeChips.push({ key: 'q', label: `Party ${applied.q}`, clear: () => clearFilter('q') });
+  if (filters.did) {
+    chips.push({ key: 'did', label: `${t('column.did')} ${filters.did}`, onClear: () => change({ did: '' }) });
   }
-  if (applied.quality === 'poor') {
-    activeChips.push({ key: 'quality', label: 'Poor MOS', clear: () => clearFilter('quality') });
-  } else if (applied.quality === 'fair') {
-    activeChips.push({ key: 'quality', label: 'Fair MOS', clear: () => clearFilter('quality') });
-  } else if (applied.quality === 'good') {
-    activeChips.push({ key: 'quality', label: 'Good MOS', clear: () => clearFilter('quality') });
+  if (filters.disposition) {
+    chips.push({ key: 'disposition', label: ended(filters.disposition), onClear: () => change({ disposition: '' }) });
   }
+  if (filters.quality) {
+    chips.push({ key: 'quality', label: `${t('filter.quality')}: ${t(`quality.${filters.quality}`)}`, onClear: () => change({ quality: '' }) });
+  }
+
+  const all = { value: '', label: t('filter.all') };
+  const columns: DataColumn<CallRow>[] = [
+    {
+      key: 'open',
+      label: t('aria-label.toggle_call_flow'),
+      hideLabel: true,
+      className: 'ax-col-expand',
+      render: (row) => <RowExpandButton open={expanded === row.id} onClick={() => void toggleExpand(row.id)} label={t('aria-label.toggle_call_flow')} />,
+    },
+    { key: 'start', label: t('column.started'), help: t('help.started'), sort: 'start', first: 'desc', className: 'is-num', render: (row) => <time title={row.start_at ?? undefined}>{fmtWhen(row.start_at)}</time> },
+    { key: 'dir', label: t('column.direction'), help: t('help.dir'), sort: 'dir', first: 'asc', className: 'is-tight', render: (row) => way(row.direction) },
+    { key: 'from', label: t('column.from'), help: t('help.from'), sort: 'from', className: 'is-cut', render: (row) => <span title={row.source}>{row.source || '—'}</span> },
+    {
+      key: 'to',
+      label: t('column.to'),
+      help: t('help.to'),
+      sort: 'to',
+      className: 'is-cut',
+      render: (row) => (
+        <span title={row.destination}>
+          {row.destination || '—'}
+          {row.original_destination && row.original_destination !== row.destination ? (
+            <span className="ax-cell-sub"> {t('flow.first', { number: row.original_destination })}</span>
+          ) : null}
+        </span>
+      ),
+    },
+    { key: 'did', label: t('column.did'), help: t('help.did'), sort: 'did', className: 'is-num', render: (row) => row.did || '—' },
+    {
+      key: 'status',
+      label: t('column.result'),
+      help: t('help.status'),
+      sort: 'status',
+      render: (row) => <span className={`ax-status is-${endedTone(row.disposition)}`}>{ended(row.disposition)}</span>,
+    },
+    { key: 'ring', label: t('column.ring'), help: t('help.ring'), sort: 'ring', first: 'desc', align: 'end', render: (row) => fmtShort(row.ringsec) },
+    { key: 'talk', label: t('column.talk'), help: t('help.talk'), sort: 'talk', first: 'desc', align: 'end', render: (row) => (row.billsec > 0 ? fmtShort(row.billsec) : '—') },
+    {
+      key: 'mos',
+      label: t('column.mos'),
+      help: t('help.mos'),
+      sort: 'mos',
+      first: 'desc',
+      align: 'end',
+      render: (row) =>
+        row.mos == null ? (
+          '—'
+        ) : (
+          <span title={mosTitle(row)}>{row.quality && row.quality !== 'good' ? <Badge tone={mosTone(row.quality)}>{`${row.mos.toFixed(2)} ${t(`quality.${row.quality}`)}`}</Badge> : row.mos.toFixed(2)}</span>
+        ),
+    },
+    {
+      key: 'recording',
+      label: t('column.recording'),
+      hideLabel: true,
+      render: (row) =>
+        row.recording?.stream_url ? (
+          <AudioPlayer fetchUrl={row.recording.stream_url} />
+        ) : row.recording?.locked ? (
+          <span title={t('page.title_2')}>{t('recording.locked')}</span>
+        ) : (
+          '—'
+        ),
+    },
+  ];
+
+  function flowOf(row: CallRow) {
+    return (
+      <div className="cdr-flow">
+        <header>
+          <div>
+            <strong>{t('flow.title')}</strong>
+            <span>
+              {row.source || '—'} → {row.destination || '—'}
+              {row.original_destination && row.original_destination !== row.destination ? ` · ${t('flow.first', { number: row.original_destination })}` : ''}
+            </span>
+            <span>
+              {t('flow.call_id', { id: row.uniqueid || row.linkedid })}
+              {row.orig_channel ? ` · ${row.orig_channel}` : ''}
+              {row.mos != null ? ` · MOS ${row.mos.toFixed(2)}` : ''}
+            </span>
+          </div>
+          {flowIvrUrl && flow.some((s) => s.kind === 'ivr') ? <a href={flowIvrUrl}>{t('flow.ivr_report')}</a> : null}
+        </header>
+        {flowLoading ? <p>{t('flow.loading')}</p> : null}
+        {!flowLoading && flow.length === 0 ? <p>{t('flow.empty')}</p> : null}
+        <ol>
+          {flow.map((step) => (
+            <li key={step.id} className={step.kind === 'ivr' ? 'is-ivr' : step.role === 'peer' ? 'is-peer' : undefined}>
+              <time>{String(step.occurred_at).replace('T', ' ').slice(11, 19)}</time>
+              <div className="cdr-flow__body">
+                <strong>{step.label}</strong>
+                {step.kind === 'note' && step.payload?.text ? <span className="cdr-flow__note">{String(step.payload.text)}</span> : null}
+                {step.role === 'peer' || step.party || step.channel ? (
+                  <span className="cdr-flow__meta">
+                    {t(step.role === 'peer' ? 'flow.other_leg' : 'flow.first_leg')}
+                    {step.party ? ` · ${step.party}` : ''}
+                    {step.channel ? ` · ${step.channel}` : ''}
+                  </span>
+                ) : null}
+              </div>
+              <code>{step.cel_name || step.type.replace(/^call\./, '')}</code>
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  }
+
+  const quiet = volume.every((v) => v.inbound + v.outbound + v.internal === 0);
+  const series = [
+    { key: 'inbound', label: t('direction.inbound'), tone: 'a' as const, values: byBucket('inbound') },
+    { key: 'outbound', label: t('direction.outbound'), tone: 'b' as const, values: byBucket('outbound') },
+    { key: 'internal', label: t('direction.internal'), tone: 'off' as const, values: byBucket('internal') },
+  ];
 
   return (
     <Page
       title={t('page.title')}
-      lede={t('page.lede')}
-      loading={pageLoading}
       actions={
         <>
-          <div className="cdr-export">
-            <Button type="button" variant="secondary" onClick={() => void downloadExport('csv')}>
-              Export CSV
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => void downloadExport('json')}>
-              JSON
-            </Button>
-          </div>
-</>
+          <Button viewOk onClick={() => void downloadExport('csv')}>
+            {t('export.csv')}
+          </Button>
+          <Button viewOk onClick={() => void downloadExport('json')}>
+            {t('export.json')}
+          </Button>
+        </>
       }
     >
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-
-      <section className={`cdr-shell${loading ? ' is-loading' : ''}`}>
-        <div className="cdr-toolbar">
-          <div className="cdr-toolbar__presets" role="group" aria-label={t('aria-label.date_range')}>
-            {PRESETS.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                className={`cdr-chip${preset === p.key ? ' is-active' : ''}`}
-                onClick={() => applyPreset(p.key)}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="cdr-toolbar__fields">
-            <label>
-              <span>From</span>
-              <input
-                type="datetime-local"
-                value={draft.from}
-                onChange={(e) => applyDateField('from', e.target.value)}
-              />
-            </label>
-            <label>
-              <span>To</span>
-              <input
-                type="datetime-local"
-                value={draft.to}
-                onChange={(e) => applyDateField('to', e.target.value)}
-              />
-            </label>
-            <label>
-              <span>Direction</span>
-              <select
-                value={draft.direction}
-                onChange={(e) => applyField('direction', e.target.value)}
-              >
-                <option value="">All</option>
-                <option value="inbound">Incoming</option>
-                <option value="outbound">Outgoing</option>
-                <option value="internal">Internal</option>
-              </select>
-            </label>
-            <label>
-              <span>DID</span>
-              <select value={draft.did} onChange={(e) => applyField('did', e.target.value)}>
-                <option value="">All</option>
-                {dids.map((d) => (
-                  <option key={d.did} value={d.did}>
-                    {d.did} ({d.calls})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Disposition</span>
-              <select
-                value={draft.disposition}
-                onChange={(e) => applyField('disposition', e.target.value)}
-              >
-                <option value="">All</option>
-                <option value="ANSWERED">Answered</option>
-                <option value="missed">Missed</option>
-                <option value="NO ANSWER">No answer</option>
-                <option value="BUSY">Busy</option>
-                <option value="FAILED">Failed</option>
-              </select>
-            </label>
-            <label>
-              <span>Quality</span>
-              <select
-                value={draft.quality}
-                onChange={(e) => applyField('quality', e.target.value)}
-              >
-                <option value="">All</option>
-                <option value="poor">Poor</option>
-                <option value="fair">Fair</option>
-                <option value="good">Good</option>
-              </select>
-            </label>
-            <label className="cdr-toolbar__party">
-              <span>Party</span>
-              <input
-                type="search"
-                placeholder={t('placeholder.number_or_extension')}
-                value={draft.q}
-                onChange={(e) => setDraft({ ...draft, q: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') applyFilters({ q: draft.q }, preset);
-                }}
-              />
-            </label>
-            <div className="cdr-toolbar__actions">
-              <Button type="button" variant="primary" onClick={() => applyFilters({ q: draft.q }, preset)}>
-                Apply
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  const reset = { ...presetRange(DEFAULT_PRESET), direction: '', did: '', disposition: '', quality: '', q: '' };
-                  setDraft(reset);
-                  setApplied(reset);
-                  setPreset(DEFAULT_PRESET);
-                  setPage(1);
-                  setExpanded(null);
-                  setVolHover(null);
-                }}
-              >
-                Reset
-              </Button>
-            </div>
-          </div>
-
-          {activeChips.length > 0 ? (
-            <div className="cdr-active-filters" aria-label="Active filters">
-              <span className="cdr-active-filters__label">Filtered by</span>
-              {activeChips.map((chip) => (
-                <button
-                  key={chip.key}
-                  type="button"
-                  className="cdr-chip is-active cdr-chip--filter"
-                  onClick={chip.clear}
-                  title="Clear this filter"
-                >
-                  {chip.label}
-                  <span aria-hidden="true">×</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="cdr-kpis" role="list">
-          {kpis.map((kpi) => {
-            const active = kpi.match ? kpiActive(kpi.match) : false;
-            return (
-              <button
-                key={kpi.label}
-                type="button"
-                role="listitem"
-                className={`cdr-kpi${kpi.match ? '' : ' is-static'}${kpi.danger ? ' is-danger' : ''}${active ? ' is-active' : ''}`}
-                disabled={!kpi.match}
-                aria-pressed={kpi.match ? active : undefined}
-                onClick={() => {
-                  if (kpi.match) toggleKpiFilter(kpi.match);
-                }}
-              >
-                <span className="cdr-kpi__label">{kpi.label}</span>
-                <span className="cdr-kpi__value">{kpi.value}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="cdr-charts">
-          <section className="cdr-chart cdr-chart--volume">
-            <header className="cdr-chart__head">
-              <div>
-                <h3>Volume</h3>
-                <p>
-                  {formatFilterRange(applied.from, applied.to)}
-                  {' · '}
-                  {charts?.grain === 'hour' ? 'hourly' : 'daily'}
-                </p>
-              </div>
-              <div className="cdr-chart__tools">
-                <div className="cdr-chart__ranges" role="group" aria-label="Volume range">
-                  {VOLUME_PRESETS.map((p) => (
-                    <button
-                      key={p.key}
-                      type="button"
-                      className={`cdr-chip${preset === p.key ? ' is-active' : ''}`}
-                      onClick={() => applyPreset(p.key)}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-                <ul className="cdr-legend" aria-label={t('aria-label.series')}>
-                  <li><i className="is-in" /> Incoming</li>
-                  <li><i className="is-out" /> Outgoing</li>
-                  <li><i className="is-int" /> Internal</li>
-                </ul>
-              </div>
-            </header>
-            <div
-              ref={volChartRef}
-              className="cdr-plot"
-              onPointerLeave={() => setVolHover(null)}
-            >
-              <div className="cdr-plot__grid" aria-hidden>
-                <span />
-                <span />
-                <span />
-                <span />
-              </div>
-              <div className="cdr-bars" key={`${applied.from}|${applied.to}|${charts?.grain ?? ''}`}>
-                {(charts?.volume ?? []).map((v) => {
-                  const totalV = v.calls || v.inbound + v.outbound + v.internal;
-                  const active = volHover?.bucket === v.bucket;
-                  return (
-                    <div
-                      key={v.bucket}
-                      className={`cdr-bar${active ? ' is-active' : ''}`}
-                      onPointerEnter={(e) => onVolumeBarPointer(v, e)}
-                      onPointerMove={(e) => onVolumeBarPointer(v, e)}
-                    >
-                      <em className="cdr-bar__count">{totalV > 0 ? totalV : ''}</em>
-                      <div className="cdr-bar__track">
-                        <div className="cdr-bar__stack" style={{ height: `${totalV > 0 ? (totalV / maxVol) * 100 : 0}%` }}>
-                          <span style={{ flex: v.inbound || 0.0001 }} className="is-in" />
-                          <span style={{ flex: v.outbound || 0.0001 }} className="is-out" />
-                          <span style={{ flex: v.internal || 0.0001 }} className="is-int" />
-                        </div>
-                      </div>
-                      <span className="cdr-bar__label">{v.bucket.slice(charts?.grain === 'hour' ? 11 : 5)}</span>
-                    </div>
-                  );
-                })}
-              </div>
-              {volHover ? (
-                <div className="cdr-chart-tip" style={{ left: volHover.x, top: volHover.y }} role="tooltip">
-                  <div className="cdr-chart-tip__when">{volHover.bucket}</div>
-                  <div>
-                    Total: <strong>{volHover.calls}</strong>
-                  </div>
-                  <div>
-                    Incoming: <strong>{volHover.inbound}</strong>
-                  </div>
-                  <div>
-                    Outgoing: <strong>{volHover.outbound}</strong>
-                  </div>
-                  <div>
-                    Internal: <strong>{volHover.internal}</strong>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-            {(charts?.volume ?? []).every((v) => (v.calls || v.inbound + v.outbound + v.internal) === 0) ? (
-              <p className="cdr-empty">No volume in this range</p>
-            ) : null}
-          </section>
-
-          <section className="cdr-chart cdr-chart--disp">
-            <header className="cdr-chart__head">
-              <div>
-                <h3>Disposition</h3>
-                <p>How filtered calls ended</p>
-              </div>
-            </header>
-            <div className="cdr-disp">
-              <div className="cdr-donut" style={{ background: donutGradient(charts?.disposition_mix ?? [], summary.calls || maxDisp) }} aria-hidden>
-                <div className="cdr-donut__hole">
-                  <strong>{summary.calls}</strong>
-                  <span>calls</span>
-                </div>
-              </div>
-              <ul className="cdr-hbars">
-                {(charts?.disposition_mix ?? []).map((d) => {
-                  const pct = summary.calls > 0 ? Math.round((d.calls / summary.calls) * 100) : 0;
-                  return (
-                    <li key={d.disposition}>
-                      <span className="cdr-hbars__name">
-                        <i className="cdr-swatch" style={{ background: dispColor(d.disposition) }} />
-                        {d.disposition || 'UNKNOWN'}
-                      </span>
-                      <div className="cdr-hbar" aria-hidden>
-                        <i style={{ width: `${(d.calls / maxDisp) * 100}%`, background: dispColor(d.disposition) }} />
-                      </div>
-                      <em>
-                        {d.calls}
-                        <small>{pct}%</small>
-                      </em>
-                    </li>
-                  );
-                })}
-                {(charts?.disposition_mix ?? []).length === 0 ? <li className="cdr-empty">No data</li> : null}
-              </ul>
-            </div>
-          </section>
-
-          <section className="cdr-chart">
-            <header className="cdr-chart__head">
-              <div>
-                <h3>Top DIDs</h3>
-                <p>Inbound only</p>
-              </div>
-            </header>
-            <ul className="cdr-hbars">
-              {(charts?.top_dids ?? []).map((d) => (
-                <li key={d.did}>
-                  <button type="button" className="cdr-linkish" onClick={() => applyFilters({ did: d.did, direction: 'inbound' }, '')}>
-                    {d.did}
-                  </button>
-                  <div className="cdr-hbar" aria-hidden>
-                    <i style={{ width: `${(d.calls / maxDid) * 100}%` }} />
-                  </div>
-                  <em>{d.calls}</em>
-                </li>
-              ))}
-              {(charts?.top_dids ?? []).length === 0 ? <li className="cdr-empty">No inbound DIDs</li> : null}
-            </ul>
-          </section>
-        </div>
-
-        <Panel title={`Calls${listTotal ? ` · ${listTotal.toLocaleString()}` : ''}`}>
-          <div className="cdr-table-tools">
-            <div className="cdr-table-tools__left">
-              <label className="cdr-per-page">
-                <span>Rows</span>
-                <select
-                  value={perPage}
-                  onChange={(e) => {
-                    setPerPage(Number(e.target.value));
-                    setPage(1);
-                    setExpanded(null);
-                  }}
-                >
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-              </label>
-              <label className="cdr-per-page">
-                <span>Sort</span>
-                <select
-                  value={`${sort}:${dir}`}
-                  onChange={(e) => {
-                    const [nextSort, nextDir] = e.target.value.split(':') as [SortKey, SortDir];
-                    setSort(nextSort);
-                    setDir(nextDir);
-                    setPage(1);
-                    setExpanded(null);
-                  }}
-                  aria-label="Sort calls"
-                  title={t('help.sort')}
-                >
-                  {SORT_CHOICES.map((choice) => (
-                    <option key={choice.value} value={choice.value}>
-                      {choice.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {tableLoading ? <span className="cdr-muted">Loading page…</span> : null}
-          </div>
-          <div className={`cdr-table-wrap${tableLoading ? ' is-loading' : ''}`}>
-            <Table>
-              <thead>
-                <tr>
-                  <th className="ax-col-expand" />
-                  <th>
-                    <span className="cdr-th-help">
-                      <SortHead label="Started" col="start" sort={sort} dir={dir} onSort={applySort} />
-                      <HelpTip float label="Started" help={t('help.started')} />
-                    </span>
-                  </th>
-                  <th>
-                    <span className="cdr-th-help">
-                      <SortHead label="Dir" col="dir" sort={sort} dir={dir} onSort={applySort} />
-                      <HelpTip float label="Dir" help={t('help.dir')} />
-                    </span>
-                  </th>
-                  <th>
-                    <span className="cdr-th-help">
-                      <SortHead label="From" col="from" sort={sort} dir={dir} onSort={applySort} />
-                      <HelpTip float label="From" help={t('help.from')} />
-                    </span>
-                  </th>
-                  <th>
-                    <span className="cdr-th-help">
-                      <SortHead label="To" col="to" sort={sort} dir={dir} onSort={applySort} />
-                      <HelpTip float label="To" help={t('help.to')} />
-                    </span>
-                  </th>
-                  <th>
-                    <span className="cdr-th-help">
-                      <SortHead label="DID" col="did" sort={sort} dir={dir} onSort={applySort} />
-                      <HelpTip float label="DID" help={t('help.did')} />
-                    </span>
-                  </th>
-                  <th className="is-end">
-                    <span className="cdr-th-help is-end">
-                      <SortHead label="Ring" col="ring" sort={sort} dir={dir} onSort={applySort} align="end" />
-                      <HelpTip float label="Ring" help={t('help.ring')} />
-                    </span>
-                  </th>
-                  <th className="is-end">
-                    <span className="cdr-th-help is-end">
-                      <SortHead label="Talk" col="talk" sort={sort} dir={dir} onSort={applySort} align="end" />
-                      <HelpTip float label="Talk" help={t('help.talk')} />
-                    </span>
-                  </th>
-                  <th className="is-end">
-                    <span className="cdr-th-help is-end">
-                      <SortHead label="MOS" col="mos" sort={sort} dir={dir} onSort={applySort} align="end" />
-                      <HelpTip float label="MOS" help={t('help.mos')} />
-                    </span>
-                  </th>
-                  <th>
-                    <span className="cdr-th-help">
-                      <SortHead label="Status" col="status" sort={sort} dir={dir} onSort={applySort} />
-                      <HelpTip float label="Status" help={t('help.status')} />
-                    </span>
-                  </th>
-                  <th>
-                    <span className="cdr-th-help">
-                      Recording
-                      <HelpTip float label="Recording" help={t('help.recording')} />
-                    </span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <Fragment key={row.id}>
-                    <tr className={expanded === row.id ? 'is-open' : undefined}>
-                      <td className="ax-col-expand">
-                        <RowExpandButton
-                          open={expanded === row.id}
-                          onClick={() => void toggleExpand(row.id)}
-                          label={t('aria-label.toggle_call_flow')}
-                        />
-                      </td>
-                      <td className="cdr-mono">{fmtWhen(row.start_at)}</td>
-                      <td>
-                        <Badge tone={dirTone(row.direction)}>{dirLabel(row.direction)}</Badge>
-                      </td>
-                      <td className="cdr-mono">{row.source || '—'}</td>
-                      <td className="cdr-mono">
-                        {row.destination || '—'}
-                        {row.original_destination && row.original_destination !== row.destination ? (
-                          <span className="cdr-muted cdr-first-to"> first {row.original_destination}</span>
-                        ) : null}
-                      </td>
-                      <td className="cdr-mono">{row.did || '—'}</td>
-                      <td className="is-end cdr-mono">{fmtSec(row.ringsec)}</td>
-                      <td className="is-end cdr-mono">{fmtHms(row.billsec)}</td>
-                      <td className="is-end" title={mosTitle(row)}>
-                        {row.mos != null && row.quality ? (
-                          <span className="cdr-mos">
-                            <span className="cdr-mono">{row.mos.toFixed(2)}</span>
-                            <Badge tone={mosTone(row.quality)}>{row.quality}</Badge>
-                          </span>
-                        ) : (
-                          <span className="cdr-muted">—</span>
-                        )}
-                      </td>
-                      <td>
-                        <Badge tone={dispTone(row.disposition)}>{row.disposition || '—'}</Badge>
-                      </td>
-                      <td className="cdr-rec">
-                        {row.recording?.stream_url ? (
-                          <AudioPlayer fetchUrl={row.recording.stream_url} />
-                        ) : row.recording?.locked ? (
-                          <span className="cdr-muted" title={t('page.title_2')}>
-                            Locked
-                          </span>
-                        ) : (
-                          <span className="cdr-muted">—</span>
-                        )}
-                      </td>
-                    </tr>
-                    {expanded === row.id ? (
-                      <tr className="cdr-flow-row">
-                        <td colSpan={11}>
-                          <div className="cdr-flow">
-                            <header>
-                              <div>
-                                <strong>Call flow</strong>
-                                <span className="cdr-muted">
-                                  {row.source || '—'} → {row.destination || '—'}
-                                  {row.original_destination && row.original_destination !== row.destination
-                                    ? ` · first ${row.original_destination}`
-                                    : ''}
-                                </span>
-                                <span className="cdr-muted">
-                                  originating {row.uniqueid || row.linkedid}
-                                  {row.orig_channel ? ` · ${row.orig_channel}` : ''}
-                                  {row.mos != null ? ` · MOS ${row.mos.toFixed(2)}` : ''}
-                                </span>
-                              </div>
-                              <div className="cdr-flow__actions">
-                                {flow.some((s) => s.kind === 'ivr') && flowIvrUrl ? (
-                                  <a className="cdr-flow__ivr" href={flowIvrUrl}>
-                                    IVR report
-                                  </a>
-                                ) : null}
-                                {row.recording?.stream_url ? <AudioPlayer fetchUrl={row.recording.stream_url} /> : null}
-                              </div>
-                            </header>
-                            {flowLoading ? <p className="cdr-empty">Loading flow…</p> : null}
-                            {!flowLoading && flow.length === 0 ? <p className="cdr-empty">No events for this call.</p> : null}
-                            <ol>
-                              {flow.map((step) => (
-                                <li
-                                  key={step.id}
-                                  className={[
-                                    step.kind === 'ivr' ? 'is-ivr' : '',
-                                    step.role === 'peer' ? 'is-peer' : '',
-                                    step.role === 'originator' ? 'is-orig' : '',
-                                  ]
-                                    .filter(Boolean)
-                                    .join(' ') || undefined}
-                                >
-                                  <time>{String(step.occurred_at).replace('T', ' ').slice(11, 19)}</time>
-                                  <div className="cdr-flow__body">
-                                    <strong>{step.label}</strong>
-                                    {step.kind === 'note' && step.payload?.text ? (
-                                      <span className="cdr-flow__note">{String(step.payload.text)}</span>
-                                    ) : null}
-                                    {step.role === 'peer' || step.party || step.channel ? (
-                                      <span className="cdr-flow__meta">
-                                        {step.role === 'peer' ? 'other leg' : 'originating'}
-                                        {step.party ? ` · ${step.party}` : ''}
-                                        {step.channel ? ` · ${step.channel}` : ''}
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                  <code>{step.cel_name || step.type.replace(/^call\./, '')}</code>
-                                </li>
-                              ))}
-                            </ol>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : null}
-                  </Fragment>
-                ))}
-                {rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={11} className="cdr-empty-row">
-                      No calls match this filter set.
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </Table>
-          </div>
-          <div className="cdr-pager">
-            <Pagination
-              page={page}
-              pageCount={total != null || summary.calls > 0 ? pageCount : undefined}
-              hasMore={hasMore}
-              onPage={setPage}
-              total={total ?? (summary.calls > 0 ? summary.calls : null)}
-              perPage={perPage}
+      <ReportFrame
+        busy={loading}
+        range={
+          <RangeBar
+            presets={PRESETS.map((key) => ({ key, label: t(`range.${key}`) }))}
+            value={preset}
+            onPick={(key) => change(presetRange(key as PresetKey), key as PresetKey)}
+            type="datetime-local"
+            from={filters.from}
+            to={filters.to}
+            onDates={(field, value) => change({ [field]: value }, '')}
+            summary={rangeText(filters.from, filters.to)}
+          />
+        }
+        filters={
+          <FilterBar
+            search={<SearchBox label={t('placeholder.number_or_extension')} value={filters.q} onSearch={(q) => change({ q: q.trim() })} />}
+            chips={chips}
+            onReset={() => change({ ...presetRange(DEFAULT_PRESET), direction: '', did: '', disposition: '', quality: '', q: '' }, DEFAULT_PRESET)}
+          >
+            <FilterSelect
+              label={t('column.direction')}
+              value={filters.direction}
+              onChange={(direction) => change({ direction })}
+              options={[all, ...['inbound', 'outbound', 'internal'].map((value) => ({ value, label: t(`direction.${value}`) }))]}
             />
-          </div>
-        </Panel>
-      </section>
+            <FilterSelect
+              label={t('column.did')}
+              value={filters.did}
+              onChange={(did) => change({ did })}
+              options={[
+                all,
+                ...(filters.did && !dids.some((d) => d.did === filters.did) ? [{ value: filters.did, label: filters.did }] : []),
+                ...dids.map((d) => ({ value: d.did, label: `${d.did} (${d.calls.toLocaleString()})` })),
+              ]}
+            />
+            <FilterSelect
+              label={t('column.result')}
+              value={filters.disposition}
+              onChange={(disposition) => change({ disposition })}
+              options={[all, ...['ANSWERED', 'missed', 'NO ANSWER', 'BUSY', 'FAILED'].map((value) => ({ value, label: ended(value) }))]}
+            />
+            <FilterSelect
+              label={t('filter.quality')}
+              value={filters.quality}
+              onChange={(quality) => change({ quality })}
+              options={[all, ...['poor', 'fair', 'good'].map((value) => ({ value, label: t(`quality.${value}`) }))]}
+            />
+          </FilterBar>
+        }
+        metrics={kpis.map((kpi) => (
+          <Metric
+            key={kpi.key}
+            label={t(`kpi.${kpi.key}`)}
+            help={t(`help.kpi.${kpi.key}`)}
+            value={kpi.value}
+            tone={kpi.bad ? 'danger' : 'neutral'}
+            pressed={kpi.match ? kpiActive(kpi.match) : false}
+            onClick={kpi.match ? () => toggleKpi(kpi.match!) : undefined}
+          />
+        ))}
+        picture={
+          <>
+            <ReportCard wide title={t(charts?.grain === 'hour' ? 'chart.per_hour' : 'chart.per_day')} action={<Legend items={series} />}>
+              {quiet ? <p className="ax-chart-empty">{t('chart.no_volume')}</p> : <Chart label={t('aria-label.series')} days={volume.map((v) => v.bucket)} series={series} />}
+            </ReportCard>
+            <ReportCard title={t('chart.ended')}>
+              {(charts?.disposition_mix ?? []).length === 0 ? (
+                <p className="ax-chart-empty">{t('chart.no_data')}</p>
+              ) : (
+                <Split items={(charts?.disposition_mix ?? []).map((d) => ({ key: d.disposition, label: ended(d.disposition), value: d.calls, tone: ENDED[d.disposition.toUpperCase()] ?? 'off' }))} />
+              )}
+            </ReportCard>
+            <ReportCard title={t('chart.top_dids')}>
+              <Ranking
+                items={(charts?.top_dids ?? []).map((d) => ({ key: d.did, label: d.did, value: d.calls }))}
+                empty={t('chart.no_dids')}
+                onOpen={(did) => change({ did, direction: 'inbound' })}
+              />
+            </ReportCard>
+          </>
+        }
+      >
+        <DataTable
+          label={t('page.title')}
+          columns={columns}
+          rows={rows}
+          rowKey={(row) => row.id}
+          sort={sort}
+          onSort={(next) => {
+            setSort(next);
+            setPage(1);
+            setExpanded(null);
+          }}
+          detail={(row) => (expanded === row.id ? flowOf(row) : null)}
+          loading={tableLoading}
+          error={error}
+          onRetry={retry}
+          empty={<p>{t('table.no_calls')}</p>}
+          page={page}
+          pageCount={total != null || summary.calls > 0 ? Math.max(1, Math.ceil(listTotal / perPage)) : undefined}
+          hasMore={hasMore}
+          total={total ?? (summary.calls > 0 ? summary.calls : null)}
+          perPage={perPage}
+          onPage={setPage}
+          onPerPage={(size) => {
+            setPerPage(size);
+            setPage(1);
+            setExpanded(null);
+          }}
+        />
+      </ReportFrame>
     </Page>
   );
 }
