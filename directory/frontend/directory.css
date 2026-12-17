@@ -231,13 +231,6 @@
   margin-left: auto;
 }
 
-.directory-page .dir-fav-count {
-  margin: 0;
-  font-size: var(--captain-text-sm);
-  opacity: 0.85;
-  align-self: center;
-}
-
 .directory-page .dir-lamp-cell {
   width: 1.5rem;
   vertical-align: middle;
@@ -556,4 +549,12 @@
 .dir-guide-example ul {
   margin: 0.5rem 0;
   padding-left: 1.2rem;
+}
+
+.portal-directory .dir-hint {
+  margin-bottom: var(--captain-space-3);
+}
+
+.portal-directory button.ax-linkbtn.dir-strong {
+  font-weight: 600;
 }

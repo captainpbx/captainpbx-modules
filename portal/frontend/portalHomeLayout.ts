@@ -47,6 +47,21 @@ function isFirstDefault(tiles: Map<TileId, TileLayout>): boolean {
   return true;
 }
 
+// Boards that shipped as the default. People who never arranged a board get the desk instead.
+const SHIPPED: Array<Record<TileId, [number, number, number, number]>> = [
+  FIRST_DEFAULT,
+  { status: [8, 0, 4, 9], voicemail: [0, 5, 5, 4], calls: [0, 0, 8, 5], parked: [5, 5, 3, 4] },
+];
+
+/** True when the saved board was arranged by hand. Everyone else sees the fixed desk. */
+export function isArranged(raw: unknown): boolean {
+  if (!Array.isArray(raw)) {
+    return false;
+  }
+  const tiles = raw.filter((row): row is TileLayout => TILE_IDS.includes((row as TileLayout | null)?.id as TileId));
+  return tiles.length > 0 && !SHIPPED.some((board) => tiles.every(({ id, x, y, w, h }) => board[id].join() === [x, y, w, h].join()));
+}
+
 export function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }

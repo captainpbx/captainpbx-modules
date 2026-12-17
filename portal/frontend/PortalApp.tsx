@@ -437,6 +437,7 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
           ) : (
             <PortalHomePage
               home={home}
+              onGoPhone={() => onGo('/portal/phone')}
               onGoCalls={() => onGo('/portal/calls')}
               onGoVoicemail={() => onGo('/portal/voicemail')}
               onGoSettings={() => onGo('/portal/settings')}

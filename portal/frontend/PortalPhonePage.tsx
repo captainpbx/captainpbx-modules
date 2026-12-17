@@ -294,7 +294,7 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
   }, [phone.call]);
 
   return (
-    <div className="portal-phone-page">
+    <div className="ax-page portal-phone-page">
       <header className="portal-phone-head">
         <div className="portal-phone-head-title">
           <span className="portal-phone-head-icon" aria-hidden="true">
@@ -302,7 +302,6 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
           </span>
           <h1>{t('page.phone')}</h1>
           <span className={`portal-phone-reg is-${phone.status}`}>
-            <span className={`portal-presence-dot is-${live ? 'available' : phone.status === 'offline' ? 'offline' : 'away'}`} />
             <Badge tone={phone.status === 'registered' ? 'ok' : phone.status === 'offline' ? 'muted' : 'warn'}>
               {statusLabel}
             </Badge>
@@ -463,7 +462,7 @@ function ParkedTile({
     <>
       <PhoneTileHead
         title={t('tile.parked')}
-        extra={occupied > 0 ? <Badge tone="ok">{occupied}</Badge> : undefined}
+        extra={occupied > 0 ? <span className="portal-count">{occupied}</span> : undefined}
         onMove={onMove}
       />
       <div className="portal-tile-body">
@@ -1027,9 +1026,9 @@ function VoicemailTile({
         title={t('tile.voicemail')}
         extra={
           <>
-            {unread > 0 ? <Badge tone="ok">{unread}</Badge> : null}
+            {unread > 0 ? <span className="portal-count">{unread}</span> : null}
             {onGoVoicemail ? (
-              <button type="button" className="portal-tile-link" onClick={onGoVoicemail}>
+              <button type="button" className="ax-linkbtn" onClick={onGoVoicemail}>
                 {t('home.open_voicemail')}
               </button>
             ) : null}
@@ -1069,7 +1068,7 @@ function VoicemailTile({
                     {number !== '' ? (
                       <button
                         type="button"
-                        className="portal-tile-link"
+                        className="ax-linkbtn"
                         disabled={inCall}
                         onClick={() => onPick(number)}
                       >

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { AudioPlayer, Badge, Button, EmptyState, Pagination, Table } from '@captaincore/ui';
-import { formatDuration, formatWhen, isMissed } from './format';
+import { AudioPlayer, DataTable, type DataColumn } from '@captaincore/ui';
+import { CallResult } from './CallResult';
+import { formatDuration, formatWhen } from './format';
 import type { PortalCall } from './types';
 
 type Props = {
@@ -74,79 +75,52 @@ export function PortalCallTable({
     return label === key ? direction : label;
   }
 
+  function party(number: string) {
+    if (!number) {
+      return '—';
+    }
+    if (number === myNumber) {
+      return <span className="portal-mine">{number}</span>;
+    }
+    return onDial ? (
+      <button type="button" className="ax-linkbtn" onClick={() => onDial(number)} disabled={dialDisabled}>
+        {number}
+      </button>
+    ) : (
+      number
+    );
+  }
+
+  const columns: DataColumn<PortalCall>[] = [
+    { key: 'when', className: 'ax-cell-nowrap', label: t('calls.when'), render: (row) => formatWhen(row.start_at ?? row.end_at) },
+    { key: 'from', label: t('calls.from'), render: (row) => party(row.source) },
+    { key: 'to', label: t('calls.to'), render: (row) => party(row.destination) },
+    { key: 'direction', label: t('calls.direction'), render: (row) => dirLabel(row.direction) },
+    { key: 'result', label: t('calls.disposition'), render: (row) => <CallResult row={row} /> },
+    { key: 'duration', label: t('calls.duration'), align: 'end', render: (row) => formatDuration(row.duration) },
+    { key: 'talk', label: t('calls.talk'), align: 'end', render: (row) => formatDuration(row.billsec ?? 0) },
+    {
+      key: 'recording',
+      label: t('calls.recording'),
+      width: '12rem',
+      render: (row) => (row.recording?.stream_url ? <AudioPlayer fetchUrl={row.recording.stream_url} /> : '—'),
+    },
+  ];
+
   return (
-    <div className={`portal-call-log${compact ? ' is-compact' : ''}`}>
-      {rows.length === 0 && !loading ? (
-        <EmptyState title={emptyTitle} />
-      ) : (
-        <Table className="portal-call-table" wrapClassName="portal-call-table-wrap">
-          <thead>
-            <tr>
-              <th>{t('calls.when')}</th>
-              <th>{t('calls.from')}</th>
-              <th>{t('calls.to')}</th>
-              {compact ? null : <th>{t('calls.direction')}</th>}
-              <th>{t('calls.disposition')}</th>
-              <th>{t('calls.duration')}</th>
-              {compact ? null : <th>{t('calls.talk')}</th>}
-              {compact ? null : <th>{t('calls.recording')}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const missed = isMissed(row.disposition, row.direction);
-              const answered = row.disposition.toUpperCase() === 'ANSWERED';
-              return (
-                <tr key={row.id} className={missed ? 'is-missed' : undefined}>
-                  <td>{formatWhen(row.start_at ?? row.end_at)}</td>
-                  <td className={myNumber !== '' && row.source === myNumber ? 'is-mine' : undefined}>
-                    {onDial && row.source ? (
-                      <Button variant="ghost" onClick={() => onDial(row.source)} disabled={dialDisabled}>
-                        {row.source}
-                      </Button>
-                    ) : (
-                      row.source || '—'
-                    )}
-                  </td>
-                  <td className={myNumber !== '' && row.destination === myNumber ? 'is-mine' : undefined}>
-                    {onDial && row.destination ? (
-                      <Button variant="ghost" onClick={() => onDial(row.destination)} disabled={dialDisabled}>
-                        {row.destination}
-                      </Button>
-                    ) : (
-                      row.destination || '—'
-                    )}
-                  </td>
-                  {compact ? null : (
-                    <td>
-                      <Badge tone={row.direction === 'inbound' ? 'ok' : row.direction === 'outbound' ? 'warn' : 'muted'}>
-                        {dirLabel(row.direction)}
-                      </Badge>
-                    </td>
-                  )}
-                  <td>
-                    <Badge tone={missed ? 'bad' : answered ? 'ok' : 'muted'}>{row.disposition || '—'}</Badge>
-                  </td>
-                  <td>{formatDuration(row.duration)}</td>
-                  {compact ? null : <td>{formatDuration(row.billsec ?? 0)}</td>}
-                  {compact ? null : (
-                    <td>{row.recording?.stream_url ? <AudioPlayer fetchUrl={row.recording.stream_url} /> : '—'}</td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
-      )}
-      <Pagination
-        page={page}
-        pageCount={pageCount ?? undefined}
-        hasMore={hasMore}
-        onPage={(next) => void load(next, size)}
-        total={total}
-        perPage={size}
-        numeric={!compact}
-      />
-    </div>
+    <DataTable
+      label={t('page.calls')}
+      columns={compact ? columns.filter((column) => !['direction', 'talk', 'recording'].includes(column.key)) : columns}
+      rows={rows}
+      rowKey={(row) => row.id}
+      loading={loading}
+      empty={emptyTitle}
+      page={page}
+      pageCount={pageCount ?? undefined}
+      hasMore={hasMore}
+      total={total}
+      perPage={size}
+      onPage={(next) => void load(next, size)}
+    />
   );
 }

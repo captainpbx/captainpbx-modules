@@ -6,9 +6,12 @@ import {
   Button,
   Confirm,
   EmptyState,
-  HelpTip,
+  FilterBar,
+  FilterSelect,
   Modal,
+  Page,
   Pagination,
+  SearchBox,
   Spinner,
   Table,
   TabPanel,
@@ -21,7 +24,6 @@ import {
   contactSaveError,
   draftFromContact,
   emptyDraft,
-  kindClass,
   type ContactDraft,
   type TeamOpt,
 } from './ContactEditor';
@@ -248,11 +250,7 @@ export function PortalDirectoryPage({ onDial, presenceByExt = {} }: Props) {
   }
 
   return (
-    <div className="directory-page portal-directory">
-      <header className="portal-panel-head">
-        <h1>{t('page.title')}</h1>
-        <p>{t('page.lede_portal')}</p>
-      </header>
+    <Page className="portal-directory" title={t('page.title')} lede={t('page.lede_portal')}>
       {loading ? (
         <Spinner block />
       ) : (
@@ -270,15 +268,15 @@ export function PortalDirectoryPage({ onDial, presenceByExt = {} }: Props) {
 
           <TabPanel id="favorites" current={tab}>
             <>
-              <div className="dir-note" role="note">
-                <p>{fillLimits(t('favorites.portal_note'), caps)}</p>
-              </div>
-              <div className="dir-toolbar">
-                <p className="dir-fav-count">{fillLimits(t('favorites.meta'), caps, { count: fav.length })}</p>
-                <Button type="button" variant="primary" onClick={() => setPickerOpen(true)}>
-                  {t('action.addMembers')}
-                </Button>
-              </div>
+              <p className="ax-help-text dir-hint">{fillLimits(t('favorites.portal_note'), caps)}</p>
+              <FilterBar
+                count={fillLimits(t('favorites.meta'), caps, { count: fav.length })}
+                action={
+                  <Button type="button" variant="primary" onClick={() => setPickerOpen(true)}>
+                    {t('action.addMembers')}
+                  </Button>
+                }
+              />
               {fav.length === 0 ? (
                 <EmptyState
                   title={t('favorites.empty')}
@@ -315,19 +313,19 @@ export function PortalDirectoryPage({ onDial, presenceByExt = {} }: Props) {
                               )}
                             </td>
                             <td>
-                              <button type="button" className="dir-link dir-name" onClick={() => onDial(number)}>
+                              <button type="button" className="ax-linkbtn dir-strong" onClick={() => onDial(number)}>
                                 {row.contact?.name ?? row.ref}
                               </button>
                             </td>
                             <td>
-                              <button type="button" className="dir-link dir-mono" onClick={() => onDial(number)}>
+                              <button type="button" className="ax-linkbtn" onClick={() => onDial(number)}>
                                 {number || '—'}
                               </button>
                             </td>
                             <td>
-                              <Button type="button" onClick={() => void unstar(row.ref)}>
+                              <div className="ax-row-actions"><Button type="button" variant="ghost" onClick={() => void unstar(row.ref)}>
                                 {t('action.unstar')}
-                              </Button>
+                              </Button></div>
                             </td>
                           </tr>
                         );
@@ -390,41 +388,33 @@ export function PortalDirectoryPage({ onDial, presenceByExt = {} }: Props) {
 
           <TabPanel id="people" current={tab}>
             <>
-              <div className="dir-note is-compact" role="note">
-                <p>{t('people.portal_hint')}</p>
-              </div>
-              <div className="dir-toolbar">
-                <label>
-                  <span className="dir-label-row">
-                    {t('action.search')}
-                    <HelpTip label={t('action.search')} help={t('help.search')} />
-                  </span>
-                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('search.placeholder')} autoComplete="off" />
-                </label>
-                <label>
-                  {t('field.kind')}
-                  <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
-                    <option value="">{t('filter.kind_all')}</option>
-                    <option value="internal">{t('kind.internal')}</option>
-                    <option value="external">{t('kind.external')}</option>
-                    <option value="private">{t('kind.private')}</option>
-                  </select>
-                </label>
-                <label>
-                  {t('field.team')}
-                  <select value={teamId} onChange={(e) => setTeamId(e.target.value)}>
-                    <option value="">{t('search.team_all')}</option>
-                    {teams.map((team) => (
-                      <option key={team.id} value={team.id}>
-                        {team.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Button type="button" variant="primary" onClick={() => openCreate()}>
-                  {t('action.addPersonal')}
-                </Button>
-              </div>
+              <p className="ax-help-text dir-hint">{t('people.portal_hint')}</p>
+              <FilterBar
+                search={<SearchBox live label={t('action.search')} placeholder={t('search.placeholder')} value={q} onSearch={setQ} />}
+                action={
+                  <Button type="button" variant="primary" onClick={() => openCreate()}>
+                    {t('action.addPersonal')}
+                  </Button>
+                }
+              >
+                <FilterSelect
+                  label={t('field.kind')}
+                  value={kindFilter}
+                  onChange={setKindFilter}
+                  options={[
+                    { value: '', label: t('filter.kind_all') },
+                    { value: 'internal', label: t('kind.internal') },
+                    { value: 'external', label: t('kind.external') },
+                    { value: 'private', label: t('kind.private') },
+                  ]}
+                />
+                <FilterSelect
+                  label={t('field.team')}
+                  value={teamId}
+                  onChange={setTeamId}
+                  options={[{ value: '', label: t('search.team_all') }, ...teams.map((team) => ({ value: team.id, label: team.name }))]}
+                />
+              </FilterBar>
               {showCreate || editing ? (
                 <Modal
                   title={editing ? t('page.edit_title') : t('page.add_personal_title')}
@@ -481,15 +471,15 @@ export function PortalDirectoryPage({ onDial, presenceByExt = {} }: Props) {
                         return (
                           <tr key={row.ref}>
                             <td>
-                              <button type="button" className="dir-link dir-name" onClick={() => onDial(number)}>
+                              <button type="button" className="ax-linkbtn dir-strong" onClick={() => onDial(number)}>
                                 {row.name}
                               </button>
                               {row.kind !== 'internal' && row.organization ? (
-                                <span className="dir-sub">{row.organization}</span>
+                                <span className="ax-cell-sub">{row.organization}</span>
                               ) : null}
                             </td>
                             <td>
-                              <button type="button" className="dir-link dir-mono" onClick={() => onDial(number)}>
+                              <button type="button" className="ax-linkbtn" onClick={() => onDial(number)}>
                                 {number}
                               </button>
                             </td>
@@ -501,13 +491,13 @@ export function PortalDirectoryPage({ onDial, presenceByExt = {} }: Props) {
                                   : t('team.global')}
                             </td>
                             <td>
-                              <span className={kindClass(row.kind)}>{kindLabel(row.kind)}</span>
+                              {kindLabel(row.kind)}
                             </td>
                             <td>
                               <div className="ax-row-actions">
                                 {row.editable ? (
                                   <>
-                                    <Button type="button" onClick={() => openEdit(row)}>
+                                    <Button type="button" variant="ghost" onClick={() => openEdit(row)}>
                                       {t('action.edit')}
                                     </Button>
                                     <Button type="button" variant="danger" onClick={() => setConfirmDelete(row)}>
@@ -516,11 +506,11 @@ export function PortalDirectoryPage({ onDial, presenceByExt = {} }: Props) {
                                   </>
                                 ) : null}
                                 {starred ? (
-                                  <Button type="button" onClick={() => void unstar(row.ref)}>
+                                  <Button type="button" variant="ghost" onClick={() => void unstar(row.ref)}>
                                     {t('action.unstar')}
                                   </Button>
                                 ) : (
-                                  <Button type="button" variant="primary" onClick={() => void star([row.ref])}>
+                                  <Button type="button" variant="ghost" onClick={() => void star([row.ref])}>
                                     {t('action.star')}
                                   </Button>
                                 )}
@@ -555,6 +545,6 @@ export function PortalDirectoryPage({ onDial, presenceByExt = {} }: Props) {
           </TabPanel>
         </>
       )}
-    </div>
+    </Page>
   );
 }

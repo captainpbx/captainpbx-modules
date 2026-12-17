@@ -48,16 +48,18 @@ export function PortalConferencePage() {
   }
 
   return (
-    <Page title={t('page.title')} lede={t('tab.live')} loading={loading}>
+    <Page title={t('page.title')} lede={t('live.portal_lede')} loading={loading}>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {rooms.length === 0 ? (
         <EmptyState title={t('live.empty')}>{t('live.empty_hint')}</EmptyState>
       ) : (
         rooms.map((r) => (
-          <section key={r.id} className="conf-live-room">
-            <h2>
-              {r.name} ({r.number})
-            </h2>
+          <section key={r.id} className="ax-card conf-room-card">
+            <header className="ax-card__head">
+              <h2>{r.name}</h2>
+              <span className="ax-help-text">{r.number}</span>
+            </header>
+            <div className="ax-card__body">
             {r.members.length === 0 ? <p className="conf-live-idle">{t('live.idle')}</p> : null}
             {r.members.map((m) => (
               <div key={m.channel} className="conf-member">
@@ -77,6 +79,7 @@ export function PortalConferencePage() {
                 ) : null}
               </div>
             ))}
+            </div>
           </section>
         ))
       )}

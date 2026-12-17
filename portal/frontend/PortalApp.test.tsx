@@ -89,11 +89,11 @@ describe('Portal shell', () => {
     expect(document.querySelector('.portal-who')?.textContent).toBe('Alice · 1001');
     expect(screen.getByRole('button', { name: 'Presence: Offline' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Web phone: Offline' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Call handling' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'My phone' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Voicemail' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Recent calls' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Parked calls' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open settings' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change' })).toBeInTheDocument();
     expect(screen.getByText('Do not disturb')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reset layout' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Portal' });

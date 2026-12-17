@@ -1,9 +1,10 @@
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@captaincore/api';
-import { AudioPlayer, Badge, Button, EmptyState, Page } from '@captaincore/ui';
-import { IconSettings } from '@captaincore/icons';
+import { AudioPlayer, Badge, Button, DataTable, Page } from '@captaincore/ui';
 import { useT } from '@captaincore/i18n';
-import { formatDuration, formatWhen, isMissed, peerOf } from './format';
+import { CallResult } from './CallResult';
+import { usePortalPhone } from './PortalPhone';
+import { formatDuration, formatWhen, peerOf } from './format';
 import {
   GRID_COLS,
   MAX_H,
@@ -13,6 +14,7 @@ import {
   MIN_W,
   clamp,
   defaultHomeLayout,
+  isArranged,
   mergeHomeLayout,
   resolveOverlaps,
   type TileId,
@@ -28,6 +30,7 @@ type Props = {
   home: PortalHome;
   onGoCalls: () => void;
   onGoVoicemail: () => void;
+  onGoPhone: () => void;
   onGoSettings: () => void;
   parkedSlots?: ParkedOccupant[];
   parkedCalls?: ParkedOccupant[];
@@ -39,6 +42,7 @@ export function PortalHomePage({
   home,
   onGoCalls,
   onGoVoicemail,
+  onGoPhone,
   onGoSettings,
   parkedSlots = [],
   parkedCalls = [],
@@ -50,6 +54,7 @@ export function PortalHomePage({
   const name = ext?.display_name || home.user.username || '';
   const [layout, setLayout] = useState<TileLayout[]>(defaultHomeLayout);
   const [dragging, setDragging] = useState<TileId | null>(null);
+  const [arranged, setArranged] = useState(false);
   const [layoutReady, setLayoutReady] = useState(false);
   const layoutRef = useRef(layout);
   const gridRef = useRef<HTMLDivElement | null>(null);
@@ -76,6 +81,7 @@ export function PortalHomePage({
       const next = mergeHomeLayout(bag.portal_home_layout);
       setLayout(next);
       layoutRef.current = next;
+      setArranged(isArranged(bag.portal_home_layout));
       setLayoutReady(true);
     })();
     return () => {
@@ -95,6 +101,7 @@ export function PortalHomePage({
 
   function resetLayout(): void {
     persist(defaultHomeLayout());
+    setArranged(false);
   }
 
   function gridMetrics(): { colW: number; rowPitch: number } {
@@ -191,20 +198,52 @@ export function PortalHomePage({
     document.addEventListener('pointercancel', up);
   }
 
+  function tileBody(id: TileId, onMove?: (e: ReactPointerEvent<HTMLElement>) => void): ReactNode {
+    if (!ext) {
+      return null;
+    }
+    if (id === 'status') {
+      return <StatusTile ext={ext} onGoPhone={onGoPhone} onGoSettings={onGoSettings} onMove={onMove} />;
+    }
+    if (id === 'voicemail') {
+      return <VoicemailTile unread={home.unread_voicemail} rows={voicemail} onGoVoicemail={onGoVoicemail} onMove={onMove} />;
+    }
+    if (id === 'calls') {
+      return <CallsTile myNumber={ext.number} rows={calls} onGoCalls={onGoCalls} onMove={onMove} />;
+    }
+    return <HomeParkedTile slots={parkedSlots} calls={parkedCalls} pickupBusy={pickupBusy} onPickup={onPickupParked} onMove={onMove} />;
+  }
+
   return (
     <Page
       title={t('home.hello', { name })}
-      lede={t('home.lede')}
+      lede={ext ? t('home.lede') : undefined}
       actions={
         ext ? (
-          <Button variant="ghost" onClick={resetLayout}>
-            {t('tile.reset')}
-          </Button>
+          <>
+            {arranged ? null : (
+              <Button variant="ghost" onClick={() => setArranged(true)}>
+                {t('tile.arrange')}
+              </Button>
+            )}
+            <Button variant="ghost" onClick={resetLayout}>
+              {t('tile.reset')}
+            </Button>
+          </>
         ) : null
       }
     >
       {!ext ? (
-        <EmptyState title={t('home.no_extension')} />
+        <section className="ax-card portal-desk__card">
+          <p className="portal-desk__none">{t('home.no_extension')}</p>
+        </section>
+      ) : !arranged ? (
+        <div className="portal-desk">
+          <section className="portal-desk__main">{tileBody('calls')}</section>
+          <section className="ax-card portal-desk__card is-phone">{tileBody('status')}</section>
+          <section className="ax-card portal-desk__card is-voicemail">{tileBody('voicemail')}</section>
+          <section className="ax-card portal-desk__card is-parked">{tileBody('parked')}</section>
+        </div>
       ) : (
         <div
           ref={gridRef}
@@ -220,34 +259,7 @@ export function PortalHomePage({
                 gridRow: `${tile.y + 1} / span ${tile.h}`,
               }}
             >
-              {tile.id === 'status' ? (
-                <StatusTile ext={ext} onGoSettings={onGoSettings} onMove={(e) => onMovePointerDown(e, tile.id)} />
-              ) : null}
-              {tile.id === 'voicemail' ? (
-                <VoicemailTile
-                  unread={home.unread_voicemail}
-                  rows={voicemail}
-                  onGoVoicemail={onGoVoicemail}
-                  onMove={(e) => onMovePointerDown(e, tile.id)}
-                />
-              ) : null}
-              {tile.id === 'calls' ? (
-                <CallsTile
-                  myNumber={ext.number}
-                  rows={calls}
-                  onGoCalls={onGoCalls}
-                  onMove={(e) => onMovePointerDown(e, tile.id)}
-                />
-              ) : null}
-              {tile.id === 'parked' ? (
-                <HomeParkedTile
-                  slots={parkedSlots}
-                  calls={parkedCalls}
-                  pickupBusy={pickupBusy}
-                  onPickup={onPickupParked}
-                  onMove={(e) => onMovePointerDown(e, tile.id)}
-                />
-              ) : null}
+              {tileBody(tile.id, (e) => onMovePointerDown(e, tile.id))}
               <TileResizeHandles onResize={(event, axis) => onResizePointerDown(event, tile.id, axis)} />
             </article>
           ))}
@@ -266,8 +278,19 @@ function TileHead({
   title: string;
   badge?: ReactNode;
   action?: ReactNode;
-  onMove: (e: ReactPointerEvent<HTMLElement>) => void;
+  onMove?: (e: ReactPointerEvent<HTMLElement>) => void;
 }) {
+  if (!onMove) {
+    return (
+      <header className="ax-card__head">
+        <div className="portal-desk__title">
+          <h2>{title}</h2>
+          {badge}
+        </div>
+        {action}
+      </header>
+    );
+  }
   return (
     <header className="portal-tile-head" onPointerDown={onMove}>
       <button type="button" className="portal-tile-grip" aria-label={title}>
@@ -295,7 +318,7 @@ function HomeParkedTile({
   calls: ParkedOccupant[];
   pickupBusy: boolean;
   onPickup?: (slot: string) => void;
-  onMove: (e: ReactPointerEvent<HTMLElement>) => void;
+  onMove?: (e: ReactPointerEvent<HTMLElement>) => void;
 }) {
   const t = useT('portal');
   const occupied = calls.length;
@@ -304,7 +327,7 @@ function HomeParkedTile({
       <TileHead
         title={t('tile.parked')}
         onMove={onMove}
-        badge={occupied > 0 ? <Badge tone="ok">{occupied}</Badge> : undefined}
+        badge={occupied > 0 ? <span className="portal-count">{occupied}</span> : undefined}
       />
       <div className="portal-tile-body">
         <ParkedCallsPanel variant="tile" slots={slots} calls={calls} pickupBusy={pickupBusy} onPickup={onPickup} />
@@ -347,26 +370,39 @@ function StatusRow({
 
 function StatusTile({
   ext,
+  onGoPhone,
   onGoSettings,
   onMove,
 }: {
   ext: PortalExtension;
+  onGoPhone: () => void;
   onGoSettings: () => void;
-  onMove: (e: ReactPointerEvent<HTMLElement>) => void;
+  onMove?: (e: ReactPointerEvent<HTMLElement>) => void;
 }) {
   const t = useT('portal');
+  const { status } = usePortalPhone();
+  const word = status === 'registered' ? 'registered' : status === 'reconnecting' ? 'reconnecting' : status === 'enabling' ? 'enabling' : 'offline';
   return (
     <>
       <TileHead
         title={t('tile.status')}
         onMove={onMove}
         action={
-          <button type="button" className="portal-tile-icon-btn" onClick={onGoSettings} aria-label={t('tile.open_settings')}>
-            <IconSettings />
+          <button type="button" className="ax-linkbtn ax-view-ok" onClick={onGoSettings}>
+            {t('tile.open_settings')}
           </button>
         }
       />
       <div className="portal-tile-body">
+        <div className="portal-desk__line">
+          <span>
+            <strong>{ext.number}</strong>
+            <Badge tone={word === 'registered' ? 'ok' : word === 'offline' ? 'muted' : 'warn'}>{t(`status.${word}`)}</Badge>
+          </span>
+          <Button variant="primary" onClick={onGoPhone}>
+            {t('home.call')}
+          </Button>
+        </div>
         <div className="portal-status-list">
           <ul className="portal-status-rows" aria-label={t('settings.features')}>
             <StatusRow label={t('feat.dnd')} on={ext.dnd} tone="warn" />
@@ -411,7 +447,7 @@ function VoicemailTile({
   unread: number;
   rows: PortalVm[];
   onGoVoicemail: () => void;
-  onMove: (e: ReactPointerEvent<HTMLElement>) => void;
+  onMove?: (e: ReactPointerEvent<HTMLElement>) => void;
 }) {
   const t = useT('portal');
   const heard = useRef<Set<string>>(new Set());
@@ -443,16 +479,16 @@ function VoicemailTile({
       <TileHead
         title={t('tile.voicemail')}
         onMove={onMove}
-        badge={shownUnread > 0 ? <Badge tone="ok">{shownUnread}</Badge> : undefined}
+        badge={shownUnread > 0 ? <span className="portal-count">{shownUnread}</span> : undefined}
         action={
-          <button type="button" className="portal-tile-link" onClick={onGoVoicemail}>
+          <button type="button" className="ax-linkbtn ax-view-ok" onClick={onGoVoicemail}>
             {t('home.open_voicemail')}
           </button>
         }
       />
       <div className="portal-tile-body">
       {visible.length === 0 ? (
-        <EmptyState title={t('vm.empty')} />
+        <p className="portal-desk__none">{t('vm.empty')}</p>
       ) : (
         <ul className="portal-media-list">
           {visible.map((row) => (
@@ -492,56 +528,55 @@ function CallsTile({
   myNumber: string;
   rows: PortalCall[];
   onGoCalls: () => void;
-  onMove: (e: ReactPointerEvent<HTMLElement>) => void;
+  onMove?: (e: ReactPointerEvent<HTMLElement>) => void;
 }) {
   const t = useT('portal');
-  return (
-    <>
-      <TileHead
-        title={t('tile.calls')}
-        onMove={onMove}
-        action={
-          <button type="button" className="portal-tile-link" onClick={onGoCalls}>
-            {t('home.all_calls')}
-          </button>
-        }
-      />
-      <div className="portal-tile-body">
-      {rows.length === 0 ? (
-        <EmptyState title={t('home.no_calls')} />
-      ) : (
-        <ul className="portal-media-list">
-          {rows.map((row) => {
-            const peer = peerOf(row.source, row.destination, myNumber);
-            const missed = isMissed(row.disposition, row.direction);
+  const all = (
+    <button type="button" className="ax-linkbtn ax-view-ok" onClick={onGoCalls}>
+      {t('home.all_calls')}
+    </button>
+  );
+  const table = (
+    <DataTable
+      title={onMove ? undefined : t('tile.calls')}
+      tools={onMove ? undefined : all}
+      label={t('tile.calls')}
+      rows={rows}
+      rowKey={(row) => row.id}
+      empty={t('home.no_calls')}
+      columns={[
+        {
+          key: 'peer',
+          label: t('calls.peer'),
+          render: (row) => {
             const dirKey = `calls.dir.${row.direction}`;
-            const dir = t(dirKey) === dirKey ? row.direction : t(dirKey);
             return (
-              <li key={row.id}>
-                <div className="portal-media-meta">
-                  <strong>{peer}</strong>
-                  <small>
-                    {dir}
-                    {' · '}
-                    {formatWhen(row.start_at)}
-                    {' · '}
-                    {formatDuration(row.duration)}
-                  </small>
-                </div>
-                <div className="portal-media-end">
-                  <Badge tone={missed ? 'bad' : row.disposition?.toUpperCase() === 'ANSWERED' ? 'ok' : 'muted'}>
-                    {row.disposition || '—'}
-                  </Badge>
-                  {row.recording?.stream_url ? (
-                    <AudioPlayer fetchUrl={row.recording.stream_url} className="portal-tile-player" />
-                  ) : null}
-                </div>
-              </li>
+              <>
+                <strong className="ax-cell-title">{peerOf(row.source, row.destination, myNumber)}</strong>
+                <span className="ax-cell-sub">{t(dirKey) === dirKey ? row.direction : t(dirKey)}</span>
+              </>
             );
-          })}
-        </ul>
-      )}
-      </div>
+          },
+        },
+        { key: 'when', className: 'ax-cell-nowrap', label: t('calls.when'), render: (row) => formatWhen(row.start_at) },
+        { key: 'result', label: t('calls.disposition'), render: (row) => <CallResult row={row} /> },
+        { key: 'length', label: t('calls.duration'), align: 'end', render: (row) => formatDuration(row.duration) },
+        {
+          key: 'play',
+          label: t('calls.recording'),
+          hideLabel: true,
+          width: '10rem',
+          render: (row) => (row.recording?.stream_url ? <AudioPlayer fetchUrl={row.recording.stream_url} /> : null),
+        },
+      ]}
+    />
+  );
+  return onMove ? (
+    <>
+      <TileHead title={t('tile.calls')} onMove={onMove} action={all} />
+      <div className="portal-tile-body is-table">{table}</div>
     </>
+  ) : (
+    table
   );
 }

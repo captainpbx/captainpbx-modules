@@ -54,3 +54,11 @@
   padding: 0.6rem 0;
   border-bottom: 1px solid color-mix(in srgb, var(--captain-color-border) 70%, transparent);
 }
+
+.conf-room-card {
+  margin-bottom: var(--captain-space-4);
+}
+
+.conf-room-card .conf-member:last-child {
+  border-bottom: 0;
+}

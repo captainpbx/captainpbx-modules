@@ -580,9 +580,11 @@ export function PortalSettingsPage({ extension, onToggle, presence, savingPresen
                   </div>
                 ))}
               </Fields>
-              <Button variant="primary" busy={Boolean(busy.fwd)} onClick={() => void saveFwd()}>
+              <div className="portal-ring-save">
+                <Button variant="primary" busy={Boolean(busy.fwd)} onClick={() => void saveFwd()}>
                 {busy.fwd ? t('settings.saving') : t('feat.save')}
               </Button>
+              </div>
             </Panel>
             <Panel title={t('feat.fmfm')}>
               <Fields>
@@ -615,9 +617,11 @@ export function PortalSettingsPage({ extension, onToggle, presence, savingPresen
                   </>
                 ) : null}
               </Fields>
-              <Button variant="primary" busy={Boolean(busy.fwd)} onClick={() => void saveFwd()}>
+              <div className="portal-ring-save">
+                <Button variant="primary" busy={Boolean(busy.fwd)} onClick={() => void saveFwd()}>
                 {busy.fwd ? t('settings.saving') : t('feat.save')}
               </Button>
+              </div>
             </Panel>
           </>
         ) : (

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, axFetch } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, AudioPlayer, TranscriptPanel, Button, EmptyState, Page, Pagination, usePageLoading, useToast } from '@captaincore/ui';
+import { Alert, AudioPlayer, Button, DataTable, EmptyState, Page, TranscriptPanel, usePageLoading, useToast } from '@captaincore/ui';
 import { recordingPlayable } from './recordingPlayable';
 import './recordings.css';
 
@@ -85,38 +85,58 @@ export function PortalRecordingsPage() {
       {rows.length === 0 ? (
         <EmptyState title={t('rec.empty')}>{t('rec.empty_hint')}</EmptyState>
       ) : (
-        <ul className="portal-rec-list">
-          {rows.map((row) => (
-            <li key={row.linkedid} className="portal-rec-card">
-              <div className="portal-rec-meta">
-                <div>
-                  <strong>
-                    {row.source || '—'} → {row.destination || '—'}
-                  </strong>
-                  <small>{row.direction}</small>
-                </div>
-                <time>{formatWhen(row.start_at)}</time>
-              </div>
-              {recordingPlayable(row) ? (
-                <div>
-                  <AudioPlayer fetchUrl={row.stream_url} durationMs={row.billsec * 1000} />
-                  <TranscriptPanel sourceType="call_recording" sourceId={row.linkedid} />
-                </div>
-              ) : (
-                <p className="rec-status">{t('rec.no_audio')}</p>
-              )}
-              {recordingPlayable(row) ? (
-                <div className="ax-row-actions">
-                  <Button type="button" variant="secondary" viewOk onClick={() => void download(row)}>
-                    {t('rec.download')}
-                  </Button>
-                </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <DataTable
+          label={t('page.recordings')}
+          rows={rows}
+          rowKey={(row) => row.linkedid}
+          page={page}
+          pageCount={pageCount ?? undefined}
+          hasMore={hasMore}
+          total={total}
+          onPage={setPage}
+          columns={[
+            { key: 'when', className: 'ax-cell-nowrap', label: t('calls.when'), render: (row) => formatWhen(row.start_at) },
+            { key: 'from', label: t('calls.from'), render: (row) => row.source || '—' },
+            { key: 'to', label: t('calls.to'), render: (row) => row.destination || '—' },
+            {
+              key: 'direction',
+              label: t('calls.direction'),
+              render: (row) => {
+                const key = `calls.dir.${row.direction}`;
+                return t(key) === key ? row.direction : t(key);
+              },
+            },
+            {
+              key: 'play',
+              label: t('calls.recording'),
+              width: '22rem',
+              render: (row) =>
+                recordingPlayable(row) ? (
+                  <>
+                    <AudioPlayer fetchUrl={row.stream_url} durationMs={row.billsec * 1000} />
+                    <TranscriptPanel sourceType="call_recording" sourceId={row.linkedid} />
+                  </>
+                ) : (
+                  <span className="rec-status">{t('rec.no_audio')}</span>
+                ),
+            },
+            {
+              key: 'actions',
+              label: t('rec.download'),
+              hideLabel: true,
+              align: 'end',
+              render: (row) =>
+                recordingPlayable(row) ? (
+                  <div className="ax-row-actions">
+                    <Button type="button" variant="ghost" viewOk onClick={() => void download(row)}>
+                      {t('rec.download')}
+                    </Button>
+                  </div>
+                ) : null,
+            },
+          ]}
+        />
       )}
-      <Pagination page={page} pageCount={pageCount ?? undefined} hasMore={hasMore} total={total} onPage={setPage} />
     </Page>
   );
 }

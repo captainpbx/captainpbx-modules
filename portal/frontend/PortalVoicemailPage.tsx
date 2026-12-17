@@ -3,17 +3,15 @@ import { api, axFetch } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import {
   AudioPlayer,
-  TranscriptPanel,
   Badge,
   Button,
   Confirm,
+  DataTable,
   EmptyState,
+  FilterBar,
   Page,
-  Pagination,
-  Spinner,
-  Table,
   Tabs,
-  ToolRow,
+  TranscriptPanel,
   usePageLoading,
   useToast,
 } from '@captaincore/ui';
@@ -96,44 +94,6 @@ function IconUnheard() {
         d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11Zm2.5-.5a.5.5 0 0 0-.5.5v.2l6 3.7 6-3.7V6.5a.5.5 0 0 0-.5-.5h-11Zm11.5 3.4-5.4 3.3a1 1 0 0 1-1.2 0L6 9.4V17.5a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5V9.4Z"
       />
     </svg>
-  );
-}
-
-function sortHint(t: (k: string) => string, col: SortKey, dir: 'asc' | 'desc'): string {
-  if (col === 'when') return dir === 'desc' ? t('vm.sort.newest') : t('vm.sort.oldest');
-  if (col === 'len') return dir === 'desc' ? t('vm.sort.longest') : t('vm.sort.shortest');
-  return dir === 'desc' ? t('vm.sort.largest') : t('vm.sort.smallest');
-}
-
-function SortHead({
-  label,
-  col,
-  sort,
-  dir,
-  onSort,
-  t,
-}: {
-  label: string;
-  col: SortKey;
-  sort: SortKey;
-  dir: 'asc' | 'desc';
-  onSort: (col: SortKey) => void;
-  t: (k: string) => string;
-}) {
-  const active = sort === col;
-  return (
-    <button
-      type="button"
-      className={`vm-sort${active ? ' is-active' : ''}`}
-      title={sortHint(t, col, active ? dir : 'desc')}
-      aria-label={`${label}. ${sortHint(t, col, active ? dir : 'desc')}`}
-      onClick={() => onSort(col)}
-    >
-      {label}
-      <span className="vm-sort__mark" aria-hidden>
-        {active ? (dir === 'asc' ? '↑' : '↓') : '↕'}
-      </span>
-    </button>
   );
 }
 
@@ -354,12 +314,10 @@ export function PortalVoicemailPage() {
   }
 
   const listBusy = loading || refreshing;
-  const bulkDisabled = picked.length === 0 || busy === 'bulk';
 
   return (
     <Page title={t('page.voicemail')} lede={section === 'greetings' ? t('vm.greet_lede') : t('vm.lede')}>
       <Tabs
-        className="portal-vm-section-tabs"
         aria-label={t('vm.sections')}
         current={section}
         onChange={(id) => setSection(id === 'greetings' ? 'greetings' : 'messages')}
@@ -372,10 +330,10 @@ export function PortalVoicemailPage() {
         <GreetingSlots basePath="/api/v1/voicemail/mailbox/greetings" />
       ) : (
         <>
-          <ToolRow className="portal-vm-folder-row">
+          <FilterBar
+            search={
             <Tabs
               size="sm"
-              className="portal-vm-folder-tabs"
               aria-label={t('vm.folders')}
               current={folder}
               onChange={(id) => {
@@ -389,19 +347,23 @@ export function PortalVoicemailPage() {
                 badge: counts[id] ? counts[id] : undefined,
               }))}
             />
-            <Button variant="secondary" disabled={refreshing} onClick={() => void load()}>
-              {refreshing ? t('vm.refreshing') : t('vm.refresh')}
-            </Button>
-          </ToolRow>
-          {folder === 'inbox' ? <p className="portal-vm-folder-note">{t('vm.inbox_note')}</p> : null}
-          <div className="vm-list-head portal-vm-list-head">
-            <h2 className="portal-vm-list-title">{t('vm.section.messages')}</h2>
-            <div className="vm-list-head__tools">
-              <label className="portal-vm-bulk-move">
-                <span>{t('vm.move')}</span>
+            }
+            action={
+              <Button variant="ghost" disabled={refreshing} onClick={() => void load()}>
+                {refreshing ? t('vm.refreshing') : t('vm.refresh')}
+              </Button>
+            }
+          />
+          {folder === 'inbox' ? <p className="ax-help-text portal-vm-note">{t('vm.inbox_note')}</p> : null}
+          <DataTable
+            label={t('vm.section.messages')}
+            title={picked.length > 0 ? t('vm.picked', { n: picked.length }) : undefined}
+            tools={
+              picked.length > 0 ? (
+                <div className="ax-row-actions">
                 <select
                   className="vm-move-select"
-                  disabled={bulkDisabled}
+                  disabled={busy === 'bulk'}
                   value=""
                   aria-label={t('vm.move_selected')}
                   onChange={(e) => {
@@ -423,95 +385,83 @@ export function PortalVoicemailPage() {
                     </option>
                   ))}
                 </select>
-              </label>
-              <Button type="button" variant="secondary" disabled={bulkDisabled} onClick={() => void bulkAct('/api/v1/voicemail/messages/read', { ids: picked }, t('vm.marked_read'))}>
+              <Button type="button" variant="ghost" disabled={busy === 'bulk'} onClick={() => void bulkAct('/api/v1/voicemail/messages/read', { ids: picked }, t('vm.marked_read'))}>
                 {t('vm.mark_read')}
               </Button>
-              <Button type="button" variant="secondary" disabled={bulkDisabled} onClick={() => void bulkAct('/api/v1/voicemail/messages/unread', { ids: picked }, t('vm.marked_unread'))}>
+              <Button type="button" variant="ghost" disabled={busy === 'bulk'} onClick={() => void bulkAct('/api/v1/voicemail/messages/unread', { ids: picked }, t('vm.marked_unread'))}>
                 {t('vm.mark_unread')}
               </Button>
-              <Button type="button" variant="danger" disabled={bulkDisabled} onClick={() => setPendingIds(picked)}>
+              <Button type="button" variant="danger" disabled={busy === 'bulk'} onClick={() => setPendingIds(picked)}>
                 {t('vm.delete_selected')}
               </Button>
-              <label className="vm-page-size">
-                <span>{t('vm.per_page')}</span>
-                <select
-                  value={perPage}
-                  onChange={(e) => {
-                    setPerPage(Number(e.target.value));
-                    setPage(1);
-                  }}
-                >
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-              </label>
-            </div>
-          </div>
-          {listBusy && rows.length === 0 ? (
-            <Spinner block />
-          ) : rows.length === 0 ? (
-            <EmptyState title={t(`vm.empty_${folder}`) === `vm.empty_${folder}` ? t('vm.empty') : t(`vm.empty_${folder}`)}>
-              {t('vm.empty_hint')}
-            </EmptyState>
-          ) : (
-            <Table
-              className={`ax-table-compact${refreshing ? ' is-refreshing' : ''}`}
-              columns={[
-                {
-                  key: 'pick',
-                  className: 'ax-col-check',
-                  header: (
-                    <input
-                      type="checkbox"
-                      checked={rows.length > 0 && picked.length === rows.length}
-                      ref={(el) => {
-                        if (el) el.indeterminate = picked.length > 0 && picked.length < rows.length;
-                      }}
-                      onChange={(e) => togglePickAll(e.target.checked)}
-                      aria-label={t('vm.select_all')}
-                    />
-                  ),
-                },
-                {
-                  key: 'when',
-                  header: <SortHead label={t('vm.col.when')} col="when" sort={sort} dir={dir} onSort={applySort} t={t} />,
-                },
-                { key: 'from', header: t('vm.col.from') },
-                {
-                  key: 'len',
-                  header: <SortHead label={t('vm.col.duration')} col="len" sort={sort} dir={dir} onSort={applySort} t={t} />,
-                },
-                {
-                  key: 'size',
-                  header: <SortHead label={t('vm.col.size')} col="size" sort={sort} dir={dir} onSort={applySort} t={t} />,
-                },
-                { key: 'play', header: t('vm.col.play'), className: 'portal-vm-col-play' },
-                { key: 'move', header: t('vm.col.move'), className: 'portal-vm-col-move' },
-                { key: 'actions', header: t('vm.col.actions'), className: 'vm-col-actions' },
-              ]}
-              rows={rows.map((row) => ({
-                key: row.id,
-                pick: (
+                </div>
+              ) : undefined
+            }
+            loading={listBusy}
+            empty={
+              <EmptyState title={t(`vm.empty_${folder}`) === `vm.empty_${folder}` ? t('vm.empty') : t(`vm.empty_${folder}`)}>
+                {t('vm.empty_hint')}
+              </EmptyState>
+            }
+            rows={rows}
+            rowKey={(row) => row.id}
+            sort={{ by: sort, dir }}
+            onSort={(next) => applySort(next.by as SortKey)}
+            page={page}
+            pageCount={pageCount}
+            hasMore={hasMore}
+            total={total}
+            perPage={perPage}
+            onPage={setPage}
+            onPerPage={(size) => {
+              setPerPage(size);
+              setPage(1);
+            }}
+            columns={[
+              {
+                key: 'pick',
+                label: t('vm.select_all'),
+                width: '2.5rem',
+                head: (
+                  <input
+                    type="checkbox"
+                    checked={rows.length > 0 && picked.length === rows.length}
+                    ref={(el) => {
+                      if (el) el.indeterminate = picked.length > 0 && picked.length < rows.length;
+                    }}
+                    onChange={(e) => togglePickAll(e.target.checked)}
+                    aria-label={t('vm.select_all')}
+                  />
+                ),
+                render: (row) => (
                   <input
                     type="checkbox"
                     checked={picked.includes(row.id)}
                     onChange={(e) => togglePick(row.id, e.target.checked)}
-                    aria-label={row.id}
+                    aria-label={row.caller_name || row.caller_id || t('vm.unknown')}
                   />
                 ),
-                when: fmtWhen(row.received_at),
-                from: (
-                  <span>
-                    {row.caller_name || row.caller_id || t('vm.unknown')}
-                    {row.caller_name && row.caller_id ? <code className="vm-cid">{row.caller_id}</code> : null}
-                    {row.is_new ? (
-                      <Badge tone="warn">{t('vm.unread')}</Badge>
-                    ) : null}
-                  </span>
+              },
+              {
+                key: 'from',
+                label: t('vm.col.from'),
+                render: (row) => (
+                  <>
+                    <strong className="ax-cell-title ax-cell-nowrap">{row.caller_name || row.caller_id || t('vm.unknown')}</strong>
+                    {row.caller_name && row.caller_id ? <span className="ax-cell-sub ax-cell-nowrap">{row.caller_id}</span> : null}
+                  </>
                 ),
-                play: row.audio_url ? (
+              },
+              { key: 'when', className: 'ax-cell-nowrap', label: t('vm.col.when'), sort: 'when', first: 'desc', render: (row) => fmtWhen(row.received_at) },
+              {
+                key: 'state',
+                label: t('vm.col.state'),
+                render: (row) => (row.is_new ? <Badge tone="warn">{t('vm.unread')}</Badge> : <Badge tone="muted">{t('vm.heard')}</Badge>),
+              },
+              { key: 'len', label: t('vm.col.duration'), sort: 'len', first: 'desc', align: 'end', render: (row) => fmtSec(row.duration_ms) },
+              { key: 'size', label: t('vm.col.size'), sort: 'size', first: 'desc', align: 'end', render: (row) => fmtBytes(row.bytes ?? 0) },
+              { key: 'play', label: t('vm.col.play'), width: '16rem', render: (row) =>
+                row.audio_url ? (
                   <div>
                     <AudioPlayer
                       className="portal-vm-player"
@@ -523,10 +473,8 @@ export function PortalVoicemailPage() {
                   </div>
                 ) : (
                   <span className="portal-vm-no-audio">{t('vm.no_audio')}</span>
-                ),
-                len: fmtSec(row.duration_ms),
-                size: fmtBytes(row.bytes ?? 0),
-                move: (
+                ) },
+              { key: 'move', label: t('vm.col.move'), render: (row) => (
                   <select
                     className="vm-move-select"
                     aria-label={t('vm.move')}
@@ -547,15 +495,15 @@ export function PortalVoicemailPage() {
                       );
                     }}
                   >
-                    <option value="" />
+                    <option value="">{t('vm.move')}</option>
                     {FOLDERS.filter((id) => id !== folder).map((id) => (
                       <option key={id} value={id}>
                         {t(`vm.folder.${id}`)}
                       </option>
                     ))}
                   </select>
-                ),
-                actions: (
+                ) },
+              { key: 'actions', label: t('vm.col.actions'), hideLabel: true, align: 'end', render: (row) => (
                   <div className="ax-row-actions">
                     {row.is_new ? (
                       <button
@@ -601,17 +549,8 @@ export function PortalVoicemailPage() {
                       <IconTrash />
                     </button>
                   </div>
-                ),
-              }))}
-            />
-          )}
-          <Pagination
-            page={page}
-            pageCount={pageCount}
-            hasMore={hasMore}
-            total={total}
-            perPage={perPage}
-            onPage={setPage}
+                ) },
+            ]}
           />
           {pendingIds && pendingIds.length > 0 ? (
             <Confirm

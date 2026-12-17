@@ -58,17 +58,13 @@ html[data-theme='light'] .portal-tv {
   padding: 0;
   border: 0;
   font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--tv-muted);
 }
 
 .portal-tv-kicker small {
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--tv-good);
 }
 
@@ -106,22 +102,20 @@ html[data-theme='light'] .portal-tv {
 .portal-tv-clock-label,
 .portal-tv-pbx-label {
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--tv-muted);
 }
 
 .portal-tv-clock time {
-  font-family: var(--captain-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 1.9rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.06em;
   line-height: 1;
 }
 
 .portal-tv-date {
-  font-family: var(--captain-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 0.75rem;
   color: var(--tv-muted);
 }
@@ -141,18 +135,18 @@ html[data-theme='light'] .portal-tv {
 }
 
 .portal-tv-pbx time {
-  font-family: var(--captain-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 1.35rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1;
 }
 
 .portal-tv-clock .portal-tv-zone,
 .portal-tv-zone {
-  font-family: var(--captain-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--captain-text-xs);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.06em;
   color: var(--tv-muted);
 }
@@ -178,16 +172,14 @@ html[data-theme='light'] .portal-tv {
 .portal-tv-hero span,
 .portal-tv-metrics span {
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--tv-muted);
 }
 
 .portal-tv-hero strong {
-  font-family: var(--captain-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: clamp(1.8rem, 4vw, 2.4rem);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -239,7 +231,7 @@ html[data-theme='light'] .portal-tv {
 .portal-tv-tile > header strong {
   display: block;
   font-size: 0.8rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .portal-tv-tile.is-heat-hot > header strong {
@@ -258,16 +250,14 @@ html[data-theme='light'] .portal-tv-tile.is-heat-hot > header strong {
 .portal-tv-tile > header small {
   display: block;
   color: var(--tv-muted);
-  font-family: var(--captain-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--captain-text-xs);
 }
 
 .portal-tv-tile > header em {
   font-style: normal;
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--tv-hot);
   border: 1px solid color-mix(in srgb, var(--tv-hot) 35%, var(--tv-line));
   border-radius: 0.2rem;
@@ -282,14 +272,15 @@ html[data-theme='light'] .portal-tv-tile.is-heat-hot > header strong {
 
 .portal-tv-metrics strong {
   display: block;
-  font-family: var(--captain-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 1.05rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 
 .portal-tv-metrics strong.is-lg {
-  font-size: 1.65rem;
+  font-size: 1.4rem;
+  white-space: nowrap;
 }
 
 .portal-tv-hero strong.is-flash,
@@ -330,7 +321,7 @@ html[data-theme='light'] .portal-tv-tile.is-heat-hot > header strong {
   gap: 3rem;
   width: max-content;
   animation: portal-tv-ticker 36s linear infinite;
-  font-family: var(--captain-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 1.05rem;
   font-weight: 600;
   letter-spacing: 0.02em;

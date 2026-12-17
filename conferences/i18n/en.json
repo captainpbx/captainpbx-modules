@@ -170,5 +170,6 @@
   "status.off": "Switched off",
   "text.leader": " · leader",
   "text.talking": " · talking",
-  "text.muted": " · muted"
+  "text.muted": " · muted",
+  "live.portal_lede": "Your conference rooms and who is in them now."
 }
