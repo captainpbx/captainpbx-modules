@@ -30,7 +30,7 @@ final class UnbanCommand extends Command
             ->addArgument('ip', InputArgument::REQUIRED, 'IP, CIDR, or hostname on the operator lists')
             ->setHelp(
                 "Clears a temporary ban and removes the same entry from the permanent blocklist.\n"
-                . "Does not remove community threat IPs — use trust to allow-list an override.\n\n"
+                . "Does not remove community threat IPs. Use trust to allow-list an override.\n\n"
                 . "  captain shield unban 203.0.113.10",
             );
     }

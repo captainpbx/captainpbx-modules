@@ -66,7 +66,7 @@ final class BlockedCommand extends Command
             }
 
             $output->writeln(sprintf(
-                'community threat list: %s  %s IPs (not listed — use lookup / trust to override one host)',
+                'community threat list: %s  %s IPs (not listed, use lookup / trust to override one host)',
                 $enabled ? 'on' : 'off',
                 number_format($count),
             ));

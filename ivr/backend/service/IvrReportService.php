@@ -81,10 +81,10 @@ final class IvrReportService
             ['id' => 'overview', 'title' => 'IVR performance', 'blurb' => 'Sessions, goal rate, timeouts, and invalids at a glance.', 'range' => '7d'],
             ['id' => 'menu', 'title' => 'Menu analysis', 'blurb' => 'What callers pressed at each prompt, including timeout and invalid.', 'range' => '7d'],
             ['id' => 'funnel', 'title' => 'Drop-off funnel', 'blurb' => 'How many sessions reached each node, in walk order.', 'range' => '7d'],
-            ['id' => 'timeouts', 'title' => 'Timeouts & invalids', 'blurb' => 'Prompt health — callers who waited too long or pressed a dead key.', 'range' => '7d'],
+            ['id' => 'timeouts', 'title' => 'Timeouts & invalids', 'blurb' => 'Prompt health: callers who waited too long or pressed a dead key.', 'range' => '7d'],
             ['id' => 'paths', 'title' => 'Path traversal', 'blurb' => 'Most common routes through the tree, start to exit.', 'range' => '7d'],
             ['id' => 'timing', 'title' => 'Node timing', 'blurb' => 'Time spent on each step (min / avg / max).', 'range' => '7d'],
-            ['id' => 'exits', 'title' => 'Exits & goals', 'blurb' => 'Where callers left the IVR — destination, hangup, or still in tree.', 'range' => '7d'],
+            ['id' => 'exits', 'title' => 'Exits & goals', 'blurb' => 'Where callers left the IVR: destination, hangup, or still in tree.', 'range' => '7d'],
             ['id' => 'sessions', 'title' => 'Caller sessions', 'blurb' => 'Per-call path from first node to last, joined to CDR by linkedid.', 'range' => '7d'],
         ];
     }

@@ -13,7 +13,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 #[AsCommand(
     name: 'captain:asterisk:apply',
-    description: 'Force Sync & Apply — regenerate Asterisk conf and reload PJSIP/RTP/dialplan (no pending flag required)',
+    description: 'Force Sync & Apply. Regenerate Asterisk conf and reload PJSIP/RTP/dialplan (no pending flag required)',
 )]
 final class ApplyCommand extends Command
 {

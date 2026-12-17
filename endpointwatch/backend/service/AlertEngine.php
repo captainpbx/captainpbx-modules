@@ -260,7 +260,7 @@ final class AlertEngine
             return [
                 'active' => true,
                 'reason' => 'manual',
-                'message' => 'Maintenance mode — alerts muted',
+                'message' => 'Maintenance mode. Alerts muted',
             ];
         }
         if (self::isInMaintenance($settings, $now)) {
@@ -268,7 +268,7 @@ final class AlertEngine
                 'active' => true,
                 'reason' => 'schedule',
                 'message' => sprintf(
-                    'Scheduled maintenance (%s–%s) — alerts muted',
+                    'Scheduled maintenance (%s–%s). Alerts muted',
                     $settings['maintenance_start'],
                     $settings['maintenance_end'],
                 ),

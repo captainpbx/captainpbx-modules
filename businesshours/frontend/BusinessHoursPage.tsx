@@ -513,7 +513,7 @@ export function BusinessHoursPage() {
                     <strong>{t('text.open_windows')}</strong>
                     <p className="bh-hint">
                       Each window is one block of time when you are <em>open</em>. Use <strong>{t('action.add_interval')}</strong> when you
-                      need more than one block — for example morning and afternoon with a lunch gap, weekdays plus a Saturday
+                      need more than one block, for example morning and afternoon with a lunch gap, weekdays plus a Saturday
                       morning, or overnight hours (evening window + morning window). If any window matches the server clock,
                       the schedule counts as open.
                     </p>

@@ -164,7 +164,7 @@ const PACK_GROUPS: Array<{
   },
   {
     group: 'Analytics',
-    blurb: 'Opt in — limit with a day window',
+    blurb: 'Opt in, limit with a day window',
     tone: 'analytics',
     items: [
       { packId: 'cdr', title: 'CDR', large: true },
@@ -239,7 +239,7 @@ const VAULTS: Array<{
     kind: 'ssh',
     name: 'SSH vault',
     hint: 'SSH / SFTP path',
-    description: 'Same transport as SFTP — prefer SSH key auth (default user root) for unattended backups.',
+    description: 'Same transport as SFTP, prefer SSH key auth (default user root) for unattended backups.',
     driver: 'sftp',
     defaultPath: '/captainpbx-vault',
   },

@@ -662,7 +662,7 @@ final class FirewallService implements OperatorFirewall
         $this->authorizePermission('captainshield.write');
         if (!$haveConsole) {
             throw new ConflictException(
-                'Clear & start fresh requires confirming console access — this removes all allow and block lists.',
+                'Clear & start fresh requires confirming console access. This removes all allow and block lists.',
             );
         }
 
@@ -1237,7 +1237,7 @@ final class FirewallService implements OperatorFirewall
         }
         if ($released === []) {
             throw new ConflictException(
-                'Not on the permanent blocklist. Community threat IPs are not listed here — use trust to allow-list an override.',
+                'Not on the permanent blocklist. Community threat IPs are not listed here. Use trust to allow-list an override.',
             );
         }
 
@@ -1731,7 +1731,7 @@ final class FirewallService implements OperatorFirewall
         if ($err === 'timeout' || str_contains($err, 'timed out') || str_contains($err, 'did not finish')) {
             $live = $chain !== '' ? ' Live SIP chain is ' . $chain . '.' : '';
 
-            return 'Captain Shield apply did not finish in time. Not confirmed — open Status or Apply again.' . $live;
+            return 'Captain Shield apply did not finish in time. Not confirmed. Open Status or Apply again.' . $live;
         }
         if ($chain !== '' && $chain !== 'ok') {
             if (str_contains($err, 'SIP firewall')) {

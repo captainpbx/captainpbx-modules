@@ -230,7 +230,7 @@ export function CaptainShieldPage() {
     body?: Record<string, unknown>,
     okMessage?: string,
     waitMessage = 'Updating firewall…',
-    waitDetail = 'Applying nftables rules — this can take a few seconds.',
+    waitDetail = 'Applying nftables rules. This can take a few seconds.',
   ): Promise<boolean> {
     if (viewOnly) {
       return false;
@@ -287,7 +287,7 @@ export function CaptainShieldPage() {
       'POST',
       '/api/v1/captainshield/lockdown',
       { have_console: haveConsole },
-      'Emergency lockdown applied — UI & SSH whitelist-only, SIP locked',
+      'Emergency lockdown applied. UI & SSH whitelist-only, SIP locked',
     );
     if (ok) {
       setTab('overview');
@@ -306,7 +306,7 @@ export function CaptainShieldPage() {
       'POST',
       '/api/v1/captainshield/reset',
       { have_console: true },
-      'Lists cleared — finish the setup wizard',
+      'Lists cleared. Finish the setup wizard',
     );
     if (ok) {
       setWizardKey((k) => k + 1);
@@ -733,7 +733,7 @@ function CaptainShieldWizard({
     }
     onBusy(true, 'Applying Captain Shield…');
     onError(null);
-    const waitId = toast.info(t('toast.applying_captainshield'), 'Applying nftables rules — this can take a few seconds.', {
+    const waitId = toast.info(t('toast.applying_captainshield'), 'Applying nftables rules. This can take a few seconds.', {
       sticky: true,
     });
     try {
@@ -853,7 +853,7 @@ function CaptainShieldWizard({
               entries={draftSip}
               busy={busy}
               onRemove={(entry) => setDraftSip(draftSip.filter((row) => row !== entry))}
-              empty="No SIP allows in draft — optional for now"
+              empty="No SIP allows in draft. Optional for now"
             />
             <div className="captainshield-step-actions">
               <Button variant="secondary" onClick={() => setStep(1)}>
@@ -1624,7 +1624,7 @@ function CaptainShieldDashboard({
         <PanelGrid>
           <Panel title={t('page.title_25')}>
             <p className="ax-help-text">
-              Optional add-on. Leave this off if you have no APIBAN key — CaptainPBX works fine without it.
+              Optional add-on. Leave this off if you have no APIBAN key. CaptainPBX works fine without it.
               When enabled, it pulls known SIP/HTTP attacker IPs into nftables. Your CaptainPBX UI &amp; SSH and
               SIP whitelist entries always win over this list. Free key:{' '}
               <a href="https://apiban.org/" target="_blank" rel="noreferrer">

@@ -115,7 +115,7 @@ final class VaultRunService
             'destination_id' => $destinationId,
             'packs_json' => $packIds === null ? null : json_encode($packIds, JSON_THROW_ON_ERROR),
             'progress_json' => json_encode([
-                'message' => 'Queued — waiting for worker',
+                'message' => 'Queued, waiting for worker',
                 'request' => [
                     'destination_id' => $destinationId,
                     'packs' => $packIds,
@@ -156,7 +156,7 @@ final class VaultRunService
             'remote_prefix' => $prefix,
             'packs_json' => $packIds === null ? null : json_encode($packIds, JSON_THROW_ON_ERROR),
             'progress_json' => json_encode([
-                'message' => 'Queued — waiting for worker',
+                'message' => 'Queued, waiting for worker',
                 'request' => [
                     'destination_id' => $destinationId,
                     'remote_prefix' => $prefix,
@@ -583,7 +583,7 @@ final class VaultRunService
             'importing',
         );
 
-        $this->setPhase($runId, 'applying', ['message' => 'Restore finished — run Sync & Apply']);
+        $this->setPhase($runId, 'applying', ['message' => 'Restore finished. Run Sync & Apply']);
         $this->factory->system('vault_runs')->update($runId, [
             'status' => 'succeeded',
             'phase' => 'succeeded',
@@ -591,7 +591,7 @@ final class VaultRunService
             'finished_at' => gmdate('c'),
             'error' => null,
         ]);
-        $this->appendLog($runId, 'Restore succeeded — run Sync & Apply', 'succeeded');
+        $this->appendLog($runId, 'Restore succeeded. Run Sync & Apply', 'succeeded');
         $this->alerts->clearRun($runId);
         @unlink($zipPath);
     }

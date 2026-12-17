@@ -29,7 +29,7 @@ final class PagingFeatureCodeProvider implements FeatureCodeProvider
                 '*80',
                 true,
                 true,
-                'Dial from an idle phone: *80 followed immediately by the target extension, for example *801002. Opens an intercom / auto-answer page to that extension (hands-free announce) instead of a normal ringing call. The INVITE includes Alert-Info, Call-Info answer-after=0, and Answer-Mode Auto; the target phone must still allow intercom or auto-answer in its own settings. Digits after *80 are the extension only — no pause between code and number.',
+                'Dial from an idle phone: *80 followed immediately by the target extension, for example *801002. Opens an intercom / auto-answer page to that extension (hands-free announce) instead of a normal ringing call. The INVITE includes Alert-Info, Call-Info answer-after=0, and Answer-Mode Auto; the target phone must still allow intercom or auto-answer in its own settings. Digits after *80 are the extension only. No pause between code and number.',
             ),
         ];
     }

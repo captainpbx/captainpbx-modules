@@ -306,7 +306,7 @@ final class AsteriskService implements AsteriskOperations
                     $nextPjsip,
                     array_keys($this->ami->endpointStates()),
                 )) {
-                $this->log->warning('Asterisk', 'config.apply', 'PJSIP soft reload left generated endpoints unloaded — module-reloading res_pjsip', [
+                $this->log->warning('Asterisk', 'config.apply', 'PJSIP soft reload left generated endpoints unloaded. Module-reloading res_pjsip', [
                     'via' => $via,
                 ]);
                 $this->ami->reloadGeneratedConfig(true, true);

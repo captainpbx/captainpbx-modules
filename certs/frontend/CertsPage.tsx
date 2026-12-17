@@ -456,7 +456,7 @@ export function CertsPage() {
               <h4>{t('text.acme_vs_let_s_encrypt')}</h4>
               <p>
                 <strong>ACME</strong> is the open protocol used to prove you control a domain and receive a certificate
-                automatically. <strong>{t('text.let_s_encrypt')}</strong> is one free public certificate authority that speaks ACME —
+                automatically. <strong>{t('text.let_s_encrypt')}</strong> is one free public certificate authority that speaks ACME,
                 it is the default provider here, not the only option. You can also use Let’s Encrypt’s staging endpoint
                 (untrusted test certs) or paste any other ACME v2 directory URL for a corporate or alternate CA.
               </p>
@@ -466,7 +466,7 @@ export function CertsPage() {
               <p>
                 This build uses <strong>HTTP-01</strong> only: the CA must reach this appliance on port{' '}
                 <strong>80</strong> at <code>/.well-known/acme-challenge/</code> for each domain you list. DNS for those
-                names must point at this host (or be DNAT’d to it). Wildcards and DNS-01 are not available yet — for
+                names must point at this host (or be DNAT’d to it). Wildcards and DNS-01 are not available yet. For
                 private CAs without HTTP-01, use Upload instead.
               </p>
             </section>

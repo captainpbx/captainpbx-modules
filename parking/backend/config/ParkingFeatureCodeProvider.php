@@ -34,7 +34,7 @@ final class ParkingFeatureCodeProvider implements FeatureCodeProvider
                 '*70',
                 true,
                 false,
-                'Dial *70 from an idle phone to park yourself into the tenant default parking lot (same as dialing that lot’s extension). Asterisk announces the parking slot number so someone else can pick the call up by dialing that slot. Use this when you want to park without remembering the lot extension. There is no separate “park while on a call” star code — to park a live call, transfer the other party to a parking lot or slot, or use Park in the portal.',
+                'Dial *70 from an idle phone to park yourself into the tenant default parking lot (same as dialing that lot’s extension). Asterisk announces the parking slot number so someone else can pick the call up by dialing that slot. Use this when you want to park without remembering the lot extension. There is no separate “park while on a call” star code. To park a live call, transfer the other party to a parking lot or slot, or use Park in the portal.',
             ),
         ];
     }

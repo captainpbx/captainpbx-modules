@@ -27,7 +27,7 @@ final class StatusCommand extends Command
     protected function configure(): void
     {
         $this->setHelp(
-            "Overview only — does not print community threat IPs.\n\n"
+            "Overview only. Does not print community threat IPs.\n\n"
             . "  captain shield status\n"
             . "  captain shield blocked\n"
             . "  captain shield trust 192.168.1.10\n"

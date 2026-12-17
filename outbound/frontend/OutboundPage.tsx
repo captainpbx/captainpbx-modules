@@ -70,7 +70,7 @@ const PRESETS = [
     id: 'e164' as const,
     title: 'International (E.164)',
     summary: 'Numbers starting with +',
-    detail: 'Matches full international numbers such as +15551234567. No access digit — the dialed + number is sent as-is.',
+    detail: 'Matches full international numbers such as +15551234567. No access digit. The dialed + number is sent as-is.',
   },
 ];
 

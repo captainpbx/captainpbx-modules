@@ -31,7 +31,7 @@ final class CelBulkSheetProvider implements BulkSheetProvider
                 new BulkField('linkedid', 'Call linked ID', false, [], 'Asterisk call correlation'),
                 new BulkField('created_at', 'Created at', false, [], ''),
             ],
-            help: 'Call event log — files can be very large.',
+            help: 'Call event log. Files can be very large.',
         );
     }
 }

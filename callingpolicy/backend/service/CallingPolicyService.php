@@ -1640,7 +1640,7 @@ final class CallingPolicyService implements CallingPolicyLookup
 
         return match ($key) {
             'lobby' => [
-                'name' => $name !== '' ? $name : 'Lobby — no outside',
+                'name' => $name !== '' ? $name : 'Lobby, no outside',
                 'kind' => 'outside',
                 'template_key' => 'lobby',
                 'enabled' => true,
@@ -1649,7 +1649,7 @@ final class CallingPolicyService implements CallingPolicyLookup
                 'outbound_route_ids' => [],
             ],
             'office' => [
-                'name' => $name !== '' ? $name : 'Normal office — all lines',
+                'name' => $name !== '' ? $name : 'Normal office, all lines',
                 'kind' => 'outside',
                 'template_key' => 'office',
                 'enabled' => true,

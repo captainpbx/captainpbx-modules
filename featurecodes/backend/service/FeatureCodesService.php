@@ -54,14 +54,14 @@ final class FeatureCodesService
                 'module' => 'featurecodes',
                 'label' => 'Attended transfer',
                 'pattern' => '*2',
-                'help' => 'While you are already on a live bridged call, press *2 to start an attended (consult) transfer. Your caller is held while you dial the destination and speak with them first. Press *4 to complete the transfer and drop out, or *0 to cancel and return to the original caller. These digits only work during a call — they are not idle star codes and cannot be remapped per tenant.',
+                'help' => 'While you are already on a live bridged call, press *2 to start an attended (consult) transfer. Your caller is held while you dial the destination and speak with them first. Press *4 to complete the transfer and drop out, or *0 to cancel and return to the original caller. These digits only work during a call. They are not idle star codes and cannot be remapped per tenant.',
             ],
             [
                 'id' => 'call.blind_xfer',
                 'module' => 'featurecodes',
                 'label' => 'Blind transfer',
                 'pattern' => '##',
-                'help' => 'While you are already on a live bridged call, press ## then dial the destination. The other party is sent there immediately without a consult leg — you do not speak to the destination first. These digits only work during a call — they are not idle star codes and cannot be remapped per tenant.',
+                'help' => 'While you are already on a live bridged call, press ## then dial the destination. The other party is sent there immediately without a consult leg. You do not speak to the destination first. These digits only work during a call. They are not idle star codes and cannot be remapped per tenant.',
             ],
             [
                 'id' => 'call.record',

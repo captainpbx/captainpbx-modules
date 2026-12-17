@@ -93,7 +93,7 @@ final class CaptainAiVendorService
             throw new RuntimeException(self::NO_AGENTS);
         }
         if ($this->findRowByDriver($driver) !== null) {
-            throw new RuntimeException('This vendor is already configured — edit the existing entry');
+            throw new RuntimeException('This vendor is already configured. Edit the existing entry');
         }
         $apiKey = trim((string) ($payload['api_key'] ?? ''));
         if ($apiKey === '') {

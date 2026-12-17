@@ -34,7 +34,7 @@ final class BusinessHoursFeatureCodeProvider implements FeatureCodeProvider
                 '*28',
                 true,
                 true,
-                'Dial from an idle phone to toggle early-open for one Business Hours profile. *28 plus the profile star code (for example *281) forces that profile open now — callers take the When open destination even outside the calendar. Dial the same code again to follow the schedule (Override Auto): matching open windows use When open, otherwise When closed. *28 with no extra digits toggles the profile with the lowest star code. Set the star code on each Business Hours profile. You hear a spoken confirmation. Takes effect on the next call.',
+                'Dial from an idle phone to toggle early-open for one Business Hours profile. *28 plus the profile star code (for example *281) forces that profile open now. Callers take the When open destination even outside the calendar. Dial the same code again to follow the schedule (Override Auto): matching open windows use When open, otherwise When closed. *28 with no extra digits toggles the profile with the lowest star code. Set the star code on each Business Hours profile. You hear a spoken confirmation. Takes effect on the next call.',
                 true,
             ),
             new FeatureCodeDecl(
@@ -44,7 +44,7 @@ final class BusinessHoursFeatureCodeProvider implements FeatureCodeProvider
                 '*29',
                 true,
                 true,
-                'Dial from an idle phone to toggle early-close for one Business Hours profile. *29 plus the profile star code (for example *291) forces that profile closed now — callers take the When closed destination even during open hours. Dial the same code again to follow the schedule (Override Auto). *29 with no extra digits toggles the profile with the lowest star code. You hear a spoken confirmation. Takes effect on the next call.',
+                'Dial from an idle phone to toggle early-close for one Business Hours profile. *29 plus the profile star code (for example *291) forces that profile closed now. Callers take the When closed destination even during open hours. Dial the same code again to follow the schedule (Override Auto). *29 with no extra digits toggles the profile with the lowest star code. You hear a spoken confirmation. Takes effect on the next call.',
                 true,
             ),
             new FeatureCodeDecl(
@@ -54,7 +54,7 @@ final class BusinessHoursFeatureCodeProvider implements FeatureCodeProvider
                 '*30',
                 false,
                 true,
-                'Optional follow-schedule code (off by default). Dial *30 plus the profile star code (for example *301), or *30 for the lowest star code, to clear a force-open or force-closed override so the weekly calendar is used again. *28 and *29 already return to Auto (follow schedule) when you dial them a second time — enable this only if you want a dedicated follow-schedule number.',
+                'Optional follow-schedule code (off by default). Dial *30 plus the profile star code (for example *301), or *30 for the lowest star code, to clear a force-open or force-closed override so the weekly calendar is used again. *28 and *29 already return to Auto (follow schedule) when you dial them a second time. Enable this only if you want a dedicated follow-schedule number.',
                 true,
             ),
         ];

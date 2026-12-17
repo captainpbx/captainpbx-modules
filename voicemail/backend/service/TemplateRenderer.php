@@ -82,7 +82,7 @@ final class TemplateRenderer
 
         if ($text === '' && $sentiment === '' && $summary === '') {
             if (in_array($status, ['pending', 'queued', 'processing', 'running'], true)) {
-                return "Transcription\n\n(Processing — not ready yet.)\n";
+                return "Transcription\n\n(Processing, not ready yet.)\n";
             }
 
             return '';

@@ -100,7 +100,7 @@ final class CertsService
                 'id' => 'letsencrypt-staging',
                 'label' => 'Let’s Encrypt (staging)',
                 'directory' => 'https://acme-staging-v02.api.letsencrypt.org/directory',
-                'description' => 'Test endpoint — certificates are not trusted by browsers. Use to verify ACME before production.',
+                'description' => 'Test endpoint. Certificates are not trusted by browsers. Use to verify ACME before production.',
             ],
             [
                 'id' => 'custom',

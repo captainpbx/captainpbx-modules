@@ -42,7 +42,7 @@ final class ExtensionFeatureCodeProvider implements FeatureCodeProvider
                 '*78',
                 true,
                 false,
-                'Dial *78 from an idle phone to toggle Do Not Disturb for your extension. First dial turns DND on (callers get busy treatment / voicemail); dial again turns it off so you ring normally. One code only — no separate on/off digits. Your BLF / presence lamp updates. Takes effect immediately.',
+                'Dial *78 from an idle phone to toggle Do Not Disturb for your extension. First dial turns DND on (callers get busy treatment / voicemail); dial again turns it off so you ring normally. One code only. No separate on/off digits. Your BLF / presence lamp updates. Takes effect immediately.',
             ),
         ];
     }

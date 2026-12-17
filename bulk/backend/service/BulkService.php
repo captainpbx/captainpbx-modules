@@ -146,7 +146,7 @@ final class BulkService
             );
             $tablesPath = $work . '/pack/tables.json';
             if (!is_file($tablesPath)) {
-                throw new RuntimeException('Pack did not produce tables.json — CSV export is only for table packs');
+                throw new RuntimeException('Pack did not produce tables.json. CSV export is only for table packs');
             }
             /** @var array<string, mixed> $payload */
             $payload = json_decode((string) file_get_contents($tablesPath), true, 512, JSON_THROW_ON_ERROR);
@@ -200,7 +200,7 @@ final class BulkService
             throw new RuntimeException('Cannot read CSV');
         }
         if (str_starts_with($raw, 'PK')) {
-            throw new RuntimeException('CSV required — use Captain Vault for DataPack zip backup/restore');
+            throw new RuntimeException('CSV required. Use Captain Vault for DataPack zip backup/restore');
         }
         $decoded = $this->csv->decodeToPreview($raw, $sheet);
         $errorCount = 0;
@@ -354,7 +354,7 @@ final class BulkService
     {
         $preview = $this->preview($csvPath, $tenantId, $packIds);
         if (!$preview['ok']) {
-            throw new RuntimeException('CSV has validation errors — fix required fields before import');
+            throw new RuntimeException('CSV has validation errors. Fix required fields before import');
         }
         $rows = [];
         foreach ($preview['rows'] as $row) {

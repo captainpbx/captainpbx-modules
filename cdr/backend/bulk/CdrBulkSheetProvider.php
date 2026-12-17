@@ -35,7 +35,7 @@ final class CdrBulkSheetProvider implements BulkSheetProvider
                 new BulkField('day', 'Day', false, ['daily'], ''),
                 new BulkField('answered', 'Answered', false, ['daily'], ''),
             ],
-            help: 'Call detail records — files can be very large.',
+            help: 'Call detail records. Files can be very large.',
         );
     }
 }

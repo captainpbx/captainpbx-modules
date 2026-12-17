@@ -31,7 +31,7 @@ final class TrunksBulkSheetProvider implements BulkSheetProvider
                 new BulkField('transport', 'Transport', false, [], ''),
                 new BulkField('context', 'Context', false, [], ''),
                 new BulkField('enabled', 'Enabled', false, [], '1 or 0'),
-                new BulkField('username', 'Username', false, [], 'Auth username only — not the password'),
+                new BulkField('username', 'Username', false, [], 'Auth username only, not the password'),
             ],
             help: 'Trunk settings without auth secrets. Secrets stay in Captain Vault.',
         );

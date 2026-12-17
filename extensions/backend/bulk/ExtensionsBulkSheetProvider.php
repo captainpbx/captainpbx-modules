@@ -44,7 +44,7 @@ final class ExtensionsBulkSheetProvider implements BulkSheetProvider
             new BulkField('enabled', 'Enabled', false, ['device'], '1 or 0'),
             new BulkField('codecs', 'Codecs', false, ['device'], ''),
             ],
-            help: 'Extensions and SIP devices. SIP secrets are not included — use Captain Vault for secrets.',
+            help: 'Extensions and SIP devices. SIP secrets are not included. Use Captain Vault for secrets.',
         );
     }
 }
