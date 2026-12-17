@@ -11,8 +11,10 @@ Captain AI adds transcription, sentiment and summaries on top of call recordings
 - The raw provider answer is kept beside each transcript as `{uuid}.{driver}.json` and removed with it.
 - Work runs as background jobs, never inside a web request.
 - Every vendor request is saved once as a usage record: who, what, vendor, amount and result. Prices and cost are left to the vendor's own billing.
-- Monthly caps count used and waiting minutes from the database. One platform cap covers all organizations together and always stops new work when reached; each organization also has its own cap, where stop at cap can be turned off to only raise an alert.
-- Text to speech is recorded in characters and does not use the minute cap.
+- Transcription and voice agents have separate monthly minutes, per organization and for the whole platform. Used and waiting minutes are counted from the database. A platform limit always stops new work of that kind; an organization limit can be set to only raise an alert.
+- Text to speech is recorded in characters and does not use the minutes.
+- When nobody answers a transfer, the agent comes back to the caller, knows what was said and offers another way. When the agent is slow, fails or is at a limit, a person takes over. Callers always hear a sentence before a call ends.
+- Every call to an agent is in the report: each step with its time, how it ended, and whether the caller reached a person, voicemail or nobody.
 - Voice agents can remember callers: notes from earlier calls are given to the agent when the same number calls again. Staff can edit, switch off or forget a caller.
 - Every agent call is graded: reply time, audio and phone line quality are shown in the analysis and in the call record.
 - Transcripts are stored per recording or voicemail and shown in the transcript panel.
@@ -30,8 +32,7 @@ Base path `/api/v1/captainai`. The browser uses the session cookie and sends the
 
 | Method | Path |
 | --- | --- |
-| GET | `/api/v1/captainai/platform/entitlements` |
-| PUT | `/api/v1/captainai/platform/cap` |
+| PUT | `/api/v1/captainai/platform/limits` |
 | PUT | `/api/v1/captainai/platform/entitlements/{tenantId}` |
 | GET | `/api/v1/captainai/platform/overview` |
 | GET | `/api/v1/captainai/platform/vendors` |
@@ -47,8 +48,8 @@ Base path `/api/v1/captainai`. The browser uses the session cookie and sends the
 | GET | `/api/v1/captainai/tenant/conversations/{id}` |
 | GET | `/api/v1/captainai/tenant/conversations/{id}/transcript.json` |
 | GET | `/api/v1/captainai/tenant/conversations/{id}/transcript.pdf` |
-| GET | `/api/v1/captainai/tenant/insights/templates` |
-| GET | `/api/v1/captainai/tenant/insights/{template}` |
+| GET | `/api/v1/captainai/tenant/transcripts` |
+| GET | `/api/v1/captainai/tenant/transcripts/report` |
 | GET | `/api/v1/captainai/tenant/people` |
 | PUT | `/api/v1/captainai/tenant/people/bulk` |
 | PUT | `/api/v1/captainai/tenant/people/{userId}` |
@@ -59,6 +60,7 @@ Base path `/api/v1/captainai`. The browser uses the session cookie and sends the
 | PUT | `/api/v1/captainai/tenant/callers/settings` |
 | GET, PUT, DELETE | `/api/v1/captainai/tenant/callers/{id}` |
 | POST | `/api/v1/captainai/platform/vendors/{id}/test` |
+| GET, POST | `/api/v1/captainai/tenant/agents/{id}/test` |
 | GET | `/api/v1/captainai/transcript` |
 
 ## Data
@@ -72,7 +74,7 @@ Migrations are YAML and PHP files in [`database/`](database/) (13 so far), appli
 - Runs background jobs (`JobHandler`)
 - Declares background job types (`JobTypeProvider`)
 
-- Voice agents: agent page with a template wizard, caller protection settings, test calls, safe call handling, call summaries, and the `ai_agent` destination
+- Voice agents: the same short steps to add or edit an agent, caller protection settings, test calls, safe call handling, call summaries, and the `ai_agent` destination
 
 ## Requirements
 

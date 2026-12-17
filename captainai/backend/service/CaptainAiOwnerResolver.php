@@ -97,11 +97,9 @@ final class CaptainAiOwnerResolver
         if ($party['name'] !== '' || $party['number'] === '') {
             return $party;
         }
-        foreach ($this->factory->tenant('extensions_extensions', $ctx)->all() as $ext) {
-            if ((string) ($ext['number'] ?? '') === $party['number']) {
-                $party['name'] = trim((string) ($ext['display_name'] ?? ''));
-                break;
-            }
+        foreach ($this->factory->tenant('extensions_extensions', $ctx)->where(['number' => $party['number']]) as $ext) {
+            $party['name'] = trim((string) ($ext['display_name'] ?? ''));
+            break;
         }
 
         return $party;

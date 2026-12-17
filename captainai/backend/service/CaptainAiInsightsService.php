@@ -4,326 +4,225 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\CaptainAi\Service;
 
+use CaptainPbx\CaptainCore\Database\Connection;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
-use CaptainPbx\CaptainCore\Security\AccessDeniedException;
-use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
+use CaptainPbx\Modules\CaptainAi\Transcript\TranscriptDocument;
 
+/** The transcription report and the list of transcripts of one organization. Voice agents and speech are never part of it. */
 final class CaptainAiInsightsService
 {
+    /** Searching reads the saved texts, so it stops after this many. */
+    public const SEARCH_LIMIT = 300;
+
+    private const MOODS = ['positive', 'neutral', 'negative', 'unknown'];
+
     public function __construct(
+        private readonly Connection $db,
         private readonly RecordsFactory $factory,
-        private readonly CaptainAiPolicy $policy,
-        private readonly CaptainAiUsageService $usage,
-        private readonly CurrentTenant $current,
-        private readonly CaptainAiTenantService $tenant,
         private readonly CaptainAiOwnerResolver $owners,
+        private readonly TranscriptDocument $transcripts,
     ) {
     }
 
     /**
-     * Templates are pre-configured filter presets for the Activity landing.
+     * Amounts come from the usage records, so deleting a transcript does not change them.
      *
-     * @return list<array{id: string, label: string, description: string, filters: array{kind?: string, sentiment?: string, status?: string}}>
-     */
-    public function templates(): array
-    {
-        return [
-            [
-                'id' => 'all',
-                'label' => 'All activity',
-                'description' => 'Every call and voicemail with Transcription',
-                'filters' => [],
-            ],
-            [
-                'id' => 'calls',
-                'label' => 'Call recordings',
-                'description' => 'Only call recording transcriptions',
-                'filters' => ['kind' => 'call'],
-            ],
-            [
-                'id' => 'voicemail',
-                'label' => 'Voicemail',
-                'description' => 'Only voicemail transcriptions',
-                'filters' => ['kind' => 'voicemail'],
-            ],
-            [
-                'id' => 'negative',
-                'label' => 'Negative sentiment',
-                'description' => 'Conversations tagged negative',
-                'filters' => ['sentiment' => 'negative'],
-            ],
-            [
-                'id' => 'positive',
-                'label' => 'Positive sentiment',
-                'description' => 'Conversations tagged positive',
-                'filters' => ['sentiment' => 'positive'],
-            ],
-            [
-                'id' => 'neutral',
-                'label' => 'Neutral',
-                'description' => 'Conversations tagged neutral',
-                'filters' => ['sentiment' => 'neutral'],
-            ],
-            [
-                'id' => 'failed',
-                'label' => 'Failed / capped',
-                'description' => 'Jobs that failed or hit the minute cap',
-                'filters' => ['status' => 'failed'],
-            ],
-        ];
-    }
-
-    /**
      * @return array<string, mixed>
      */
-    public function run(string $templateId, ?string $kind = null, ?string $sentiment = null, ?string $status = null): array
+    public function report(string $tenantId, int $days): array
     {
-        $tenantId = $this->requireEntitled();
+        [$days, $first] = self::period($days);
+        $before = gmdate('Y-m-d', strtotime($first . ' UTC') - $days * 86400);
+        $byDay = [];
+        for ($i = 0; $i < $days; ++$i) {
+            $byDay[gmdate('Y-m-d', strtotime($first . ' UTC') + $i * 86400)] = ['call' => 0, 'voicemail' => 0];
+        }
+        $none = ['call' => 0, 'voicemail' => 0];
+        $now = ['count' => $none, 'seconds' => $none];
+        $old = ['count' => 0, 'seconds' => 0];
+        foreach ($this->db->select(
+            "SELECT SUBSTR(occurred_at, 1, 10) AS d, CASE WHEN source_module = 'voicemail' OR source_type LIKE '%voicemail%' THEN 'voicemail' ELSE 'call' END AS kind,"
+            . " SUM(CASE WHEN result = 'success' THEN 1 ELSE 0 END) AS n, SUM(quantity) AS s FROM captainai_usage_records"
+            . " WHERE tenant_id = ? AND feature = 'transcription' AND unit = 'seconds' AND occurred_at >= ? GROUP BY 1, 2",
+            [$tenantId, $before . ' 00:00:00'],
+        ) as $r) {
+            $kind = (string) $r['kind'];
+            $day = (string) $r['d'];
+            if (isset($byDay[$day])) {
+                $byDay[$day][$kind] += (int) $r['s'];
+                $now['count'][$kind] += (int) $r['n'];
+                $now['seconds'][$kind] += (int) $r['s'];
+            } elseif ($day < $first) {
+                $old['count'] += (int) $r['n'];
+                $old['seconds'] += (int) $r['s'];
+            }
+        }
+
         $ctx = TenantContext::forTenant($tenantId);
-        $period = gmdate('Ym');
-        $ent = $this->policy->entitlement($tenantId);
-        $capSec = max(0, (int) ($ent['monthly_minute_cap'] ?? 0) * 60);
-
-        $preset = $this->presetFilters($templateId);
-        $kindFilter = $kind !== null && $kind !== '' ? $kind : ($preset['kind'] ?? null);
-        $sentimentFilter = $sentiment !== null && $sentiment !== '' ? $sentiment : ($preset['sentiment'] ?? null);
-        $statusFilter = $status !== null && $status !== '' ? $status : ($preset['status'] ?? null);
-
-        // Charts always reflect the full month (unfiltered) so operators can click to filter.
-        $all = $this->tenant->listConversations(null, null, 1000);
-        $charts = $this->buildCharts($all);
-
-        if ($statusFilter === 'failed') {
-            $rows = $this->failedAsRows($ctx);
-        } else {
-            $rows = [];
-            foreach ($all as $c) {
-                if ($kindFilter !== null && (string) ($c['kind'] ?? '') !== $kindFilter) {
-                    continue;
-                }
-                if ($sentimentFilter !== null && (string) ($c['sentiment_overall'] ?? '') !== $sentimentFilter) {
-                    continue;
-                }
-                if ($statusFilter !== null && $statusFilter !== 'failed' && (string) ($c['status'] ?? '') !== $statusFilter) {
-                    continue;
-                }
-                $rows[] = $this->enrichRow($ctx, $c);
+        $moods = array_fill_keys(self::MOODS, 0);
+        $people = [];
+        foreach ($this->db->select(
+            'SELECT sentiment_overall AS mood, owner_user_id AS person, COUNT(*) AS n, SUM(usage_seconds) AS s FROM captainai_conversations WHERE tenant_id = ? AND created_at >= ? GROUP BY sentiment_overall, owner_user_id',
+            [$tenantId, $first . ' 00:00:00'],
+        ) as $r) {
+            $moods[self::mood($r['mood'])] += (int) $r['n'];
+            $id = (string) ($r['person'] ?? '');
+            if ($id !== '') {
+                $people[$id] = ['count' => ($people[$id]['count'] ?? 0) + (int) $r['n'], 'seconds' => ($people[$id]['seconds'] ?? 0) + (int) $r['s']];
             }
         }
+        uasort($people, static fn (array $a, array $b): int => $b['count'] <=> $a['count']);
+        $top = [];
+        foreach (array_slice($people, 0, 5, true) as $id => $p) {
+            $top[] = ['id' => (string) $id, 'name' => $this->person((string) $id)] + $p;
+        }
 
-        $kpis = [
-            'usage_seconds' => $this->usage->usedSeconds($tenantId),
-            'cap_seconds' => $capSec,
-            'completed' => count(array_filter($all, static fn (array $c): bool => ($c['status'] ?? '') === 'complete')),
-            'total' => count($all),
-            'filtered' => count($rows),
-            'negative_pct' => $this->pct((int) ($charts['by_sentiment']['negative'] ?? 0), array_sum($charts['by_sentiment'])),
-            'calls' => (int) ($charts['by_kind_count']['call'] ?? 0),
-            'voicemail' => (int) ($charts['by_kind_count']['voicemail'] ?? 0),
-        ];
+        $failed = ['failed' => 0, 'capped' => 0];
+        foreach ($this->db->select(
+            "SELECT status, COUNT(*) AS n FROM captainai_jobs WHERE tenant_id = ? AND created_at >= ? AND status IN ('failed', 'capped') GROUP BY status",
+            [$tenantId, $first . ' 00:00:00'],
+        ) as $r) {
+            $failed[(string) $r['status']] = (int) $r['n'];
+        }
+
+        $attention = $this->db->select(
+            "SELECT * FROM captainai_conversations WHERE tenant_id = ? AND created_at >= ? AND sentiment_overall = 'negative' ORDER BY created_at DESC, id DESC LIMIT 5",
+            [$tenantId, $first . ' 00:00:00'],
+        );
 
         return [
-            'template' => $templateId,
-            'filters' => [
-                'kind' => $kindFilter,
-                'sentiment' => $sentimentFilter,
-                'status' => $statusFilter,
-            ],
-            'kpis' => $kpis,
-            'charts' => $charts,
-            'rows' => $rows,
-            'period' => $period,
-        ];
-    }
-
-    private function requireEntitled(): string
-    {
-        $tenantId = $this->current->requireTenant()->tenantId();
-        if (!$this->policy->tenantEntitled($tenantId)) {
-            throw new AccessDeniedException('captainai.read');
-        }
-
-        return $tenantId;
-    }
-
-    /** @return array{kind?: string, sentiment?: string, status?: string} */
-    private function presetFilters(string $templateId): array
-    {
-        foreach ($this->templates() as $tpl) {
-            if ($tpl['id'] === $templateId) {
-                return $tpl['filters'];
-            }
-        }
-
-        return [];
-    }
-
-    /**
-     * @param list<array<string, mixed>> $conversations
-     * @return array<string, mixed>
-     */
-    private function buildCharts(array $conversations): array
-    {
-        $byKindCount = ['call' => 0, 'voicemail' => 0];
-        $byKindSeconds = ['call' => 0, 'voicemail' => 0];
-        $bySentiment = ['positive' => 0, 'negative' => 0, 'neutral' => 0, 'unknown' => 0];
-        foreach ($conversations as $c) {
-            $k = (string) ($c['kind'] ?? 'call');
-            if (!isset($byKindCount[$k])) {
-                $k = 'call';
-            }
-            $byKindCount[$k]++;
-            $byKindSeconds[$k] = ($byKindSeconds[$k] ?? 0) + (int) ($c['usage_seconds'] ?? 0);
-            $s = (string) ($c['sentiment_overall'] ?? 'unknown');
-            if (!isset($bySentiment[$s])) {
-                $s = 'unknown';
-            }
-            $bySentiment[$s]++;
-        }
-
-        return [
-            'by_kind_count' => $byKindCount,
-            'by_kind_seconds' => $byKindSeconds,
-            'by_sentiment' => $bySentiment,
+            'days' => $days,
+            'count' => $now['count'],
+            'seconds' => $now['seconds'],
+            'before' => $old,
+            'by_day' => $byDay,
+            'moods' => $moods,
+            'people' => $top,
+            'failed' => $failed,
+            'attention' => array_map(fn (array $r): array => $this->present($ctx, $r, $this->document($r)), $attention),
         ];
     }
 
     /**
-     * @param array<string, mixed> $c
-     * @return array<string, mixed>
+     * @param array{days?: int, kind?: string, mood?: string, failed?: bool, q?: string, from?: string, to?: string} $filters
+     * @return array{rows: list<array<string, mixed>>, total: int, page: int, per_page: int}
      */
-    private function enrichRow(TenantContext $ctx, array $c): array
+    public function transcripts(string $tenantId, array $filters, int $page, int $perPage = 25): array
     {
-        $id = (string) ($c['id'] ?? '');
-        $full = $id !== '' ? $this->factory->tenant('captainai_conversations', $ctx)->find($id) : null;
-        $transcriptPath = (string) ($full['transcript_path'] ?? '');
-        $hasTranscript = $transcriptPath !== '' && is_file($transcriptPath);
-        $preview = '';
-        if ($hasTranscript) {
-            $preview = $this->transcriptPreview($transcriptPath);
+        [, $first] = self::period($filters['days'] ?? 30);
+        $ctx = TenantContext::forTenant($tenantId);
+        $page = max(1, $page);
+        $failed = $filters['failed'] ?? false;
+        $table = $failed ? 'captainai_jobs' : 'captainai_conversations';
+        $where = ' WHERE tenant_id = ? AND created_at >= ?' . ($failed ? " AND status IN ('failed', 'capped')" : '');
+        $params = [$tenantId, $first . ' 00:00:00'];
+        [$from, $end] = CaptainAiUsageService::dates($filters['from'] ?? '', $filters['to'] ?? '');
+        if ($from !== '' || $end !== '') {
+            $params[1] = $from !== '' ? $from : '1970-01-01 00:00:00';
+            if ($end !== '') {
+                $where .= ' AND created_at < ?';
+                $params[] = $end;
+            }
         }
-        $ownerId = (string) ($c['owner_user_id'] ?? '');
-        $person = '';
-        if ($ownerId !== '') {
-            $profile = $this->factory->global('users_profiles')->find($ownerId);
-            $person = (string) ($profile['display_name'] ?? $ownerId);
+        $kind = $filters['kind'] ?? '';
+        if (in_array($kind, ['call', 'voicemail'], true)) {
+            $where .= $failed ? ' AND source_type ' . ($kind === 'call' ? 'NOT ' : '') . "LIKE '%voicemail%'" : ' AND kind = ?';
+            if (!$failed) {
+                $params[] = $kind;
+            }
         }
-        $sourceType = (string) ($c['source_type'] ?? '');
-        $sourceId = (string) ($c['source_id'] ?? '');
-        $parties = $this->owners->parties($ctx->tenantId(), $sourceType, $sourceId);
+        $mood = $filters['mood'] ?? '';
+        if (!$failed && in_array($mood, self::MOODS, true)) {
+            $where .= $mood === 'unknown' ? " AND (sentiment_overall IS NULL OR sentiment_overall NOT IN ('positive', 'neutral', 'negative'))" : ' AND sentiment_overall = ?';
+            if ($mood !== 'unknown') {
+                $params[] = $mood;
+            }
+        }
+        $order = ' ORDER BY created_at DESC, id DESC LIMIT ';
+        $q = mb_strtolower(mb_substr(trim($filters['q'] ?? ''), 0, 64));
+        if ($q !== '') {
+            $found = [];
+            foreach ($this->db->select('SELECT * FROM ' . $table . $where . $order . self::SEARCH_LIMIT, $params) as $r) {
+                $doc = $failed ? [] : $this->document($r);
+                $row = $this->present($ctx, $r, $doc);
+                $text = implode("\n", [...array_values($row['party_a']), ...array_values($row['party_b']), $row['person'], $row['text'], (string) ($doc['transcript'] ?? '')]);
+                if (str_contains(mb_strtolower($text), $q)) {
+                    $found[] = $row;
+                }
+            }
+
+            return ['rows' => array_slice($found, ($page - 1) * $perPage, $perPage), 'total' => count($found), 'page' => $page, 'per_page' => $perPage];
+        }
+        $total = (int) ($this->db->selectOne('SELECT COUNT(*) AS n FROM ' . $table . $where, $params)['n'] ?? 0);
+        $rows = $this->db->select('SELECT * FROM ' . $table . $where . $order . $perPage . ' OFFSET ' . (($page - 1) * $perPage), $params);
 
         return [
-            'id' => $id,
-            'uuid' => (string) ($c['uuid'] ?? ''),
-            'kind' => (string) ($c['kind'] ?? ''),
-            'source_type' => (string) ($c['source_type'] ?? ''),
-            'source_id' => (string) ($c['source_id'] ?? ''),
-            'owner_user_id' => $c['owner_user_id'] ?? null,
-            'person' => $person,
+            'rows' => array_map(fn (array $r): array => $this->present($ctx, $r, $failed ? [] : $this->document($r)), $rows),
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+        ];
+    }
+
+    /** @return array{0: int, 1: string} the days and the first of them */
+    private static function period(int $days): array
+    {
+        $days = in_array($days, [7, 30, 90], true) ? $days : 30;
+
+        return [$days, gmdate('Y-m-d', time() - ($days - 1) * 86400)];
+    }
+
+    private static function mood(mixed $mood): string
+    {
+        return in_array($mood, self::MOODS, true) ? (string) $mood : 'unknown';
+    }
+
+    /**
+     * @param array<string, mixed> $r
+     * @return array<string, mixed>
+     */
+    private function document(array $r): array
+    {
+        $path = (string) ($r['transcript_path'] ?? '');
+        $doc = $path !== '' && is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
+
+        return is_array($doc) ? $this->transcripts->ensureTranscript($doc) : [];
+    }
+
+    /**
+     * @param array<string, mixed> $r a transcript, or a job that failed
+     * @param array<string, mixed> $doc
+     * @return array<string, mixed>
+     */
+    private function present(TenantContext $ctx, array $r, array $doc): array
+    {
+        $source = (string) ($r['source_type'] ?? '');
+        $parties = $this->owners->parties((string) $ctx->tenantId(), $source, (string) ($r['source_id'] ?? ''));
+        $text = trim((string) ($doc['summary'] ?? ''));
+        if ($text === '') {
+            $text = implode(' ', array_slice(array_map(static fn (array $u): string => (string) $u['text'], array_values(array_filter((array) ($doc['utterances'] ?? []), 'is_array'))), 0, 4));
+        }
+        $owner = (string) ($r['owner_user_id'] ?? '');
+
+        return [
+            'id' => (string) $r['id'],
+            'at' => (string) $r['created_at'],
+            'kind' => str_contains($source, 'voicemail') || ($r['kind'] ?? '') === 'voicemail' ? 'voicemail' : 'call',
             'party_a' => $parties['a'],
             'party_b' => $parties['b'],
-            'audio_url' => $this->audioUrl($sourceType, $sourceId),
-            'linkedid' => $c['linkedid'] ?? null,
-            'sentiment_overall' => $c['sentiment_overall'] ?? null,
-            'status' => (string) ($c['status'] ?? ''),
-            'usage_seconds' => (int) ($c['usage_seconds'] ?? 0),
-            'provider' => (string) ($c['provider'] ?? ''),
-            'created_at' => $c['created_at'] ?? null,
-            'has_transcript' => $hasTranscript,
-            'transcript_preview' => $preview,
+            'person' => $owner === '' ? '' : $this->person($owner),
+            'mood' => self::mood($r['sentiment_overall'] ?? null),
+            'status' => (string) $r['status'],
+            'error' => array_key_exists('error', $r) && in_array($r['status'], ['failed', 'capped'], true) ? (string) $r['error'] : '',
+            'seconds' => (int) $r['usage_seconds'],
+            'text' => mb_strlen($text) > 400 ? mb_substr($text, 0, 399) . '…' : $text,
+            'readable' => $doc !== [],
         ];
     }
 
-    private function transcriptPreview(string $transcriptPath): string
+    private function person(string $id): string
     {
-        try {
-            $raw = json_decode((string) file_get_contents($transcriptPath), true, 512, JSON_THROW_ON_ERROR);
-        } catch (\Throwable) {
-            return '';
-        }
-        if (!is_array($raw) || !isset($raw['dialog']) || !is_array($raw['dialog'])) {
-            return '';
-        }
-        $parts = [];
-        foreach ($raw['dialog'] as $d) {
-            if (!is_array($d)) {
-                continue;
-            }
-            $body = trim((string) ($d['body'] ?? ''));
-            if ($body !== '') {
-                $parts[] = $body;
-            }
-            if (count($parts) >= 3) {
-                break;
-            }
-        }
-        $text = implode(' ', $parts);
-        if (strlen($text) > 160) {
-            return substr($text, 0, 157) . '…';
-        }
-
-        return $text;
-    }
-
-    /** @return list<array<string, mixed>> */
-    private function failedAsRows(TenantContext $ctx): array
-    {
-        $out = [];
-        foreach ($this->factory->tenant('captainai_jobs', $ctx)->all() as $job) {
-            if (!in_array((string) ($job['status'] ?? ''), ['failed', 'capped'], true)) {
-                continue;
-            }
-            $sourceType = (string) ($job['source_type'] ?? '');
-            $sourceId = (string) ($job['source_id'] ?? '');
-            $parties = $this->owners->parties($ctx->tenantId(), $sourceType, $sourceId);
-            $out[] = [
-                'id' => (string) $job['id'],
-                'uuid' => '',
-                'kind' => str_contains($sourceType, 'voicemail') ? 'voicemail' : 'call',
-                'source_type' => $sourceType,
-                'source_id' => $sourceId,
-                'owner_user_id' => $job['owner_user_id'] ?? null,
-                'person' => '',
-                'party_a' => $parties['a'],
-                'party_b' => $parties['b'],
-                'audio_url' => $this->audioUrl($sourceType, $sourceId),
-                'linkedid' => null,
-                'sentiment_overall' => null,
-                'status' => (string) ($job['status'] ?? ''),
-                'usage_seconds' => (int) ($job['usage_seconds'] ?? 0),
-                'provider' => '',
-                'created_at' => $job['finished_at'] ?? $job['created_at'] ?? null,
-                'has_transcript' => false,
-                'transcript_preview' => (string) ($job['error'] ?? ''),
-                'error' => (string) ($job['error'] ?? ''),
-            ];
-        }
-
-        return $out;
-    }
-
-    private function audioUrl(string $sourceType, string $sourceId): ?string
-    {
-        if ($sourceId === '') {
-            return null;
-        }
-        if (in_array($sourceType, ['call_recording', 'recording', 'call'], true)) {
-            return '/api/v1/recordings/' . rawurlencode($sourceId);
-        }
-        if ($sourceType === 'voicemail' || str_contains($sourceType, 'voicemail')) {
-            return '/api/v1/voicemail/messages/' . rawurlencode($sourceId) . '/audio';
-        }
-
-        return null;
-    }
-
-    private function pct(int $part, int $total): float
-    {
-        if ($total <= 0) {
-            return 0.0;
-        }
-
-        return round(100 * $part / $total, 1);
+        return (string) ($this->factory->global('users_profiles')->find($id)['display_name'] ?? '');
     }
 }

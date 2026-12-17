@@ -98,7 +98,7 @@ export function CallersPanel() {
               }}
             />
           </Field>
-          <Field name="callers_keep" label={t('callers.keep')} help={t('help.callers.keep')}>
+          <Field name="callers_keep" label={t('callers.keep')} help={t('help.callers.keep_all')}>
             <select value={String(list?.keep_days ?? 90)} onChange={(e) => void keep(e.target.value)}>
               {['30', '90', '180', '365'].map((n) => (
                 <option key={n} value={n}>

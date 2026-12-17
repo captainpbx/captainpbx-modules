@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import { Alert, Page, Tabs, TabPanel, usePageLoading } from '@captaincore/ui';
-import { AgentCalls } from './AgentCalls';
+import { AgentCalls, ALL_CALLS, type CallFilter } from './AgentCalls';
 import { AgentsPanel } from './AgentsPanel';
+import { AgentReport } from './AgentReport';
 import { CallersPanel } from './CallersPanel';
-import { MinuteKpis, type Minutes } from './MinuteKpis';
-import { UsagePanel } from './UsagePanel';
+import type { Minutes } from './ReportParts';
 import './captainai.css';
 
 export const routePath = '/captain-ai-agents';
@@ -14,8 +14,9 @@ export const routePath = '/captain-ai-agents';
 export function CaptainAiAgentsPage() {
   const t = useT('captainai');
   const [loading, finish] = usePageLoading();
-  const [tab, setTab] = useState('agents');
+  const [tab, setTab] = useState(() => (new URLSearchParams(window.location.search).get('tab') === 'report' ? 'report' : 'agents'));
   const [status, setStatus] = useState<Minutes | null>(null);
+  const [filter, setFilter] = useState<CallFilter>(ALL_CALLS);
 
   useEffect(() => {
     void api('GET', '/api/v1/captainai/tenant/status')
@@ -26,7 +27,7 @@ export function CaptainAiAgentsPage() {
   }, []);
 
   return (
-    <Page title={t('page.agents_title')} lede={t('page.agents_lede')} loading={loading}>
+    <Page title={t('page.agents_title')} lede={t('page.voice_lede')} loading={loading}>
       {status === null ? (
         <Alert tone="warning">{t('page.not_entitled')}</Alert>
       ) : (
@@ -38,27 +39,35 @@ export function CaptainAiAgentsPage() {
             onChange={setTab}
             tabs={[
               { id: 'agents', label: t('tab.agent_setup') },
-              { id: 'calls', label: t('tab.agent_calls') },
+              { id: 'calls', label: t('tab.calls') },
+              { id: 'report', label: t('tab.report') },
               { id: 'callers', label: t('tab.callers') },
-              { id: 'usage', label: t('tab.usage') },
             ]}
           />
           <TabPanel id="agents" current={tab}>
-            {tab === 'agents' ? <AgentsPanel /> : null}
+            <AgentsPanel
+              onCalls={(agent) => {
+                setFilter({ ...ALL_CALLS, agent });
+                setTab('calls');
+              }}
+            />
           </TabPanel>
-          <TabPanel id="calls" current={tab}>
-            {tab === 'calls' ? <AgentCalls /> : null}
+          <TabPanel id="calls" current={tab} className="cai-report">
+            <AgentCalls filter={filter} onFilter={setFilter} />
+          </TabPanel>
+          <TabPanel id="report" current={tab} className="cai-report">
+            <AgentReport
+              status={status}
+              filter={filter}
+              onFilter={setFilter}
+              onOpen={(f) => {
+                setFilter({ ...ALL_CALLS, days: filter.days, agent: filter.agent, ...f });
+                setTab('calls');
+              }}
+            />
           </TabPanel>
           <TabPanel id="callers" current={tab}>
-            {tab === 'callers' ? <CallersPanel /> : null}
-          </TabPanel>
-          <TabPanel id="usage" current={tab}>
-            {tab === 'usage' ? (
-              <>
-                <MinuteKpis minutes={status} feature="voice_agent" />
-                <UsagePanel scope="tenant" features={['voice_agent']} />
-              </>
-            ) : null}
+            <CallersPanel />
           </TabPanel>
         </div>
       )}

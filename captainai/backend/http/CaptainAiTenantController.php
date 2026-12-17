@@ -145,25 +145,28 @@ final class CaptainAiTenantController
         ]);
     }
 
-    #[Route('/api/v1/captainai/tenant/insights/templates', methods: ['GET'], priority: 20)]
-    public function insightTemplates(): JsonResponse
+    #[Route('/api/v1/captainai/tenant/transcripts', methods: ['GET'], priority: 20)]
+    public function transcripts(Request $request): JsonResponse
     {
         $this->auth();
 
-        return new JsonResponse(['templates' => $this->insights->templates()]);
+        return new JsonResponse($this->insights->transcripts($this->tenant->entitledTenantId(), [
+            'days' => $request->query->getInt('days', 30),
+            'kind' => $request->query->getString('kind'),
+            'mood' => $request->query->getString('mood'),
+            'failed' => $request->query->getBoolean('failed'),
+            'q' => $request->query->getString('q'),
+            'from' => $request->query->getString('from'),
+            'to' => $request->query->getString('to'),
+        ], $request->query->getInt('page', 1), max(1, min(100, $request->query->getInt('per_page', 25)))));
     }
 
-    #[Route('/api/v1/captainai/tenant/insights/{template}', methods: ['GET'], priority: 20)]
-    public function insight(string $template, Request $request): JsonResponse
+    #[Route('/api/v1/captainai/tenant/transcripts/report', methods: ['GET'], priority: 25)]
+    public function transcriptsReport(Request $request): JsonResponse
     {
         $this->auth();
 
-        return new JsonResponse($this->insights->run(
-            $template,
-            $request->query->getString('kind') ?: null,
-            $request->query->getString('sentiment') ?: null,
-            $request->query->getString('status') ?: null,
-        ));
+        return new JsonResponse($this->insights->report($this->tenant->entitledTenantId(), $request->query->getInt('days', 30)));
     }
 
     #[Route('/api/v1/captainai/tenant/usage', methods: ['GET'], priority: 20)]
