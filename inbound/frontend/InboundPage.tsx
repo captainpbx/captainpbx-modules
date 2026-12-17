@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@captaincore/api';
 import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, CellSub, CellTitle, DestinationPicker, EmptyState, Field, Fields, Modal, Page, Table, Toggle, useToast, type DestinationValue, usePageLoading } from '@captaincore/ui';
+import { askFirst, Alert, Button, CellSub, CellTitle, DestinationPicker, EmptyState, Field, Fields, Modal, Page, Table, Toggle, useToast, type DestinationValue, usePageLoading } from '@captaincore/ui';
 import './inbound.css';
 
 type Row = {
@@ -90,7 +90,7 @@ export function InboundPage() {
   }
 
   async function remove(row: Row): Promise<void> {
-    if (!window.confirm(`Delete inbound route ${row.name || row.did}?`)) return;
+    if (!(await askFirst(`Delete inbound route ${row.name || row.did}?`))) return;
     if ((await api('DELETE', `/api/v1/inbound-routes/${row.id}`, {})).ok) {
       toast.success(t('toast.inbound_route_deleted'));
       notifyApplyStateChanged();
@@ -157,9 +157,9 @@ export function InboundPage() {
                   </td>
                   <td>{row.destination_label}</td>
                   <td>
-                    <Badge tone={row.enabled ? 'ok' : 'muted'}>{row.enabled ? 'Enabled' : 'Disabled'}</Badge>
+                    <span className={`ax-status is-${row.enabled ? 'ok' : 'off'}`}>{t(row.enabled ? 'status.on' : 'status.off')}</span>
                   </td>
-                  <td className="inbound-actions">
+                  <td className="is-end">
                     <Button variant="secondary" onClick={() => open(row)}>
                       Edit
                     </Button>
@@ -259,7 +259,7 @@ export function InboundPage() {
                 }
               />
             </section>
-            <div className="inbound-foot">
+            <div className="ax-form-foot">
               <Button type="button" variant="secondary" viewOk onClick={() => setEditing(undefined)}>
                 Cancel
               </Button>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, CellSub, CellTitle, DestinationPicker, EmptyState, Field, Fields, Modal, Page, Table, Toggle, useToast, type DestinationValue, usePageLoading } from '@captaincore/ui';
+import { askFirst, Alert, Badge, Button, CellSub, CellTitle, DestinationPicker, EmptyState, Field, Fields, Modal, Page, Table, Toggle, useToast, type DestinationValue, usePageLoading } from '@captaincore/ui';
 import './ringgroups.css';
 
 export const routePath = '/ringgroups';
@@ -359,7 +359,7 @@ export function RinggroupsPage() {
   }
 
   async function remove(row: Ringgroup): Promise<void> {
-    if (!window.confirm(`Delete “${row.name}”?`)) return;
+    if (!(await askFirst(`Delete “${row.name}”?`))) return;
     const res = await api('DELETE', `/api/v1/ringgroups/${row.id}`);
     if (!res.ok) {
       setError(String(res.data.error ?? 'delete_failed'));
@@ -413,11 +413,11 @@ export function RinggroupsPage() {
       title={t('page.title')}
       lede={t('page.lede')}
       loading={loading}
+      actions={
+        <Button variant="primary" onClick={openCreate} disabled={extensions.length === 0}>{t('action.add_ring_group')}</Button>
+      }
     >
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <div className="rg-toolbar">
-        <Button type="button" onClick={openCreate} disabled={extensions.length === 0}>{t('action.add_ring_group')}</Button>
-      </div>
       {extensions.length === 0 ? (
         <EmptyState title={t('page.title_2')} body="Ring groups need at least one extension in this tenant." />
       ) : rows.length === 0 ? (
@@ -430,7 +430,7 @@ export function RinggroupsPage() {
             { key: 'strategy', header: 'Strategy' },
             { key: 'members', header: 'Members' },
             { key: 'dest', header: 'No answer' },
-            { key: 'actions', header: '' },
+            { key: 'actions', header: '', className: 'is-end' },
           ]}
           rows={rows.map((r) => ({
             key: r.id,
@@ -445,11 +445,11 @@ export function RinggroupsPage() {
             members: (r.members ?? []).map((m) => m.number).join(', ') || '—',
             dest: r.destination_label ?? r.destination_type,
             actions: (
-              <div className="rg-row-actions">
+              <div className="ax-row-actions">
                 <Button type="button" variant="ghost" onClick={() => openEdit(r)}>
                   Edit
                 </Button>
-                <Button type="button" variant="ghost" onClick={() => void remove(r)}>
+                <Button type="button" variant="danger" onClick={() => void remove(r)}>
                   Delete
                 </Button>
               </div>
@@ -634,7 +634,7 @@ export function RinggroupsPage() {
                 />
               </Field>
             </Fields>
-            <div className="rg-modal-actions">
+            <div className="ax-form-foot">
               <Button type="button" variant="ghost" onClick={() => setEdit(undefined)}>
                 Cancel
               </Button>

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@captaincore/api';
 import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, Modal, Page, Table, Tabs, Toggle, useToast, usePageLoading } from '@captaincore/ui';
+import { askFirst, Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, Modal, Page, Table, Tabs, Toggle, useToast, usePageLoading } from '@captaincore/ui';
 import './outbound.css';
 
 type Pattern = { match: string; prepend: string; prefix_remove: string; strip: number; match_cid?: string };
@@ -249,7 +249,7 @@ export function OutboundPage() {
   }
 
   async function remove(row: Row): Promise<void> {
-    if (!window.confirm(`Delete outbound route ${row.name}?`)) return;
+    if (!(await askFirst(`Delete outbound route ${row.name}?`))) return;
     if ((await api('DELETE', `/api/v1/outbound-routes/${row.id}`, {})).ok) {
       toast.success(t('toast.outbound_route_deleted'));
       notifyApplyStateChanged();
@@ -338,9 +338,9 @@ export function OutboundPage() {
                     )}
                   </td>
                   <td>
-                    <Badge tone={row.enabled ? 'ok' : 'muted'}>{row.enabled ? 'Enabled' : 'Disabled'}</Badge>
+                    <span className={`ax-status is-${row.enabled ? 'ok' : 'off'}`}>{t(row.enabled ? 'status.on' : 'status.off')}</span>
                   </td>
-                  <td className="outbound-actions">
+                  <td className="is-end">
                     <Button variant="secondary" onClick={() => open(row)}>
                       Edit
                     </Button>
@@ -687,7 +687,7 @@ export function OutboundPage() {
               </>
             ) : null}
 
-            <div className="outbound-foot">
+            <div className="ax-form-foot">
               <Button type="button" variant="secondary" viewOk onClick={() => setEditing(undefined)}>
                 Cancel
               </Button>

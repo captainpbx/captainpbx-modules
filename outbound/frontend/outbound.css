@@ -1,16 +1,9 @@
-.outbound-card {
-  overflow: hidden;
-  border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-lg);
-  background: var(--captain-color-surface);
-  box-shadow: var(--captain-shadow-sm);
-}
 .outbound-define {
   margin: 0 0 0.9rem;
   padding: 0.85rem;
-  border: 1px solid color-mix(in srgb, var(--captain-brand-primary) 22%, var(--captain-color-line));
+  border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-lg);
-  background: color-mix(in srgb, var(--captain-brand-primary) 7%, var(--captain-color-chip));
+  background: var(--captain-color-sunken);
 }
 .outbound-define strong {
   display: block;
@@ -58,7 +51,7 @@ button.outbound-var,
   align-items: flex-start;
   gap: 0.1rem;
   padding: 0.4rem 0.55rem;
-  border: 1px solid color-mix(in srgb, var(--captain-brand-primary) 24%, var(--captain-color-line));
+  border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-md);
   background: var(--captain-color-surface);
   color: var(--captain-color-text);
@@ -68,8 +61,8 @@ button.outbound-var,
 }
 button.outbound-var:hover,
 .app-main button.outbound-var[type='button']:hover {
-  border-color: color-mix(in srgb, var(--captain-brand-primary) 45%, var(--captain-color-line));
-  background: color-mix(in srgb, var(--captain-brand-primary) 8%, var(--captain-color-surface));
+  border-color: var(--captain-color-accent);
+  background: var(--captain-color-accent-fill);
 }
 button.outbound-var code {
   color: var(--captain-brand-primary);
@@ -115,18 +108,19 @@ button.outbound-var span {
   font-size: var(--captain-text-sm);
   line-height: 1.45;
 }
-.outbound-order, .outbound-actions, .outbound-section-head, .outbound-foot {
+.outbound-order,
+.outbound-section-head {
   display: flex;
   gap: .4rem;
   align-items: center;
 }
-.outbound-actions { justify-content: flex-end; }
+
 .outbound-presets {
   margin-bottom: 1rem;
   padding: 0.85rem;
-  border: 1px solid color-mix(in srgb, var(--captain-brand-primary) 22%, var(--captain-color-line));
+  border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-lg);
-  background: color-mix(in srgb, var(--captain-brand-primary) 8%, var(--captain-color-chip));
+  background: var(--captain-color-sunken);
 }
 .outbound-presets-title {
   display: block;
@@ -147,7 +141,7 @@ button.outbound-preset,
   gap: 0.25rem;
   text-align: left;
   padding: 0.75rem 0.8rem;
-  border: 1px solid color-mix(in srgb, var(--captain-brand-primary) 24%, var(--captain-color-line));
+  border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-md);
   background: var(--captain-color-surface);
   color: var(--captain-color-text);
@@ -157,8 +151,8 @@ button.outbound-preset,
 }
 button.outbound-preset:hover,
 .app-main button.outbound-preset[type='button']:hover {
-  border-color: color-mix(in srgb, var(--captain-brand-primary) 45%, var(--captain-color-line));
-  background: color-mix(in srgb, var(--captain-brand-primary) 8%, var(--captain-color-surface));
+  border-color: var(--captain-color-accent);
+  background: var(--captain-color-accent-fill);
 }
 button.outbound-preset strong {
   font-size: var(--captain-text-sm);
@@ -212,21 +206,16 @@ button.outbound-preset small {
   color: var(--captain-color-text);
 }
 .outbound-trunks label.is-on {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 45%, var(--captain-color-line));
+  border-color: var(--captain-color-accent);
   box-shadow: inset 3px 0 0 var(--captain-color-accent);
 }
 .outbound-trunks input { width: auto; accent-color: var(--captain-color-accent); }
 .outbound-trunks small { color: var(--captain-color-muted); }
-.outbound-foot {
-  justify-content: space-between;
-  margin-top: 1rem;
-  padding-top: .85rem;
-  border-top: 1px solid var(--captain-color-line);
-}
+
 @media (max-width: 900px) {
   .outbound-preset-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
   .outbound-pattern { grid-template-columns: 1fr; }
-  .outbound-actions { flex-direction: column; }
+  
 }

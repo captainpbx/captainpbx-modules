@@ -38,7 +38,7 @@
   "label.ring_time_seconds": "Ring time (seconds)",
   "label.skip_busy_members": "Skip busy members",
   "nav.ringgroups": "Ring groups",
-  "page.lede": "Ring several extensions at once or in sequence, then send the call somewhere if nobody answers.",
+  "page.lede": "Ring several phones for one call, and choose what happens if nobody answers.",
   "page.title": "Ring groups",
   "page.title_2": "Add extensions first",
   "page.title_3": "No ring groups",

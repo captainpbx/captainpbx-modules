@@ -35,7 +35,7 @@
   "label.strip": "Strip",
   "label.subject": "Subject",
   "nav.outbound": "Outbound",
-  "page.lede": "First matching route wins. Put emergency first, then local and long-distance with trunk failover.",
+  "page.lede": "The first route that matches a dialed number is used. Keep emergency at the top.",
   "page.title": "Outbound",
   "page.title_2": "No outbound routes",
   "placeholder.ops_example_com": "ops@example.com",
@@ -45,5 +45,7 @@
   "label.match_cid": "Only for callers",
   "help.match_cid": "Leave empty for everyone. Otherwise only callers whose extension number matches this pattern use this line, e.g. 4XXX or 4001. When several routes have the same pattern, the first one in the list that fits the caller is used.",
   "placeholder.match_cid": "Everyone",
-  "validation.invalid_caller_match": "Use dial-pattern letters for the caller match, for example 4XXX or 4001."
+  "validation.invalid_caller_match": "Use dial-pattern letters for the caller match, for example 4XXX or 4001.",
+  "status.on": "On",
+  "status.off": "Off"
 }

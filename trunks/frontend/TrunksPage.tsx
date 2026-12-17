@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api, errorCodes, formatApiError } from '@captaincore/api';
 import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, Page, Table, Tabs, Toggle, useToast, usePageLoading } from '@captaincore/ui';
+import { Metric, askFirst, Alert, Button, CellSub, CellTitle, EmptyState, Field, Fields, Page, Table, Tabs, Toggle, useToast, usePageLoading } from '@captaincore/ui';
 import './trunks.css';
 
 type Row = Record<string, unknown> & {
@@ -331,7 +331,7 @@ export function TrunksPage() {
   }
 
   async function remove(row: Row): Promise<void> {
-    if (!window.confirm(`Delete trunk ${row.name}?`)) {
+    if (!(await askFirst(`Delete trunk ${row.name}?`))) {
       return;
     }
     const res = await api('DELETE', `/api/v1/trunks/${row.id}`, {});
@@ -356,11 +356,7 @@ export function TrunksPage() {
         title={view.kind === 'new' ? t('editor.new_title') : editing?.name ? t('editor.edit_title', { name: editing.name }) : t('editor.edit_fallback')}
         lede={view.kind === 'new' ? t('editor.new_lede') : t('editor.edit_lede')}
         loading={loading}
-        actions={
-          <Button type="button" variant="secondary" viewOk onClick={backToList}>
-            {t('action.back')}
-          </Button>
-        }
+        back={{ label: t('page.title'), onClick: backToList }}
       >
         {formError ? <Alert tone="danger">{formError}</Alert> : null}
         {missingTrunk ? (
@@ -591,7 +587,7 @@ export function TrunksPage() {
 
               <div className="trunks-foot">
                 {formError ? <Alert tone="danger">{formError}</Alert> : null}
-                <div className="trunks-foot-actions">
+                <div className="ax-form-foot">
                   <Button type="button" variant="secondary" viewOk onClick={backToList}>
                     {t('action.cancel')}
                   </Button>
@@ -613,9 +609,12 @@ export function TrunksPage() {
       lede={t('page.lede')}
       loading={loading}
       actions={
-        <Button variant="primary" onClick={() => goTrunk('/trunks/new')}>
-          {t('action.add_trunk')}
-        </Button>
+        <>
+          <Button viewOk onClick={() => goPath('/endpointwatch?tab=trunks')}>{t('usage.see_history')}</Button>
+          <Button variant="primary" onClick={() => goTrunk('/trunks/new')}>
+            {t('action.add_trunk')}
+          </Button>
+        </>
       }
     >
       {pageError ? <Alert tone="danger">{pageError}</Alert> : null}
@@ -631,31 +630,20 @@ export function TrunksPage() {
           {t('page.empty')}
         </EmptyState>
       ) : (
-        <div className="trunks-card">
-          <div className="trunks-usage" aria-label={t('usage.on_a_call')}>
-            <div>
-              <span>{t('usage.on_a_call')}</span>
-              <strong>{usage.overall.current ?? 0}</strong>
-            </div>
-            <div>
-              <span>{t('usage.in')}</span>
-              <strong>{usage.overall.inbound ?? 0}</strong>
-            </div>
-            <div>
-              <span>{t('usage.out')}</span>
-              <strong>{usage.overall.outbound ?? 0}</strong>
-            </div>
-            <button type="button" className="trunks-usage-link" onClick={() => goPath('/endpointwatch?tab=trunks')}>
-              {t('usage.see_history')}
-            </button>
+        <>
+          <div className="ax-metrics">
+            <Metric label={t('usage.on_a_call')} value={usage.overall.current ?? 0} />
+            <Metric label={t('usage.in')} value={usage.overall.inbound ?? 0} />
+            <Metric label={t('usage.out')} value={usage.overall.outbound ?? 0} />
           </div>
           <Table>
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Server</th>
-                <th>Direction</th>
-                <th>Status</th>
+                <th>{t('col.name')}</th>
+                <th>{t('col.server')}</th>
+                <th>{t('col.direction')}</th>
+                <th>{t('col.status')}</th>
+                <th>{t('usage.on_a_call')}</th>
                 <th />
               </tr>
             </thead>
@@ -665,7 +653,7 @@ export function TrunksPage() {
                   <td>
                     <CellTitle>{row.name}</CellTitle>
                     <CellSub>
-                      {String(row.auth_mode ?? '')} · {String(row.registration ?? 'none')}
+                      {[row.auth_mode, row.registration].filter((v) => v && v !== 'none').map(String).join(', ')}
                     </CellSub>
                   </td>
                   <td>
@@ -674,21 +662,15 @@ export function TrunksPage() {
                     </CellTitle>
                     <CellSub>{row.transport}</CellSub>
                   </td>
-                  <td>{row.direction}</td>
+                  <td>{t(`direction.${row.direction}`)}</td>
                   <td>
-                    <Badge tone={row.enabled ? 'ok' : 'muted'}>{row.enabled ? 'Enabled' : 'Disabled'}</Badge>
+                    <span className={`ax-status is-${row.enabled ? 'ok' : 'off'}`}>{t(row.enabled ? 'status.on' : 'status.off')}</span>
                   </td>
-                  <td className="trunks-actions">
-                    <span className="trunks-usage-cell">
-                      {usage.byId[row.id]?.current ?? 0} {t('usage.on_a_call_short')}
-                    </span>
-                    <button
-                      type="button"
-                      className="trunks-usage-link"
-                      onClick={() => goPath(`/endpointwatch?tab=trunks&trunk=${encodeURIComponent(row.id)}`)}
-                    >
+                  <td className="is-num">{usage.byId[row.id]?.current ?? 0}</td>
+                  <td className="is-end">
+                    <Button variant="ghost" viewOk onClick={() => goPath(`/endpointwatch?tab=trunks&trunk=${encodeURIComponent(row.id)}`)}>
                       {t('usage.history')}
-                    </button>
+                    </Button>
                     <Button variant="secondary" viewOk onClick={() => goTrunk(`/trunks/${row.id}`)}>
                       {t('action.edit')}
                     </Button>
@@ -700,7 +682,7 @@ export function TrunksPage() {
               ))}
             </tbody>
           </Table>
-        </div>
+        </>
       )}
     </Page>
   );

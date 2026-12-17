@@ -4,12 +4,6 @@
   margin: 0.75rem 0 1rem;
 }
 
-.rg-row-actions {
-  display: flex;
-  gap: 0.35rem;
-  justify-content: flex-end;
-}
-
 .rg-picker {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -74,7 +68,7 @@
 }
 
 .rg-picker-list li.is-on {
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 
 .rg-picker-empty {
@@ -100,7 +94,7 @@
 }
 
 .rg-picker-add:hover {
-  background: color-mix(in srgb, var(--captain-color-accent) 10%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 
 .rg-picker-ext {
@@ -161,13 +155,6 @@
 .rg-member-order button:disabled {
   opacity: 0.35;
   cursor: default;
-}
-
-.rg-modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1rem;
 }
 
 .rg-choice-pane {

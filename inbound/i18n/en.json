@@ -15,9 +15,11 @@
   "label.recording": "Recording",
   "label.status": "Status",
   "nav.inbound": "Inbound",
-  "page.lede": "Match a called number (trunk DID or digits dialed on a phone) and send the call to a destination. Categories grow as modules like IVR or queues are installed.",
+  "page.lede": "Choose where a call goes when somebody dials one of your numbers.",
   "page.title": "Inbound",
   "page.title_2": "No inbound routes",
   "placeholder.e_g_14155550100": "e.g. +14155550100",
-  "toast.inbound_route_deleted": "Inbound route deleted"
+  "toast.inbound_route_deleted": "Inbound route deleted",
+  "status.on": "On",
+  "status.off": "Off"
 }

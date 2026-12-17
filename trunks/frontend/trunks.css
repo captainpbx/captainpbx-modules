@@ -3,7 +3,6 @@
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-lg);
   background: var(--captain-color-surface);
-  box-shadow: var(--captain-shadow-sm);
   padding: 1.1rem 1.15rem 1.2rem;
 }
 .trunks-card {
@@ -11,7 +10,6 @@
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-lg);
   background: var(--captain-color-surface);
-  box-shadow: var(--captain-shadow-sm);
 }
 .trunks-lede {
   margin: 0.35rem 0 0.9rem;
@@ -19,7 +17,7 @@
   font-size: var(--captain-text-sm);
   line-height: 1.45;
 }
-.trunks-actions { display: flex; gap: .4rem; justify-content: flex-end; align-items: center; }
+
 .trunks-usage {
   display: flex;
   flex-wrap: wrap;
@@ -60,12 +58,8 @@
   padding-top: 0.85rem;
   border-top: 1px solid var(--captain-color-line);
 }
-.trunks-foot-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
+
 @media (max-width: 700px) {
   .trunks-secret { grid-template-columns: 1fr; }
-  .trunks-actions { flex-direction: column; }
+  
 }
