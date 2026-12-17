@@ -48,7 +48,7 @@ final class CaptainAiTranscription implements TranscriptionRequest, TranscriptLo
         $vendor = $this->vendors->defaultRow();
         $jobId = Ulid::generate();
         try {
-            $reserved = $this->usage->reserve($tenantId, $estimate, static function () use ($jobs, $jobId, $sourceType, $sourceId, $ownerUserId, $audioLocator, $vendor, $estimate, $kind): void {
+            $reserved = $this->usage->reserve($tenantId, 'transcription', $estimate, static function () use ($jobs, $jobId, $sourceType, $sourceId, $ownerUserId, $audioLocator, $vendor, $estimate, $kind): void {
                 $jobs->insert([
                     'id' => $jobId,
                     'source_type' => $sourceType,

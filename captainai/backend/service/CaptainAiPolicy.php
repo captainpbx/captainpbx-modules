@@ -36,7 +36,7 @@ final class CaptainAiPolicy
         return $ok;
     }
 
-    /** @return array{entitled: bool, monthly_minute_cap: int, hard_cap: bool, notes: string}|null */
+    /** @return array{entitled: bool, minutes: array<string, int>, hard_cap: bool, notes: string, max_agent_calls: int|null}|null */
     public function entitlement(string $tenantId): ?array
     {
         $row = $this->entitlementRow($tenantId);
@@ -46,9 +46,10 @@ final class CaptainAiPolicy
 
         return [
             'entitled' => !empty($row['entitled']),
-            'monthly_minute_cap' => (int) ($row['monthly_minute_cap'] ?? 0),
+            'minutes' => array_map(static fn (string $column): int => (int) ($row[$column] ?? 0), CaptainAiUsageService::LIMITS),
             'hard_cap' => !empty($row['hard_cap']),
             'notes' => (string) ($row['notes'] ?? ''),
+            'max_agent_calls' => isset($row['max_agent_calls']) ? (int) $row['max_agent_calls'] : null,
         ];
     }
 
@@ -217,20 +218,6 @@ final class CaptainAiPolicy
             'call_external' => $callsOn,
             'voicemail' => $vmOn,
         ];
-    }
-
-    public function underCap(string $tenantId, int $estimateSeconds): bool
-    {
-        $ent = $this->entitlement($tenantId);
-        if ($ent === null || !$ent['entitled']) {
-            return false;
-        }
-        try {
-            return $this->usage->fits($tenantId, $ent, $estimateSeconds);
-        } catch (\Throwable) {
-            // Usage unknown: do not spend.
-            return false;
-        }
     }
 
     public function invalidateTenant(string $tenantId): void

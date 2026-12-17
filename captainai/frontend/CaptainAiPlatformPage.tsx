@@ -11,16 +11,14 @@ import {
   Modal,
   Page,
   Panel,
-  Table,
   Tabs,
   TabPanel,
   Toggle,
   usePageLoading,
   useToast,
-  useViewOnly,
 } from '@captaincore/ui';
+import { PlatformUsage } from './PlatformUsage';
 import { UsageChecks } from './UsageChecks';
-import { UsagePanel } from './UsagePanel';
 import { VendorLogo } from './VendorLogos';
 import './captainai.css';
 
@@ -36,11 +34,18 @@ type CatalogVendor = {
   voice_agents?: boolean;
   default_model: string;
   models: string[];
+  /** Voice agent settings this vendor offers; label and help are translation keys. */
+  agent_settings: AgentSetting[];
 };
 
-type PlatformCap = { monthly_minute_cap: number; used_seconds: number; reserved_seconds: number };
-
-type AgentModels = { listen: string; think_provider: string; think: string };
+type AgentSetting = {
+  key: string;
+  label: string;
+  help: string;
+  type: 'select' | 'text';
+  default: string;
+  choices?: Array<{ value: string; label: string }>;
+};
 
 type Vendor = {
   id: string;
@@ -51,18 +56,8 @@ type Vendor = {
   language: string;
   is_default: boolean;
   voice_agents: boolean;
-  agent_models: AgentModels;
+  agent_settings: Record<string, string>;
   has_api_key: boolean;
-};
-
-type Entitlement = {
-  tenant_id: string;
-  tenant_name: string;
-  entitled: boolean;
-  monthly_minute_cap: number;
-  hard_cap: boolean;
-  notes: string;
-  usage_seconds: number;
 };
 
 type VendorForm = {
@@ -75,14 +70,11 @@ type VendorForm = {
   enabled: boolean;
   is_default: boolean;
   voice_agents: boolean;
-  agent_models: AgentModels;
+  agent_settings: Record<string, string>;
 };
 
 /** Which settings the vendor window shows. */
 type Part = 'all' | 'account' | 'transcription' | 'agents';
-
-const TRANSCRIPTION = ['transcription', 'speech'];
-const AGENTS = ['voice_agent'];
 
 function PartSetup({ vendor, rows, onEdit }: { vendor: Vendor; rows: Array<[string, string]>; onEdit: () => void }) {
   const t = useT('captainai');
@@ -119,41 +111,33 @@ const emptyForm = (driver: string, name: string, model: string): VendorForm => (
   enabled: true,
   is_default: true,
   voice_agents: false,
-  agent_models: { listen: 'nova-3', think_provider: 'open_ai', think: 'gpt-4o-mini' },
+  agent_settings: {},
 });
 
 export function CaptainAiPlatformPage() {
   const t = useT('captainai');
   const toast = useToast();
-  const viewOnly = useViewOnly();
   const [loading, finish] = usePageLoading();
-  const [tab, setTab] = useState('vendors');
+  const [tab, setTab] = useState('usage');
   const [error, setError] = useState<string | null>(null);
   const [queueDepth, setQueueDepth] = useState(0);
   const [catalog, setCatalog] = useState<CatalogVendor[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [ents, setEnts] = useState<Entitlement[]>([]);
-  const [platformCap, setPlatformCap] = useState<PlatformCap | null>(null);
   const [form, setForm] = useState<VendorForm | null>(null);
   const [part, setPart] = useState<Part>('all');
   const [busy, setBusy] = useState(false);
 
   async function reload() {
     setError(null);
-    const [o, e] = await Promise.all([
-      api('GET', '/api/v1/captainai/platform/overview'),
-      api('GET', '/api/v1/captainai/platform/entitlements'),
-    ]);
-    if (!o.ok || !e.ok) {
-      setError(!o.ok && o.status === 403 ? t('page.forbidden') : t('page.load_failed'));
+    const o = await api('GET', '/api/v1/captainai/platform/overview');
+    if (!o.ok) {
+      setError(o.status === 403 ? t('page.forbidden') : t('page.load_failed'));
       return;
     }
-    const ov = o.data as { catalog?: CatalogVendor[]; vendors: Vendor[]; queue_depth: number; platform_cap?: PlatformCap };
-    setPlatformCap(ov.platform_cap ?? null);
+    const ov = o.data as { catalog?: CatalogVendor[]; vendors: Vendor[]; queue_depth: number };
     setCatalog(ov.catalog ?? []);
     setVendors(ov.vendors ?? []);
     setQueueDepth(ov.queue_depth ?? 0);
-    setEnts((e.data as { entitlements: Entitlement[] }).entitlements ?? []);
   }
 
   useEffect(() => {
@@ -178,12 +162,12 @@ export function CaptainAiPlatformPage() {
       enabled: v.enabled,
       is_default: v.is_default,
       voice_agents: v.voice_agents,
-      agent_models: v.agent_models,
+      agent_settings: v.agent_settings,
     });
   }
 
-  function setModels(patch: Partial<AgentModels>) {
-    if (form) setForm({ ...form, agent_models: { ...form.agent_models, ...patch } });
+  function setSetting(key: string, value: string) {
+    if (form) setForm({ ...form, agent_settings: { ...form.agent_settings, [key]: value } });
   }
 
   async function testVendor(v: Vendor) {
@@ -192,7 +176,7 @@ export function CaptainAiPlatformPage() {
     setBusy(false);
     const status = res.ok ? (res.data as { status: string }).status : 'error';
     if (status === 'ok') toast.success(t('vendor_test.ok'));
-    else toast.error(t(status === 'no_access' ? 'vendor_test.no_access' : 'vendor_test.error'));
+    else toast.error(t(`vendor_test.${['no_access', 'no_credits'].includes(status) ? status : 'error'}`));
   }
 
   async function saveVendor() {
@@ -206,7 +190,7 @@ export function CaptainAiPlatformPage() {
       enabled: form.enabled,
       is_default: form.is_default,
       voice_agents: form.voice_agents,
-      agent_models: form.agent_models,
+      agent_settings: form.agent_settings,
       ...(form.api_key.trim() !== '' ? { api_key: form.api_key.trim() } : {}),
     };
     const res = form.id
@@ -248,59 +232,6 @@ export function CaptainAiPlatformPage() {
     await reload();
   }
 
-  async function toggleEntitled(row: Entitlement) {
-    const res = await api('PUT', `/api/v1/captainai/platform/entitlements/${row.tenant_id}`, {
-      entitled: !row.entitled,
-      monthly_minute_cap: row.monthly_minute_cap,
-      hard_cap: row.hard_cap,
-      notes: row.notes,
-    });
-    if (!res.ok) {
-      toast.error(t('toast.entitlement_failed'));
-      return;
-    }
-    setEnts((res.data as { entitlements: Entitlement[] }).entitlements ?? []);
-    toast.success(row.entitled ? t('toast.tenant_disabled') : t('toast.entitled'));
-  }
-
-  async function savePlatformCap(minutes: number) {
-    const res = await api('PUT', '/api/v1/captainai/platform/cap', { monthly_minute_cap: minutes });
-    if (!res.ok) {
-      toast.error(t('toast.cap_failed'));
-      return;
-    }
-    setPlatformCap((res.data as { platform_cap: PlatformCap }).platform_cap);
-    toast.success(t('toast.platform_cap_saved'));
-  }
-
-  async function saveCap(row: Entitlement, cap: number) {
-    const res = await api('PUT', `/api/v1/captainai/platform/entitlements/${row.tenant_id}`, {
-      entitled: row.entitled,
-      monthly_minute_cap: cap,
-      hard_cap: row.hard_cap,
-      notes: row.notes,
-    });
-    if (!res.ok) {
-      toast.error(t('toast.cap_failed'));
-      return;
-    }
-    setEnts((res.data as { entitlements: Entitlement[] }).entitlements ?? []);
-  }
-
-  async function saveHardCap(row: Entitlement, hard: boolean) {
-    const res = await api('PUT', `/api/v1/captainai/platform/entitlements/${row.tenant_id}`, {
-      entitled: row.entitled,
-      monthly_minute_cap: row.monthly_minute_cap,
-      hard_cap: hard,
-      notes: row.notes,
-    });
-    if (!res.ok) {
-      toast.error(t('toast.cap_failed'));
-      return;
-    }
-    setEnts((res.data as { entitlements: Entitlement[] }).entitlements ?? []);
-  }
-
   const stt = vendors.find((v) => v.is_default && v.enabled) ?? vendors.find((v) => v.enabled) ?? null;
   const show = (p: Part): boolean => part === 'all' || part === p;
   const catalogEntry = form ? catalog.find((c) => c.driver === form.driver) : undefined;
@@ -313,37 +244,17 @@ export function CaptainAiPlatformPage() {
     <Page title={t('page.platform_title')} lede={t('page.platform_lede')} loading={loading}>
       <div className="cai-page">
         {error ? <Alert tone="danger">{error}</Alert> : null}
-        <div className="cai-kpis">
-          <div className="cai-kpi">
-            <div className="cai-kpi__label">
-              <ColHelp label={t('kpi.queue_depth')} help={t('help.kpi.queue_depth')} />
-            </div>
-            <div className="cai-kpi__value">{queueDepth}</div>
-          </div>
-          <div className="cai-kpi">
-            <div className="cai-kpi__label">
-              <ColHelp label={t('kpi.vendors')} help={t('help.kpi.vendors')} />
-            </div>
-            <div className="cai-kpi__value">{vendors.length}</div>
-          </div>
-          <div className="cai-kpi">
-            <div className="cai-kpi__label">
-              <ColHelp label={t('kpi.entitled')} help={t('help.kpi.entitled')} />
-            </div>
-            <div className="cai-kpi__value">{ents.filter((e) => e.entitled).length}</div>
-          </div>
-        </div>
-
         <Tabs
           aria-label={t('page.platform_title')}
           variant="bar"
           current={tab}
           onChange={setTab}
           tabs={[
+            { id: 'usage', label: t('tab.usage_limits') },
             { id: 'vendors', label: t('tab.vendors') },
-            { id: 'tenants', label: t('tab.tenants') },
             { id: 'transcription', label: t('tab.transcription') },
             { id: 'agents', label: t('tab.agents') },
+            { id: 'checks', label: t('tab.checks') },
           ]}
         />
 
@@ -395,7 +306,7 @@ export function CaptainAiPlatformPage() {
                         <div className="cai-vendor-config__meta">
                           <strong>{configured.label}</strong>
                           <span>
-                            {configured.model} · {configured.language}
+                            {t('vendor.transcribes', { model: configured.model, language: configured.language })}
                             {configured.enabled ? '' : ` · ${t('status.disabled')}`}
                             {configured.is_default ? ` · ${t('status.default')}` : ''}
                             {configured.has_api_key ? '' : ` · ${t('status.missing_key')}`}
@@ -424,80 +335,12 @@ export function CaptainAiPlatformPage() {
           </Panel>
         </TabPanel>
 
-        <TabPanel id="tenants" current={tab}>
-          <Panel title={t('panel.platform_cap')}>
-            <p className="cai-hint">{t('hint.platform_cap')}</p>
-            <Fields>
-              <Field name="platform_cap" label={t('label.platform_cap')} help={t('help.platform_cap')}>
-                <input
-                  key={platformCap?.monthly_minute_cap ?? 0}
-                  type="number"
-                  min={0}
-                  defaultValue={platformCap?.monthly_minute_cap ?? 0}
-                  disabled={viewOnly}
-                  onBlur={(ev) => {
-                    if (viewOnly) return;
-                    const n = Math.floor(Number(ev.target.value));
-                    if (!Number.isNaN(n) && n >= 0 && n !== (platformCap?.monthly_minute_cap ?? 0)) void savePlatformCap(n);
-                  }}
-                />
-              </Field>
-            </Fields>
-            {platformCap ? (
-              <p className="cai-hint">
-                {platformCap.monthly_minute_cap > 0
-                  ? t('platform_cap.used', {
-                      used: (platformCap.used_seconds / 60).toFixed(1),
-                      cap: platformCap.monthly_minute_cap,
-                      waiting: (platformCap.reserved_seconds / 60).toFixed(1),
-                    })
-                  : t('platform_cap.none', { used: (platformCap.used_seconds / 60).toFixed(1) })}
-              </p>
-            ) : null}
-          </Panel>
-          <Panel title={t('panel.entitlements')}>
-            <p className="cai-hint">{t('hint.entitlements')}</p>
-            <Table
-              columns={[
-                { key: 'name', header: <ColHelp label={t('col.tenant')} help={t('help.col.tenant')} /> },
-                { key: 'entitled', header: <ColHelp label={t('col.entitled')} help={t('help.col.entitled')} /> },
-                { key: 'cap', header: <ColHelp label={t('col.cap')} help={t('help.col.cap')} /> },
-                { key: 'hard', header: <ColHelp label={t('col.hard_cap')} help={t('help.col.hard_cap')} /> },
-                { key: 'usage', header: <ColHelp label={t('col.usage')} help={t('help.col.usage')} /> },
-                { key: 'actions', header: '' },
-              ]}
-              rows={ents.map((e) => ({
-                key: e.tenant_id,
-                name: e.tenant_name,
-                entitled: e.entitled ? 'Yes' : 'No',
-                cap: (
-                  <input
-                    type="number"
-                    min={0}
-                    defaultValue={e.monthly_minute_cap}
-                    style={{ width: '5rem' }}
-                    disabled={viewOnly}
-                    onBlur={(ev) => {
-                      if (viewOnly) return;
-                      const n = Number(ev.target.value);
-                      if (!Number.isNaN(n) && n !== e.monthly_minute_cap) void saveCap(e, n);
-                    }}
-                  />
-                ),
-                hard: <Toggle checked={e.hard_cap} onChange={(v) => void saveHardCap(e, v)} />,
-                usage: (e.usage_seconds / 60).toFixed(1),
-                actions: (
-                  <Button variant="ghost" onClick={() => void toggleEntitled(e)}>
-                    {e.entitled ? t('action.disable') : t('action.entitle')}
-                  </Button>
-                ),
-              }))}
-              empty={t('empty.tenants')}
-            />
-          </Panel>
+        <TabPanel id="usage" current={tab}>
+          <PlatformUsage />
         </TabPanel>
 
         <TabPanel id="transcription" current={tab}>
+          <p className="cai-hint">{t('queue.waiting', { n: queueDepth })}</p>
           {tab === 'transcription' ? (
             <>
               <Panel title={t('panel.transcription_setup')}>
@@ -507,7 +350,7 @@ export function CaptainAiPlatformPage() {
                     vendor={stt}
                     rows={[
                       ['label.model', stt.model],
-                      ['label.language', stt.language],
+                      ['label.stt_language', stt.language],
                     ]}
                     onEdit={() => openEdit(stt, 'transcription')}
                   />
@@ -515,8 +358,6 @@ export function CaptainAiPlatformPage() {
                   <Alert tone="warning">{t('hint.transcription_none')}</Alert>
                 )}
               </Panel>
-              <UsageChecks features={TRANSCRIPTION} />
-              <UsagePanel scope="platform" tenants={ents} features={TRANSCRIPTION} />
             </>
           ) : null}
         </TabPanel>
@@ -533,17 +374,20 @@ export function CaptainAiPlatformPage() {
                     vendor={v}
                     rows={[
                       ['label.voice_agents', t(v.voice_agents && v.enabled ? 'status.on' : 'status.off')],
-                      ['label.think_model', v.agent_models.think],
-                      ['label.listen_model', v.agent_models.listen],
+                      ...(catalog.find((c) => c.driver === v.driver)?.agent_settings ?? []).map(
+                        (f): [string, string] => [f.label, f.choices?.find((c) => c.value === v.agent_settings[f.key])?.label ?? v.agent_settings[f.key] ?? f.default],
+                      ),
                     ]}
                     onEdit={() => openEdit(v, 'agents')}
                   />
                 ))}
               </Panel>
-              <UsageChecks features={AGENTS} />
-              <UsagePanel scope="platform" tenants={ents} features={AGENTS} />
             </>
           ) : null}
+        </TabPanel>
+
+        <TabPanel id="checks" current={tab}>
+          <UsageChecks />
         </TabPanel>
 
         {form ? (
@@ -612,7 +456,7 @@ export function CaptainAiPlatformPage() {
                       {!models.includes(form.model) ? <option value={form.model}>{form.model}</option> : null}
                     </select>
                   </Field>
-                  <Field name="language" label={t('label.language')} help={t('help.language')}>
+                  <Field name="language" label={t('label.stt_language')} help={t('help.stt_language')}>
                     <input value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })} />
                   </Field>
                 </Fields>
@@ -625,19 +469,21 @@ export function CaptainAiPlatformPage() {
                   <Field name="voice_agents" label={t('label.voice_agents')} help={t('help.voice_agents')}>
                     <Toggle checked={form.voice_agents} onChange={(voice_agents) => setForm({ ...form, voice_agents })} />
                   </Field>
-                  <Field name="think_provider" label={t('label.think_provider')} help={t('help.think_provider')}>
-                    <select value={form.agent_models.think_provider} onChange={(e) => setModels({ think_provider: e.target.value })}>
-                      <option value="open_ai">OpenAI</option>
-                      <option value="anthropic">Anthropic</option>
-                      <option value="google">Google</option>
-                    </select>
-                  </Field>
-                  <Field name="think_model" label={t('label.think_model')} help={t('help.think_model')}>
-                    <input value={form.agent_models.think} maxLength={64} onChange={(e) => setModels({ think: e.target.value })} />
-                  </Field>
-                  <Field name="listen_model" label={t('label.listen_model')} help={t('help.listen_model')}>
-                    <input value={form.agent_models.listen} maxLength={64} onChange={(e) => setModels({ listen: e.target.value })} />
-                  </Field>
+                  {(catalogEntry?.agent_settings ?? []).map((f) => (
+                    <Field key={f.key} name={`agent_${f.key}`} label={t(f.label)} help={t(f.help)}>
+                      {f.type === 'select' ? (
+                        <select value={form.agent_settings[f.key] ?? f.default} onChange={(e) => setSetting(f.key, e.target.value)}>
+                          {(f.choices ?? []).map((c) => (
+                            <option key={c.value} value={c.value}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input value={form.agent_settings[f.key] ?? ''} placeholder={f.default} maxLength={64} onChange={(e) => setSetting(f.key, e.target.value)} />
+                      )}
+                    </Field>
+                  ))}
                 </Fields>
               </section>
             ) : null}

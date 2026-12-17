@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api, formatApiError } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, ColHelp, Field, Fields, Pagination, Panel, Table } from '@captaincore/ui';
+import { Alert, Badge, Button, ColHelp, Field, Pagination, Table } from '@captaincore/ui';
+import { CallDetails } from './CallDetails';
+import { when } from './ReportParts';
 
 type Group = {
   feature: string;
@@ -17,7 +19,6 @@ type Group = {
 
 type Row = {
   id: string;
-  tenant_id?: string;
   occurred_at: string;
   feature: string;
   result: string;
@@ -34,42 +35,38 @@ type Row = {
 
 type Report = { groups: Group[]; rows: Row[]; total: number; page: number; per_page: number };
 
-type Props = {
-  scope: 'tenant' | 'platform';
-  /** The kinds of work this page shows. */
-  features: string[];
-  tenants?: Array<{ tenant_id: string; tenant_name: string }>;
-};
+/** Every request of one section, closed until opened because it is only needed to check a bill. */
+type Props = { feature: 'transcription' | 'voice_agent' };
 
+const BASE = '/api/v1/captainai/tenant/usage';
 const RESULTS = ['success', 'failed', 'unknown', 'capped'];
 
 function monthStart(): string {
   return `${new Date().toISOString().slice(0, 8)}01`;
 }
 
-export function UsagePanel({ scope, features, tenants = [] }: Props) {
+export function UsagePanel({ feature }: Props) {
   const t = useT('captainai');
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState('');
-  const [feature, setFeature] = useState('');
   const [result, setResult] = useState('');
-  const [tenantId, setTenantId] = useState('');
   const [page, setPage] = useState(1);
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState('');
+  const [shown, setShown] = useState(false);
 
   const query = new URLSearchParams();
   if (from) query.set('from', from);
   if (to) query.set('to', to);
-  query.set('feature', feature || features.join(','));
+  query.set('feature', feature);
   if (result) query.set('result', result);
-  if (scope === 'platform' && tenantId) query.set('tenant_id', tenantId);
   const qs = query.toString();
-  const base = `/api/v1/captainai/${scope}/usage`;
 
   useEffect(() => {
+    if (!shown) return;
     let current = true;
-    void api('GET', `${base}?${qs}&page=${page}`).then((res) => {
+    void api('GET', `${BASE}?${qs}&page=${page}`).then((res) => {
       if (!current) return;
       if (res.ok) {
         setError(null);
@@ -81,7 +78,7 @@ export function UsagePanel({ scope, features, tenants = [] }: Props) {
     return () => {
       current = false;
     };
-  }, [base, qs, page]);
+  }, [qs, page, shown]);
 
   function change(set: (v: string) => void) {
     return (e: { target: { value: string } }) => {
@@ -100,35 +97,19 @@ export function UsagePanel({ scope, features, tenants = [] }: Props) {
     return module === '' ? t('usage.source_unknown') : t(`usage.source.${module}`);
   }
 
-  function tenantName(id?: string): string {
-    return tenants.find((x) => x.tenant_id === id)?.tenant_name ?? id ?? '';
-  }
-
-  const platform = scope === 'platform';
-
-  return (
-    <Panel title={t('usage.title')}>
+  // Only an agent call has something to open.
+  const calls = feature === 'voice_agent';
+  const body = (
+    <>
       <p className="cai-hint">{t('usage.hint')}</p>
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <Fields>
+      <div className="cai-bar">
         <Field name="usage_from" label={t('usage.from')} help={t('help.usage.from')}>
           <input type="date" value={from} onChange={change(setFrom)} />
         </Field>
         <Field name="usage_to" label={t('usage.to')} help={t('help.usage.to')}>
           <input type="date" value={to} onChange={change(setTo)} />
         </Field>
-        {features.length > 1 ? (
-          <Field name="usage_feature" label={t('usage.feature')} help={t('help.usage.feature')}>
-            <select value={feature} onChange={change(setFeature)}>
-              <option value="">{t('usage.all')}</option>
-              {features.map((f) => (
-                <option key={f} value={f}>
-                  {t(`usage.feature.${f}`)}
-                </option>
-              ))}
-            </select>
-          </Field>
-        ) : null}
         <Field name="usage_result" label={t('usage.result')} help={t('help.usage.result')}>
           <select value={result} onChange={change(setResult)}>
             <option value="">{t('usage.all')}</option>
@@ -139,28 +120,13 @@ export function UsagePanel({ scope, features, tenants = [] }: Props) {
             ))}
           </select>
         </Field>
-        {platform ? (
-          <Field name="usage_tenant" label={t('col.tenant')} help={t('help.usage.tenant')}>
-            <select value={tenantId} onChange={change(setTenantId)}>
-              <option value="">{t('usage.all')}</option>
-              {tenants.map((x) => (
-                <option key={x.tenant_id} value={x.tenant_id}>
-                  {x.tenant_name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        ) : null}
-      </Fields>
-      <div className="cai-list-tools">
-        <Button viewOk onClick={() => window.location.assign(`${base}.csv?${qs}`)}>
+        <Button viewOk onClick={() => window.location.assign(`${BASE}.csv?${qs}`)}>
           {t('usage.export')}
         </Button>
       </div>
       <h3>{t('usage.totals')}</h3>
       <Table
         columns={[
-          { key: 'feature', header: <ColHelp label={t('usage.feature')} help={t('help.usage.feature')} /> },
           { key: 'source', header: <ColHelp label={t('usage.source')} help={t('help.usage.source')} /> },
           { key: 'vendor', header: <ColHelp label={t('usage.vendor')} help={t('help.usage.vendor')} /> },
           { key: 'requests', header: <ColHelp label={t('usage.requests')} help={t('help.usage.requests')} /> },
@@ -169,7 +135,6 @@ export function UsagePanel({ scope, features, tenants = [] }: Props) {
         ]}
         rows={(report?.groups ?? []).map((g) => ({
           key: [g.feature, g.source_module, g.vendor, g.model, g.unit].join('|'),
-          feature: t(`usage.feature.${g.feature}`),
           source: source(g.source_module),
           vendor: [g.vendor, g.model].filter(Boolean).join(' · ') || '—',
           requests: g.not_ok > 0 ? t('usage.requests_not_ok', { n: g.requests, bad: g.not_ok }) : g.requests,
@@ -182,18 +147,15 @@ export function UsagePanel({ scope, features, tenants = [] }: Props) {
       <Table
         columns={[
           { key: 'when', header: <ColHelp label={t('col.when')} help={t('help.usage.when')} /> },
-          ...(platform ? [{ key: 'tenant', header: <ColHelp label={t('col.tenant')} help={t('help.usage.tenant')} /> }] : []),
-          { key: 'feature', header: <ColHelp label={t('usage.feature')} help={t('help.usage.feature')} /> },
           { key: 'source', header: <ColHelp label={t('usage.source')} help={t('help.usage.source')} /> },
           { key: 'amount', header: <ColHelp label={t('usage.amount')} help={t('help.usage.amount')} /> },
           { key: 'request', header: <ColHelp label={t('usage.request_id')} help={t('help.usage.request_id')} /> },
           { key: 'result', header: <ColHelp label={t('usage.result')} help={t('help.usage.result')} /> },
+          ...(calls ? [{ key: 'summary', header: <ColHelp label={t('label.summary')} help={t('help.usage.summary')} /> }] : []),
         ]}
         rows={(report?.rows ?? []).map((r) => ({
           key: r.id,
-          when: new Date(`${r.occurred_at.slice(0, 19).replace(' ', 'T')}Z`).toLocaleString(),
-          tenant: tenantName(r.tenant_id),
-          feature: t(`usage.feature.${r.feature}`),
+          when: when(r.occurred_at),
           source: (
             <>
               {source(r.source_module)}
@@ -207,6 +169,12 @@ export function UsagePanel({ scope, features, tenants = [] }: Props) {
               {t(`usage.result.${r.result}`)}
             </Badge>
           ),
+          summary:
+            r.source_type === 'agent_call' ? (
+              <Button variant="ghost" viewOk onClick={() => setOpen(r.source_id)}>
+                {t('calls.view_call')}
+              </Button>
+            ) : null,
         }))}
         empty={report && report.rows.length === 0 ? t('usage.empty') : undefined}
       />
@@ -219,6 +187,16 @@ export function UsagePanel({ scope, features, tenants = [] }: Props) {
           onPage={setPage}
         />
       ) : null}
-    </Panel>
+      {open ? <CallDetails id={open} onClose={() => setOpen('')} /> : null}
+    </>
+  );
+  return (
+    <details className="cai-call__more" onToggle={(e) => setShown(e.currentTarget.open)}>
+      <summary>
+        <strong>{t('usage.details')}</strong>
+        <span>{t('usage.details_hint')}</span>
+      </summary>
+      {shown ? body : null}
+    </details>
   );
 }

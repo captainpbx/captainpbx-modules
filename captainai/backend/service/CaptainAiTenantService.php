@@ -39,11 +39,9 @@ final class CaptainAiTenantService
         return [
             'entitled' => true,
             'settings' => $settings,
-            'cap_minutes' => (int) ($ent['monthly_minute_cap'] ?? 0),
+            'limits' => $ent['minutes'] ?? array_fill_keys(array_keys(CaptainAiUsageService::LIMITS), 0),
             'hard_cap' => (bool) ($ent['hard_cap'] ?? true),
-            'usage_seconds' => $this->usage->usedSeconds($tenantId),
             'used' => $this->usage->usedByFeature($tenantId),
-            'reserved_seconds' => $this->usage->reservedSeconds($tenantId),
             'period' => $period,
         ];
     }

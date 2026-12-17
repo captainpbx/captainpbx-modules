@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\CaptainAi\Http;
 
-use CaptainPbx\CaptainCore\Database\Ulid;
 use CaptainPbx\CaptainCore\Http\ConflictException;
-use CaptainPbx\CaptainCore\Http\NotFoundException;
 use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\Modules\CaptainAi\Service\CaptainAiPlatformService;
@@ -95,33 +93,33 @@ final class CaptainAiPlatformController
         return new JsonResponse(['ok' => true]);
     }
 
-    #[Route('/api/v1/captainai/platform/entitlements', methods: ['GET'], priority: 20)]
-    public function entitlements(): JsonResponse
-    {
-        $this->auth();
-
-        return new JsonResponse(['entitlements' => $this->platform->listEntitlements()]);
-    }
-
     #[Route('/api/v1/captainai/platform/entitlements/{tenantId}', methods: ['PUT'], priority: 20, requirements: ['tenantId' => '[0-9A-HJKMNP-TV-Z]{26}'])]
     public function saveEntitlement(string $tenantId, Request $request): JsonResponse
     {
         $this->authWrite();
+        $this->platform->saveEntitlement($tenantId, $request->toArray());
 
-        return new JsonResponse(['entitlements' => $this->platform->saveEntitlement($tenantId, $request->toArray())]);
+        return new JsonResponse($this->platform->usage());
     }
 
-    #[Route('/api/v1/captainai/platform/cap', methods: ['PUT'], priority: 20)]
-    public function savePlatformCap(Request $request): JsonResponse
+    #[Route('/api/v1/captainai/platform/limits', methods: ['PUT'], priority: 20)]
+    public function savePlatformLimits(Request $request): JsonResponse
     {
         $this->authWrite();
-        $minutes = $request->toArray()['monthly_minute_cap'] ?? null;
-        if (!is_numeric($minutes) || (int) $minutes < 0) {
-            throw new ConflictException('Use a number of minutes, or 0 for no platform limit');
+        $payload = $request->toArray();
+        $minutes = [];
+        foreach (CaptainAiUsageService::LIMITS as $feature => $column) {
+            if (!isset($payload[$column])) {
+                continue;
+            }
+            if (!is_numeric($payload[$column]) || (int) $payload[$column] < 0) {
+                throw new ConflictException('Use a number of minutes, or 0 for no platform limit');
+            }
+            $minutes[$feature] = (int) $payload[$column];
         }
-        $this->usage->setPlatformCapMinutes((int) $minutes);
+        $this->usage->setPlatformMinutes($minutes);
 
-        return new JsonResponse(['platform_cap' => $this->usage->platformUsage()]);
+        return new JsonResponse($this->platform->usage());
     }
 
     #[Route('/api/v1/captainai/platform/usage', methods: ['GET'], priority: 20)]
@@ -129,12 +127,7 @@ final class CaptainAiPlatformController
     {
         $this->auth();
 
-        return new JsonResponse($this->usage->report(
-            self::tenant($request),
-            $request->query->all(),
-            (int) $request->query->get('page', 1),
-            (int) $request->query->get('per_page', 50),
-        ));
+        return new JsonResponse($this->platform->usage($request->query->getString('month')));
     }
 
     #[Route('/api/v1/captainai/platform/usage/checks', methods: ['GET'], priority: 25)]
@@ -150,25 +143,11 @@ final class CaptainAiPlatformController
     {
         $this->auth();
 
-        return new Response($this->usage->csv(self::tenant($request), $request->query->all()), 200, [
+        return new Response($this->platform->usageCsv($request->query->getString('month')), 200, [
             'Content-Type' => 'text/csv; charset=utf-8',
             'Content-Disposition' => 'attachment; filename="ai-usage.csv"',
             'Cache-Control' => 'no-store',
         ]);
-    }
-
-    /** One organization, or all of them when none is chosen. */
-    private static function tenant(Request $request): ?string
-    {
-        $id = $request->query->getString('tenant_id');
-        if ($id === '') {
-            return null;
-        }
-        if (!Ulid::isValid($id)) {
-            throw new NotFoundException('Unknown organization');
-        }
-
-        return $id;
     }
 
     private function auth(): void
