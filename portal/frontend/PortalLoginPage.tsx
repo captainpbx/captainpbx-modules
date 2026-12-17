@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
+import { BrandMark } from '@captaincore/Brand';
 import { AppFooter } from '@captaincore/Footer';
 import { IconEye, IconEyeOff, IconLock, IconTenants, IconUser } from '@captaincore/icons';
 import { applyPreferenceBag, readBrandName, readBrandProduct } from '@captaincore/theme';
@@ -95,12 +96,12 @@ export function PortalLoginPage({ onLoggedIn }: Props) {
   return (
     <div className="login-page portal-login">
       <div className="login-bg" aria-hidden="true">
-        <img src="/brand/login-bg.png" alt="" />
+        <img src="/brand/login-bg.jpg" alt="" />
       </div>
       <div className="login-stage">
         <main className="login-card">
           <div className="login-brand" aria-label={title}>
-            <img className="login-logo" src="/brand/logo-lockup.png" alt="CaptainPBX" />
+            <BrandMark variant="full" />
           </div>
           <h1>{t('login.title')}</h1>
           <p className="login-tagline">{t('login.lede')}</p>

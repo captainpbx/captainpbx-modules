@@ -36,7 +36,7 @@ describe('Auth login page', () => {
     expect(screen.getByRole('button', { name: 'Login' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Color theme')).not.toBeInTheDocument();
     expect(screen.getAllByLabelText('CaptainPBX').length).toBeGreaterThan(0);
-    expect(document.querySelector('.login-logo')).toHaveAttribute('src', '/brand/logo-lockup.png');
+    expect(document.querySelector('.brand-lockup-img')).toBeInTheDocument();
     expect(document.querySelector('.login-bg img')).toHaveAttribute('src', '/brand/login-bg.png');
     expect(document.querySelector('.login-floats')).toBeNull();
     vi.unstubAllGlobals();

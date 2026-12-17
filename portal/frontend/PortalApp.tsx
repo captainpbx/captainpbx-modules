@@ -280,7 +280,7 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
       className="portal-shell portal"
       navOpen={navOpen}
       onDismissNav={() => setNavOpen(false)}
-      brand={<BrandMark variant="compact" />}
+      brand={<BrandMark variant="full" href="/portal" />}
       headerStart={(
         <>
           <button type="button" className="ax-icon-btn ax-view-ok" aria-label={t('title')} onClick={() => setNavOpen((open) => !open)}>
