@@ -187,14 +187,25 @@
 }
 
 .captainshield-list-entries > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.65rem 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
   align-items: center;
+  justify-content: space-between;
   padding: 0.7rem 0.8rem;
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-md);
   background: var(--captain-color-bg);
+}
+
+.captainshield-list-entries > li > .captainshield-list-entry-main {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.captainshield-list-entries > li > .ax-row-actions {
+  flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .captainshield-list-entry-title {
@@ -205,15 +216,7 @@
 }
 
 .captainshield-list-entry-title code {
-  word-break: break-all;
-}
-
-@media (max-width: 720px) {
-  .captainshield-list-entries > li {
-    grid-template-columns: 1fr;
-  }
-
-  
+  overflow-wrap: anywhere;
 }
 
 .captainshield-console-field {
@@ -619,4 +622,8 @@
   .captainshield-port-extra {
     grid-template-columns: 1fr;
   }
+}
+
+.ax-panel .ax-stepper:has(+ .captainshield-wizard-body) {
+  padding: 0 0 var(--captain-space-4);
 }

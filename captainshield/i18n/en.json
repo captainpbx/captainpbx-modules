@@ -86,7 +86,7 @@
   "placeholder.203_0_113_0_24_or_office_example_com": "203.0.113.0/24 or office.example.com",
   "placeholder.search_by_name_or_code_e_g_india_in": "Search by name or code (e.g. India, IN)…",
   "placeholder.search_draft_entries": "Search draft entries…",
-  "placeholder.search_ip_hostname_cidr_or_who_blocked": "Search IP, hostname, CIDR, or who blocked…",
+  "placeholder.search_ip_hostname_cidr_or_who_blocked": "Search the list…",
   "placeholder.sip_provider_example_or_198_51_100_0_24": "sip.provider.example or 198.51.100.0/24",
   "placeholder.source_ip_subnet_or_hostname": "Source IP, subnet, or hostname",
   "placeholder.trunk_ip_cidr_or_sip_provider_example": "Trunk IP, CIDR, or sip.provider.example",
