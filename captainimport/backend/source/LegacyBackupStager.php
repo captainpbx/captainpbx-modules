@@ -86,6 +86,9 @@ final class LegacyBackupStager
                 $n++;
             } elseif (in_array($family, ['CF', 'CFB', 'CFU'], true) && $key !== '' && !str_contains($key, '/')) {
                 $forward[$key][$family] = $value;
+            } elseif ($family === 'CW' && $key !== '' && !str_contains($key, '/')) {
+                $this->staging->insert($pdo, 'callwaiting_data', ['id' => $key, 'value' => $value]);
+                $n++;
             } elseif ($family === 'DND' && $key !== '' && !str_contains($key, '/')) {
                 $this->staging->insert($pdo, 'dnd_astdb', ['id' => $key, 'value' => $value]);
                 $n++;

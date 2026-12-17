@@ -34,7 +34,7 @@ final class CoverageRegistry
         'donotdisturb' => ['area' => 'users', 'status' => 'imported', 'steps' => ['desks']],
         'findmefollow' => ['area' => 'users', 'status' => 'imported', 'steps' => ['desks']],
         'contactmanager' => ['area' => 'users', 'status' => 'imported', 'steps' => ['contacts']],
-        'callwaiting' => ['area' => 'users', 'status' => 'not_supported', 'reason' => 'per_user_setting'],
+        'callwaiting' => ['area' => 'users', 'status' => 'imported', 'steps' => ['desks']],
         'presencestate' => ['area' => 'users', 'status' => 'not_supported', 'reason' => 'presence'],
         'ucp' => ['area' => 'users', 'status' => 'not_needed', 'reason' => 'own_portal'],
         'endpoint' => ['area' => 'users', 'status' => 'not_supported', 'reason' => 'phone_provisioning'],

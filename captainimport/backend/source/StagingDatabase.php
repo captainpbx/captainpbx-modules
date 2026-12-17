@@ -12,6 +12,7 @@ final class StagingDatabase
         'core_users',
         'fax_users',
         'callforward_data',
+        'callwaiting_data',
         'dnd_astdb',
         'staged_modules',
         'core_incoming',

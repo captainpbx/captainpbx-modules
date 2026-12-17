@@ -286,6 +286,11 @@ final class ModuleJsonStager
 
             return;
         }
+        if ($module === 'callwaiting' && strcasecmp($key, 'data') === 0) {
+            $this->callwaitingRows($pdo, $value);
+
+            return;
+        }
         if ($module === 'contactmanager' && strcasecmp($key, 'data') === 0) {
             $this->rows($pdo, 'contactmanager_flat', $value);
 
@@ -469,6 +474,21 @@ final class ModuleJsonStager
                 'CFU' => (string) ($numbers['CFU'] ?? $row['CFU'] ?? ''),
                 'ringtimer' => (string) ($row['ringtimer'] ?? $numbers['ringtimer'] ?? ''),
             ]);
+        }
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private function callwaitingRows(\PDO $pdo, mixed $value): void
+    {
+        if (!is_array($value)) {
+            return;
+        }
+        foreach ($value as $ext => $row) {
+            if (is_array($row) && array_key_exists('callwaiting_enable', $row)) {
+                $this->insertRow($pdo, 'callwaiting_data', ['id' => (string) $ext, 'value' => $row['callwaiting_enable']]);
+            }
         }
     }
 

@@ -812,7 +812,6 @@
   "plan.areaname.system": "Server",
   "plan.areaname.other": "Other",
   "coverage.reason.unknown": "Not recognised, so it is left behind.",
-  "coverage.reason.per_user_setting": "Per-user setting with no equivalent yet.",
   "coverage.reason.presence": "Presence states are not imported.",
   "coverage.reason.own_portal": "Users get this platform's own portal.",
   "coverage.reason.phone_provisioning": "Phone provisioning templates are not imported. Phones are set up again here.",

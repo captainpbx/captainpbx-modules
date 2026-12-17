@@ -16,6 +16,7 @@ final class DesksMapper
      * @param list<array<string, mixed>> $callforward
      * @param list<array<string, mixed>> $dndRows
      * @param list<array<string, mixed>> $followStatus
+     * @param list<array<string, mixed>> $callwaiting
      * @return list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}>
      */
     public function map(
@@ -31,6 +32,7 @@ final class DesksMapper
         bool $callforwardPresent = false,
         bool $dndPresent = false,
         array $followStatus = [],
+        array $callwaiting = [],
     ): array {
         $out = [];
         $sip = $this->sipById($sipRows);
@@ -67,6 +69,10 @@ final class DesksMapper
             if ($ext !== '' && array_key_exists('ddial', $row) && isset($fmByExt[$ext])) {
                 $fmByExt[$ext]['ddial'] = $row['ddial'];
             }
+        }
+        $cwByExt = [];
+        foreach ($callwaiting as $row) {
+            $cwByExt[(string) ($row['id'] ?? '')] = $this->on((string) ($row['value'] ?? ''));
         }
         $numbers = [];
         foreach ($users as $user) {
@@ -166,6 +172,15 @@ final class DesksMapper
             }
             $payload['outbound_cid'] = $this->outboundCid($user, $ast, $number);
             $this->applyAst($payload, $issues, $ast, $number, $deviceIds, $cfById, $dndById, $callforwardPresent, $dndPresent);
+            if ($cwByExt !== []) {
+                // The old system drops a person from this list when call waiting is off.
+                $payload['call_waiting'] = $cwByExt[$number] ?? false;
+                $missing = array_values(array_diff($payload['not_in_backup'] ?? [], ['call_waiting']));
+                unset($payload['not_in_backup']);
+                if ($missing !== []) {
+                    $payload['not_in_backup'] = $missing;
+                }
+            }
             $out[] = [
                 'kind' => 'extension',
                 'natural_key' => 'number:' . $number,

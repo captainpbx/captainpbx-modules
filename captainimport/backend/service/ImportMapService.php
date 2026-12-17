@@ -368,6 +368,7 @@ final class ImportMapService
             isset($present['callforward']),
             isset($present['donotdisturb']),
             $this->staging->all($pdo, 'fmstatus'),
+            $this->staging->all($pdo, 'callwaiting_data'),
         );
         $linked = $this->links->links($people, $desks, $teams, $memberships);
         if ($stepKey === 'teams') {
