@@ -2,29 +2,35 @@ import { useEffect, useState } from 'react';
 import { api, formatApiError } from '@captaincore/api';
 import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 import { useT } from '@captaincore/i18n';
-import { Alert, Button, ColHelp, Confirm, EmptyState, Field, Modal, Panel, Spinner, Table, Toggle, useToast } from '@captaincore/ui';
-import { AgentEditor, AgentWizard, saveAgent } from './AgentWizard';
-import type { Agent, Category, Options } from './agentTypes';
+import { Alert, Button, Confirm, EmptyState, Field, Modal, Panel, Spinner, Toggle, useToast } from '@captaincore/ui';
+import { AgentWizard } from './AgentWizard';
+import { saveAgent } from './agentNew';
+import { languageName, type Agent, type Category, type Options } from './agentTypes';
+import { Fact } from './CallDetails';
+import { Avatar } from './CallRows';
+import { TestCall, type StartedTest } from './TestCall';
 
 const BASE = '/api/v1/captainai/tenant/agents';
 
-export function AgentsPanel() {
+export function AgentsPanel({ onCalls }: { onCalls: (agent: string) => void }) {
   const t = useT('captainai');
   const toast = useToast();
   const [agents, setAgents] = useState<Agent[] | null>(null);
   const [options, setOptions] = useState<Options | null>(null);
   const [error, setError] = useState('');
-  const [wizard, setWizard] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Agent | null>(null);
   const [deleting, setDeleting] = useState<Agent | null>(null);
   const [testing, setTesting] = useState<Agent | null>(null);
+  const [started, setStarted] = useState<StartedTest | null>(null);
+  const [fresh, setFresh] = useState(false);
   const [extension, setExtension] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function load(): Promise<void> {
     const [list, tpl, dest] = await Promise.all([
       api('GET', BASE),
-      api('GET', `${BASE}/templates`),
+      api('GET', `${BASE}/options`),
       api('GET', '/api/v1/destinations/catalog'),
     ]);
     if (!list.ok || !tpl.ok || !dest.ok) {
@@ -40,17 +46,21 @@ export function AgentsPanel() {
     void load();
   }, []);
 
-  function saved(): void {
-    setWizard(false);
+  function saved(created?: Agent): void {
     setEditing(null);
-    toast.success(t('agent.saved'));
+    setAdding(false);
+    if (created) {
+      setExtension(extensions[0]?.id ?? '');
+      setFresh(true);
+      setTesting(created);
+    } else toast.success(t('agent.saved'));
     notifyApplyStateChanged();
     void load();
   }
 
   async function toggle(a: Agent): Promise<void> {
-    const res = await saveAgent({ ...a, enabled: !a.enabled });
-    if (!res.ok) toast.error(formatApiError(res.data, t('agent.save_failed')));
+    const res = options && (await saveAgent({ ...a, enabled: !a.enabled }, options));
+    if (res && !res.ok) toast.error(formatApiError(res.data, t('agent.save_failed')));
     await load();
   }
 
@@ -69,13 +79,25 @@ export function AgentsPanel() {
   async function test(): Promise<void> {
     if (!testing) return;
     setBusy(true);
+    if (fresh) {
+      // A new agent can not take a call before the phone system knows it.
+      const applied = await api('POST', '/api/v1/asterisk/apply', {});
+      notifyApplyStateChanged();
+      if (!applied.ok || applied.data.needs_apply === true) {
+        setBusy(false);
+        toast.error(formatApiError(applied.data, t('agent.apply_failed')));
+        return;
+      }
+      setFresh(false);
+    }
     const res = await api('POST', `${BASE}/${testing.id}/test`, { extension_id: extension });
     setBusy(false);
     if (!res.ok) {
       toast.error(formatApiError(res.data, t('agent.test_failed')));
       return;
     }
-    toast.success(t('agent.test_started'));
+    const { number, since } = res.data as { number: string; since: number };
+    setStarted({ agent: testing.id, name: testing.name, number, since });
     setTesting(null);
   }
 
@@ -92,78 +114,106 @@ export function AgentsPanel() {
         <p className="cai-hint">{t('agent.hint')}</p>
         {!options.ready ? <Alert tone="info">{t('agent.not_ready')}</Alert> : null}
         {agents.length === 0 ? (
-          <EmptyState title={t('agent.empty')} action={<Button variant="primary" onClick={() => setWizard(true)}>{t('agent.new')}</Button>}>
-            {t('agent.empty_hint')}
+          <EmptyState title={t('agent.empty')} action={<Button variant="primary" onClick={() => setAdding(true)}>{t('agent.add')}</Button>}>
+            {t('agent.start_steps')}
           </EmptyState>
         ) : (
           <>
             <div className="cai-list-tools">
-              <Button variant="primary" onClick={() => setWizard(true)}>
-                {t('agent.new')}
+              <Button variant="primary" onClick={() => setAdding(true)}>
+                {t('agent.add')}
               </Button>
             </div>
-            <Table
-              columns={[
-                { key: 'name', header: <ColHelp label={t('agent.name')} help={t('help.agent.name')} /> },
-                { key: 'on', header: <ColHelp label={t('agent.on')} help={t('help.agent.on')} /> },
-                { key: 'fallback', header: <ColHelp label={t('agent.fallback')} help={t('help.agent.fallback')} /> },
-                { key: 'prot', header: <ColHelp label={t('prot.preset')} help={t('help.prot.preset')} /> },
-                { key: 'actions', header: '' },
-              ]}
-              rows={agents.map((a) => ({
-                key: a.id ?? '',
-                name: a.name,
-                on: <Toggle checked={a.enabled} onChange={() => void toggle(a)} />,
-                fallback: targetName(a),
-                prot: t(`prot.preset.${a.protection.preset}`),
-                actions: (
-                  <div className="cai-row-actions cai-agent-actions">
-                    <Button variant="ghost" viewOk onClick={() => setEditing(a)}>
+            <ul className="cai-agents">
+              {agents.map((a) => (
+                <li key={a.id} className={a.enabled ? undefined : 'is-off'}>
+                  <header>
+                    <Avatar name={a.name} />
+                    <div className="cai-agents__name">
+                      <strong>{a.name}</strong>
+                      <span>{[languageName(a.language), options.voices.find((v) => v.id === a.voice)?.label].filter(Boolean).join(' · ')}</span>
+                    </div>
+                    <span title={t('help.agent.on')}>
+                      <Toggle checked={a.enabled} onChange={() => void toggle(a)} />
+                    </span>
+                  </header>
+                  <p className="cai-agents__greeting">{a.greeting}</p>
+                  <dl className="cai-call__facts">
+                    <Fact label={t('agent.sends_to')}>{a.transfers.length > 0 ? a.transfers.map((x) => x.name).join(', ') : t('agent.sends_nobody')}</Fact>
+                    <Fact label={t('agent.fallback')}>{targetName(a)}</Fact>
+                    <Fact label={t('prot.preset')}>{t(`prot.preset.${a.protection.preset}`)}</Fact>
+                  </dl>
+                  <footer>
+                    <Button viewOk onClick={() => setEditing(a)}>
                       {t('action.edit')}
                     </Button>
                     <Button
                       variant="ghost"
                       onClick={() => {
                         setExtension(extensions[0]?.id ?? '');
+                        setFresh(false);
                         setTesting(a);
                       }}
                     >
                       {t('agent.test')}
                     </Button>
+                    <Button variant="ghost" viewOk onClick={() => onCalls(a.id ?? '')}>
+                      {t('agent.see_calls')}
+                    </Button>
                     <Button variant="ghost" onClick={() => setDeleting(a)}>
                       {t('agent.delete')}
                     </Button>
-                  </div>
-                ),
-              }))}
-            />
+                  </footer>
+                </li>
+              ))}
+            </ul>
           </>
         )}
       </Panel>
 
-      {wizard ? <AgentWizard options={options} onClose={() => setWizard(false)} onSaved={saved} /> : null}
-      {editing ? <AgentEditor agent={editing} options={options} onClose={() => setEditing(null)} onSaved={saved} /> : null}
+      {editing ? <AgentWizard agent={editing} options={options} onClose={() => setEditing(null)} onSaved={() => saved()} /> : null}
+      {adding ? <AgentWizard options={options} onClose={() => setAdding(false)} onSaved={saved} /> : null}
       {deleting ? (
         <Confirm title={t('agent.delete')} body={t('agent.delete_body', { name: deleting.name })} confirmLabel={t('agent.delete')} danger onCancel={() => setDeleting(null)} onConfirm={() => void remove(deleting)} />
       ) : null}
+      {started ? (
+        <TestCall
+          key={started.since}
+          test={started}
+          onClose={() => setStarted(null)}
+          onAgain={() => {
+            setTesting(agents.find((a) => a.id === started.agent) ?? null);
+            setStarted(null);
+          }}
+        />
+      ) : null}
       {testing ? (
         <Modal
-          title={t('agent.test_title', { name: testing.name })}
+          title={t(fresh ? 'agent.ready_title' : 'agent.test_title', { name: testing.name })}
           size="sm"
           onClose={() => setTesting(null)}
           footer={
             <>
               <Button variant="secondary" onClick={() => setTesting(null)}>
-                {t('action.cancel')}
+                {t(fresh ? 'agent.later' : 'action.cancel')}
               </Button>
-              <Button variant="primary" busy={busy} disabled={extension === ''} onClick={() => void test()}>
-                {t('agent.test')}
+              <Button variant="primary" busy={busy} disabled={extension === '' || !options.ready} onClick={() => void test()}>
+                {t(fresh ? 'agent.apply_test' : 'agent.test')}
               </Button>
             </>
           }
         >
-          <p className="cai-hint">{t('agent.test_hint')}</p>
-          <Field name="test_extension" label={t('agent.test_extension')} help={t('help.agent.test_extension')}>
+          {!options.ready ? <Alert tone="info">{t('agent.test_off')}</Alert> : null}
+          {fresh ? (
+            <ol className="cai-steps">
+              {['call', 'number'].map((k) => (
+                <li key={k}>{t(`agent.next.${k}`)}</li>
+              ))}
+            </ol>
+          ) : (
+            <p className="cai-hint">{t('agent.test_about')}</p>
+          )}
+          <Field name="test_extension" label={t('agent.test_extension')} help={t('help.agent.test_phone')}>
             <select value={extension} onChange={(e) => setExtension(e.target.value)}>
               {extensions.map((x) => (
                 <option key={x.id} value={x.id}>

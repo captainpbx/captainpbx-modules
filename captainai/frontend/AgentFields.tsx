@@ -1,6 +1,7 @@
+import { useEffect, useRef } from 'react';
 import { useT } from '@captaincore/i18n';
-import { Button, Field, Fields, Toggle } from '@captaincore/ui';
-import { FALLBACK_TYPES, LANGUAGES, TRANSFER_TYPES, type Agent, type Category, type Faq, type Memory, type Options, type Protection, type Target } from './agentTypes';
+import { Alert, Button, Field, Fields, Toggle } from '@captaincore/ui';
+import { FACTS, FALLBACK_TYPES, LINES, TRANSFER_TYPES, languageName, languagesOf, voicesFor, type Agent, type Category, type Faq, type Handoff, type Memory, type Options, type Protection, type Target, type Voice } from './agentTypes';
 
 type Edit = { agent: Agent; options: Options; onChange: (agent: Agent) => void };
 
@@ -50,71 +51,142 @@ function TargetSelect({ id, value, types, categories, onChange, empty, ...rest }
   );
 }
 
-export function BasicFields({ agent, options, onChange, showPrompt = true }: Edit & { showPrompt?: boolean }) {
+/** Who answers: name, language, voice and first words. */
+export function VoiceFields({ agent, options, onChange }: Edit) {
   const t = useT('captainai');
   const set = (patch: Partial<Agent>): void => onChange({ ...agent, ...patch });
-  const voices = options.voices.filter((v) => v.language === agent.language.slice(0, 2));
+  const languages = languagesOf(options.voices);
+  const voices = voicesFor(options.voices, agent.language);
+  const groupOf = (v: Voice): string => v.group ?? (v.language === agent.language.slice(0, 2) ? '' : t('agent.voices_also'));
+  const sample = voices.find((v) => v.id === agent.voice)?.sample;
+  const player = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => () => player.current?.pause(), []);
+  const listen = (url: string): void => {
+    player.current?.pause();
+    player.current = new Audio(url);
+    void player.current.play().catch(() => undefined);
+  };
   return (
     <Fields>
-      <Field name="agent_name" label={t('agent.name')} help={t('help.agent.name')}>
+      <Field name="agent_name" label={t('agent.transfer_name')} help={t('help.agent.name')}>
         <input value={agent.name} maxLength={64} onChange={(e) => set({ name: e.target.value })} />
       </Field>
-      <Field name="agent_language" label={t('agent.language')} help={t('help.agent.language')}>
-        <select value={agent.language} onChange={(e) => set({ language: e.target.value, voice: '' })}>
-          {LANGUAGES.map((l) => (
-            <option key={l} value={l}>
-              {t(`lang.${l}`)}
+      <Field name="agent_language" label={t('agent.language')} help={t('help.agent.language_text')}>
+        <select
+          value={agent.language}
+          onChange={(e) => {
+            const next = voicesFor(options.voices, e.target.value);
+            set({ language: e.target.value, voice: next.some((v) => v.id === agent.voice) ? agent.voice : (next[0]?.id ?? '') });
+          }}
+        >
+          {languages.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name}
             </option>
           ))}
-          {LANGUAGES.includes(agent.language) ? null : <option value={agent.language}>{agent.language}</option>}
+          {languages.some((l) => l.code === agent.language) ? null : (
+            <option value={agent.language}>{languages.length > 0 && voices.length === 0 ? t('agent.language_silent', { name: languageName(agent.language) }) : languageName(agent.language)}</option>
+          )}
         </select>
       </Field>
-      <Field name="agent_voice" label={t('agent.voice')} help={t('help.agent.voice')}>
+      <Field name="agent_voice" label={t('agent.voice')} help={t('help.agent.voice_text')}>
         <select value={agent.voice} onChange={(e) => set({ voice: e.target.value })}>
-          <option value="">{t('agent.voice_default')}</option>
-          {voices.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.name}
-            </option>
-          ))}
-          {agent.voice !== '' && !voices.some((v) => v.id === agent.voice) ? <option value={agent.voice}>{agent.voice}</option> : null}
+          {agent.voice === '' ? <option value="">{t('agent.voice_none')}</option> : null}
+          {[...new Set(voices.map(groupOf))].map((g) => {
+            const list = voices
+              .filter((v) => groupOf(v) === g)
+              .map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.label}
+                </option>
+              ));
+            return g ? (
+              <optgroup key={g} label={g}>
+                {list}
+              </optgroup>
+            ) : (
+              list
+            );
+          })}
+          {agent.voice !== '' && !voices.some((v) => v.id === agent.voice) ? <option value={agent.voice}>{options.voices.length > 0 ? t('agent.voice_gone', { name: agent.voice }) : agent.voice}</option> : null}
         </select>
+        {sample ? (
+          <Button variant="ghost" viewOk onClick={() => listen(sample)}>
+            {t('agent.voice_listen')}
+          </Button>
+        ) : null}
       </Field>
+      {agent.language.slice(0, 2) in options.texts ? null : <Alert tone="info">{t('agent.language_no_texts')}</Alert>}
       <Field name="agent_greeting" label={t('agent.greeting')} help={t('help.agent.greeting')}>
         <textarea rows={2} value={agent.greeting} maxLength={1000} onChange={(e) => set({ greeting: e.target.value })} />
-      </Field>
-      {showPrompt ? (
-        <Field name="agent_prompt" label={t('agent.prompt')} help={t('help.agent.prompt')}>
-          <textarea rows={10} value={agent.prompt} maxLength={12000} onChange={(e) => set({ prompt: e.target.value })} />
-        </Field>
-      ) : null}
-      <Field name="agent_email" label={t('agent.email')} help={t('help.agent.email')}>
-        <input type="email" value={agent.notify_email} maxLength={190} onChange={(e) => set({ notify_email: e.target.value })} />
       </Field>
     </Fields>
   );
 }
 
-export function RouteFields({ agent, options, onChange }: Edit) {
+/** What the agent may tell callers. An empty box is something it does not know. */
+export function FactFields({ agent, onChange }: Edit) {
+  const t = useT('captainai');
+  return (
+    <Fields compact>
+      {FACTS.map((k) => (
+        <Field key={k} name={`fact_${k}`} label={t(`fact.${k}`)} help={t(`help.fact.${k}`)}>
+          <textarea rows={2} maxLength={1000} placeholder={t(`fact.${k}_example`)} value={agent.facts[k] ?? ''} onChange={(e) => onChange({ ...agent, facts: { ...agent.facts, [k]: e.target.value } })} />
+        </Field>
+      ))}
+      <Field name="agent_about" label={t('fact.other')} help={t('help.fact.other')}>
+        <textarea rows={2} value={agent.about} maxLength={12000} placeholder={t('fact.other_example')} onChange={(e) => onChange({ ...agent, about: e.target.value })} />
+      </Field>
+    </Fields>
+  );
+}
+
+export function PromptField({ agent, onChange }: Edit) {
+  const t = useT('captainai');
+  return (
+    <Fields>
+      <Field name="agent_prompt" label={t('agent.prompt')} help={t('help.agent.prompt_text')}>
+        <textarea rows={16} value={agent.prompt} maxLength={12000} onChange={(e) => onChange({ ...agent, prompt: e.target.value })} />
+      </Field>
+    </Fields>
+  );
+}
+
+export function EmailField({ agent, onChange }: Edit) {
+  const t = useT('captainai');
+  return (
+    <Fields>
+      <Field name="agent_email" label={t('agent.email')} help={t('help.agent.email')}>
+        <input type="email" placeholder={t('agent.email_example')} value={agent.notify_email} maxLength={190} onChange={(e) => onChange({ ...agent, notify_email: e.target.value })} />
+      </Field>
+    </Fields>
+  );
+}
+
+export function FallbackField({ agent, options, onChange }: Edit) {
+  const t = useT('captainai');
+  return (
+    <Fields>
+      <Field name="agent_fallback" label={t('agent.fallback')} help={t('help.agent.where_if_not')}>
+        <TargetSelect value={agent.fallback} types={FALLBACK_TYPES} categories={options.categories} onChange={(fallback) => onChange({ ...agent, fallback })} empty={t('agent.choose')} />
+      </Field>
+    </Fields>
+  );
+}
+
+export function TransferFields({ agent, options, onChange }: Edit) {
   const t = useT('captainai');
   const set = (i: number, patch: Partial<Agent['transfers'][number]>): void =>
     onChange({ ...agent, transfers: agent.transfers.map((x, n) => (n === i ? { ...x, ...patch } : x)) });
   return (
     <>
-      <Fields>
-        <Field name="agent_fallback" label={t('agent.fallback')} help={t('help.agent.fallback')}>
-          <TargetSelect value={agent.fallback} types={FALLBACK_TYPES} categories={options.categories} onChange={(fallback) => onChange({ ...agent, fallback })} empty={t('agent.choose')} />
-        </Field>
-      </Fields>
-      <h3>{t('agent.transfers')}</h3>
-      <p className="cai-hint">{t('agent.transfers_hint')}</p>
       {agent.transfers.map((x, i) => (
         <div key={x.key ?? i} className="cai-transfer">
           <Field name={`tr_name_${i}`} label={t('agent.transfer_name')} help={t('help.agent.transfer_name')}>
-            <input value={x.name} maxLength={64} onChange={(e) => set(i, { name: e.target.value })} />
+            <input value={x.name} maxLength={64} placeholder={t('def.tr.sales')} onChange={(e) => set(i, { name: e.target.value })} />
           </Field>
           <Field name={`tr_when_${i}`} label={t('agent.transfer_when')} help={t('help.agent.transfer_when')}>
-            <input value={x.when} maxLength={300} onChange={(e) => set(i, { when: e.target.value })} />
+            <input value={x.when} maxLength={300} placeholder={t('def.tr.sales_when')} onChange={(e) => set(i, { when: e.target.value })} />
           </Field>
           <Field name={`tr_to_${i}`} label={t('agent.transfer_to')} help={t('help.agent.transfer_to')}>
             <TargetSelect value={x} types={TRANSFER_TYPES} categories={options.categories} onChange={(to) => set(i, to)} empty={t('agent.transfer_skip')} />
@@ -133,6 +205,48 @@ export function RouteFields({ agent, options, onChange }: Edit) {
   );
 }
 
+/** When a person takes over, and what the caller hears on the way. */
+export function HandoffFields({ agent, onChange }: Edit) {
+  const t = useT('captainai');
+  const h = agent.handoff;
+  const set = (patch: Partial<Handoff>): void => onChange({ ...agent, handoff: { ...h, ...patch } });
+  const num = (key: 'max_wait' | 'slow_answers', min: number, max: number) => (
+    <Field name={`hand_${key}`} label={t(`hand.${key}`)} help={t(`help.hand.${key}`)}>
+      <input type="number" min={min} max={max} value={h[key]} onChange={(e) => set({ [key]: Number(e.target.value) })} onBlur={() => set({ [key]: Math.max(min, Math.min(max, Math.round(h[key]))) })} />
+    </Field>
+  );
+  return (
+    <>
+      <p className="cai-hint">{t('hand.about')}</p>
+      {agent.fallback.type === 'hangup' ? <Alert tone="warning">{t('hand.no_person')}</Alert> : null}
+      <Fields>
+        <Field name="hand_unanswered" label={t('hand.unanswered')} help={t('help.hand.unanswered')}>
+          <select value={h.unanswered} onChange={(e) => set({ unanswered: e.target.value })}>
+            {['agent', 'fallback'].map((k) => (
+              <option key={k} value={k}>
+                {t(`hand.unanswered.${k}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {num('max_wait', 4, 20)}
+        {num('slow_answers', 0, 10)}
+      </Fields>
+      <details>
+        <summary>{t('hand.lines')}</summary>
+        <p className="cai-hint">{t('hand.lines_about')}</p>
+        <Fields>
+          {LINES.map((k) => (
+            <Field key={k} name={`hand_line_${k}`} label={t(`hand.line.${k}`)} help={t(`help.hand.line.${k}`)}>
+              <textarea rows={2} maxLength={300} value={h.lines[k] ?? ''} onChange={(e) => set({ lines: { ...h.lines, [k]: e.target.value } })} />
+            </Field>
+          ))}
+        </Fields>
+      </details>
+    </>
+  );
+}
+
 /** Questions callers often ask, with the answer the agent gives. */
 export function FaqFields({ agent, onChange }: Edit) {
   const t = useT('captainai');
@@ -143,7 +257,7 @@ export function FaqFields({ agent, onChange }: Edit) {
       {agent.faqs.map((x, i) => (
         <div key={i} className="cai-transfer">
           <Field name={`faq_q_${i}`} label={t('faq.q')} help={t('help.faq.q')}>
-            <input value={x.q} maxLength={300} onChange={(e) => set(i, { q: e.target.value })} />
+            <input value={x.q} maxLength={300} placeholder={t('def.faq1.q')} onChange={(e) => set(i, { q: e.target.value })} />
           </Field>
           <Field name={`faq_a_${i}`} label={t('faq.a')} help={t('help.faq.a')}>
             <textarea rows={2} value={x.a} maxLength={1000} onChange={(e) => set(i, { a: e.target.value })} />
@@ -162,7 +276,7 @@ export function FaqFields({ agent, onChange }: Edit) {
   );
 }
 
-export function AskField({ agent, onChange }: Edit) {
+function AskField({ agent, onChange }: Edit) {
   const t = useT('captainai');
   return (
     <Field name="mem_ask" label={t('mem.ask')} help={t('help.mem.ask')}>
@@ -178,7 +292,7 @@ export function AskField({ agent, onChange }: Edit) {
 }
 
 /** How many earlier calls the agent gets. */
-export function MemoryCalls({ agent, onChange }: Edit) {
+function MemoryCalls({ agent, onChange }: Edit) {
   const t = useT('captainai');
   return (
     <Field name="mem_calls" label={t('mem.calls')} help={t('help.mem.calls')}>
@@ -187,7 +301,7 @@ export function MemoryCalls({ agent, onChange }: Edit) {
   );
 }
 
-export function MemoryScope({ agent, onChange }: Edit) {
+function MemoryScope({ agent, onChange }: Edit) {
   const t = useT('captainai');
   return (
     <Field name="mem_scope" label={t('mem.scope')} help={t('help.mem.scope')}>
@@ -219,7 +333,7 @@ export function MemoryFields(edit: Edit) {
             <Field name="mem_days" label={t('mem.days')} help={t('help.mem.days')}>
               <input type="number" min={1} max={365} value={m.days} onChange={(e) => set({ days: Math.max(1, Math.min(365, Number(e.target.value) || 1)) })} />
             </Field>
-            <Field name="mem_greeting" label={t('mem.greeting')} help={t('help.mem.greeting')}>
+            <Field name="mem_greeting" label={t('mem.greeting')} help={t('help.mem.greeting_name')}>
               <textarea rows={2} maxLength={1000} value={m.greeting} onChange={(e) => set({ greeting: e.target.value })} />
             </Field>
           </>
@@ -227,12 +341,26 @@ export function MemoryFields(edit: Edit) {
         <Field name="mem_transcript" label={t('mem.transcript')} help={t('help.mem.transcript')}>
           <Toggle checked={m.transcript} onChange={(transcript) => set({ transcript })} />
         </Field>
+        <Field name="mem_record" label={t('mem.record')} help={t('help.mem.record')}>
+          <Toggle checked={m.record} onChange={(record) => set({ record })} />
+        </Field>
+        {m.record ? <Alert tone="info">{t('mem.record_notice')}</Alert> : null}
       </Fields>
     </>
   );
 }
 
-export function PresetField({ agent, options, onChange }: Edit) {
+/** "500 Sales (Ring group)"; empty when nothing is chosen or the call just ends. */
+function targetName(to: Target, categories: Category[]): string {
+  const c = to.type === '' || to.type === 'hangup' ? undefined : categories.find((x) => x.type === to.type);
+  if (c === undefined) {
+    return '';
+  }
+  const name = c.targets.find((x) => x.id === to.id)?.label;
+  return c.requires_target ? (name !== undefined ? `${name} (${c.label})` : '') : c.label;
+}
+
+function PresetField({ agent, options, onChange }: Edit) {
   const t = useT('captainai');
   const pick = (preset: string): void =>
     onChange({ ...agent, protection: { ...agent.protection, ...(options.presets[preset] ?? {}), preset } });
@@ -258,6 +386,12 @@ export function ProtectionFields(edit: Edit) {
     const rule = Object.keys(patch).some((k) => k in (options.presets.balanced ?? {}));
     onChange({ ...agent, protection: { ...p, ...patch, preset: rule ? 'custom' : p.preset } });
   };
+  // Name the real destination, so nobody has to remember what the fallback is.
+  const target = targetName(agent.fallback, options.categories);
+  const ends = agent.fallback.type === 'hangup';
+  const toFallback = target !== '' ? t('prot.to_fallback', { target }) : t(ends ? 'prot.to_fallback_end' : 'prot.to_fallback_none');
+  const fallbackResult = target !== '' ? t('prot.result_to', { target }) : t(ends ? 'prot.result_end' : 'prot.result_none');
+  const blockedResult = p.blocked === 'hangup' ? t('prot.result_end') : fallbackResult;
   const num = (key: 'repeat_calls' | 'off_topic' | 'abuse' | 'trick' | 'wrap_seconds', max: number) => (
     <Field name={`prot_${key}`} label={t(`prot.${key}`)} help={t(`help.prot.${key}`)}>
       <input type="number" min={0} max={max} value={p[key]} onChange={(e) => set({ [key]: Math.max(0, Math.min(max, Number(e.target.value) || 0)) })} />
@@ -265,12 +399,12 @@ export function ProtectionFields(edit: Edit) {
   );
   const list = (key: 'words' | 'block_numbers' | 'allow_numbers') => (
     <Field name={`prot_${key}`} label={t(`prot.${key}`)} help={t(`help.prot.${key}`)}>
-      <textarea rows={4} value={p[key].join('\n')} onChange={(e) => set({ [key]: e.target.value === '' ? [] : e.target.value.split('\n') })} />
+      <textarea rows={4} placeholder={t(`prot.${key}_example`)} value={p[key].join('\n')} onChange={(e) => set({ [key]: e.target.value === '' ? [] : e.target.value.split('\n') })} />
     </Field>
   );
   const text = (key: 'topics' | 'spam_text' | 'hangup_text' | 'warning' | 'wrap_text', max: number) => (
     <Field name={`prot_${key}`} label={t(`prot.${key}`)} help={t(`help.prot.${key}`)}>
-      <textarea rows={2} maxLength={max} value={p[key]} onChange={(e) => set({ [key]: e.target.value })} />
+      <textarea rows={key === 'warning' || key === 'wrap_text' ? 2 : 3} maxLength={max} placeholder={key === 'warning' || key === 'wrap_text' ? undefined : t(`def.${key}`)} value={p[key]} onChange={(e) => set({ [key]: e.target.value })} />
     </Field>
   );
   return (
@@ -288,18 +422,6 @@ export function ProtectionFields(edit: Edit) {
         <Field name="prot_threat" label={t('prot.threat')} help={t('help.prot.threat')}>
           <Toggle checked={p.threat} onChange={(threat) => set({ threat })} />
         </Field>
-        <Field name="prot_silent" label={t('prot.silent')} help={t('help.prot.silent')}>
-          <select value={p.silent} onChange={(e) => set({ silent: e.target.value })}>
-            <option value="else">{t('prot.silent.else')}</option>
-            <option value="blocked">{t('prot.silent.blocked')}</option>
-          </select>
-        </Field>
-        <Field name="prot_blocked" label={t('prot.blocked')} help={t('help.prot.blocked')}>
-          <select value={p.blocked} onChange={(e) => set({ blocked: e.target.value })}>
-            <option value="fallback">{t('prot.blocked.fallback')}</option>
-            <option value="hangup">{t('prot.blocked.hangup')}</option>
-          </select>
-        </Field>
         {p.spam ? text('spam_text', 600) : null}
         {text('hangup_text', 600)}
         {list('words')}
@@ -307,6 +429,27 @@ export function ProtectionFields(edit: Edit) {
         {list('block_numbers')}
         {list('allow_numbers')}
       </Fields>
+      <h3>{t('prot.where')}</h3>
+      <p className="cai-hint">{t('prot.where_about')}</p>
+      <Fields>
+        <Field name="prot_silent" label={t('prot.quiet')} help={t('help.prot.quiet')}>
+          <select value={p.silent} onChange={(e) => set({ silent: e.target.value })}>
+            <option value="else">{toFallback}</option>
+            <option value="blocked">{t('prot.quiet.blocked')}</option>
+          </select>
+        </Field>
+        <Field name="prot_blocked" label={t('prot.unwanted')} help={t('help.prot.unwanted')}>
+          <select value={p.blocked} onChange={(e) => set({ blocked: e.target.value })}>
+            <option value="fallback">{toFallback}</option>
+            <option value="hangup">{t('prot.end_call')}</option>
+          </select>
+        </Field>
+      </Fields>
+      <ul className="cai-outcomes" aria-live="polite">
+        <li>{t('prot.quiet_result', { seconds: String(agent.silence_seconds), result: p.silent === 'blocked' ? blockedResult : fallbackResult })}</li>
+        <li>{t('prot.unwanted_result', { result: blockedResult })}</li>
+      </ul>
+      {p.blocked === 'fallback' && target !== '' ? <Alert tone="info">{t('prot.unwanted_note', { target })}</Alert> : null}
       <h3>{t('prot.time')}</h3>
       <Fields>
         <Field name="agent_minutes" label={t('agent.minutes')} help={t('help.agent.minutes')}>
