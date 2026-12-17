@@ -11,6 +11,7 @@ use CaptainPbx\CaptainCore\Dialplan\CallStepUserEvent;
 use CaptainPbx\CaptainCore\Dialplan\DialplanFragment;
 use CaptainPbx\CaptainCore\Dialplan\DialplanProvider;
 use CaptainPbx\CaptainCore\Dialplan\QosHangupDialplan;
+use CaptainPbx\CaptainCore\Dialplan\UnansweredReturn;
 use CaptainPbx\CaptainCore\Media\RecordingDialplan;
 use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
 use CaptainPbx\CaptainCore\Telephony\CallingPolicyLookup;
@@ -948,6 +949,7 @@ final class InternalDialProvider implements DialplanProvider
             $out .= ' same => n,Set(VM_DIALSTATUS=${CAPTAIN_STATUS})' . "\n";
             $out .= ' same => n,Goto(' . $vmExit . ',' . $num . ",1)\n";
         }
+        $out .= ' same => n,' . UnansweredReturn::check() . "\n";
         $out .= ' same => n,GotoIf($["${CAPTAIN_STATUS}" = "BUSY"]?busy_ann)' . "\n";
         $out .= ' same => n,GotoIf($["${CAPTAIN_STATUS}" = "CONGESTION"]?busy_ann)' . "\n";
         $out .= " same => n(unavail_ann),Playback(vm-theperson)\n";

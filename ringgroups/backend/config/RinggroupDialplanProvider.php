@@ -11,6 +11,7 @@ use CaptainPbx\CaptainCore\Destination\DestinationRegistry;
 use CaptainPbx\CaptainCore\Dialplan\CallStepUserEvent;
 use CaptainPbx\CaptainCore\Dialplan\DialplanFragment;
 use CaptainPbx\CaptainCore\Dialplan\DialplanProvider;
+use CaptainPbx\CaptainCore\Dialplan\UnansweredReturn;
 use CaptainPbx\CaptainCore\Media\RecordingDialplan;
 use CaptainPbx\CaptainCore\Telephony\DeviceDirectory;
 use CaptainPbx\CaptainCore\Telephony\MohClassLookup;
@@ -119,7 +120,7 @@ final class RinggroupDialplanProvider implements DialplanProvider
                     $row['destination_id'] ? (string) $row['destination_id'] : null,
                     $row['destination_arg'] ? (string) $row['destination_arg'] : null,
                 );
-                foreach ($this->destinations->compileOrHangup($ctx, $ref) as $app) {
+                foreach (UnansweredReturn::before($this->destinations->compileOrHangup($ctx, $ref)) as $app) {
                     $body .= ' same => n,' . $app . "\n";
                 }
                 $body .= " same => n(rgdone),Hangup()\n";

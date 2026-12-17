@@ -10,6 +10,7 @@ use CaptainPbx\CaptainCore\Destination\DestinationRegistry;
 use CaptainPbx\CaptainCore\Dialplan\CallStepUserEvent;
 use CaptainPbx\CaptainCore\Dialplan\DialplanFragment;
 use CaptainPbx\CaptainCore\Dialplan\QueueOverflowUserEvent;
+use CaptainPbx\CaptainCore\Dialplan\UnansweredReturn;
 use CaptainPbx\CaptainCore\Dialplan\DialplanProvider;
 use CaptainPbx\CaptainCore\Media\RecordingDialplan;
 use CaptainPbx\CaptainCore\Telephony\PromptLookup;
@@ -133,7 +134,7 @@ final class QueueDialplanProvider implements DialplanProvider
     {
         $body = ' same => n(' . $label . '),NoOp(CaptainPBX queue ' . $which . ")\n";
         $body .= ' same => n,' . QueueOverflowUserEvent::app($which, $slug, $qname) . "\n";
-        foreach ($this->apps($ctx, $row, $which) as $app) {
+        foreach (UnansweredReturn::before($this->apps($ctx, $row, $which)) as $app) {
             $body .= ' same => n,' . $app . "\n";
         }
         $body .= " same => n,Hangup()\n";
