@@ -30,6 +30,7 @@ final class EmailSendService
         private readonly AuthSession $session,
         private readonly AppLogger $log,
         private readonly TranscriptLookup $transcripts,
+        private readonly PhoneMailbox $phone,
     ) {
     }
 
@@ -164,6 +165,7 @@ final class EmailSendService
                 $this->factory->tenant('vm_mailboxes', $ctx)->update((string) $mb['id'], [
                     'bytes_used' => max(0, (int) ($mb['bytes_used'] ?? 0) - $bytes),
                 ]);
+                $this->phone->remove($ctx, $row);
             }
             $this->log->info('Voicemail', 'email.sent', 'Voicemail email sent for ' . $messageId);
         } catch (\Throwable $e) {

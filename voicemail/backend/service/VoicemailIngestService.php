@@ -41,6 +41,7 @@ final class VoicemailIngestService
         private readonly PresenceBus $presence,
         private readonly AppLogger $log,
         private readonly TranscriptionRequest $transcription,
+        private readonly PhoneMailbox $phone,
     ) {
     }
 
@@ -158,6 +159,11 @@ final class VoicemailIngestService
                         }
                     }
                     $this->reconcileFolder($ctx, $existing, $logical);
+                    continue;
+                }
+                $deleted = $this->deletedMessage($ctx, (string) $mailbox['id'], $msgId, $meta);
+                if ($deleted !== null) {
+                    $this->phone->remove($ctx, $deleted);
                     continue;
                 }
                 $wav = $this->findAudio($dir, $base);
@@ -496,6 +502,29 @@ final class VoicemailIngestService
         }
         if (count($orphans) === 1) {
             return $orphans[0];
+        }
+
+        return null;
+    }
+
+    /**
+     * A message that was deleted here while the phone still has its copy. It must not come back as new.
+     *
+     * @param array<string, mixed> $meta from the Asterisk .txt file
+     * @return array<string, mixed>|null
+     */
+    private function deletedMessage(TenantContext $ctx, string $mailboxId, string $msgId, array $meta): ?array
+    {
+        foreach ($this->factory->tenant('vm_messages', $ctx)->where(['mailbox_id' => $mailboxId]) as $row) {
+            if (($row['deleted_at'] ?? null) === null || $row['deleted_at'] === '') {
+                continue;
+            }
+            $stored = (string) ($row['asterisk_msg'] ?? '');
+            $byFile = $stored !== '' && preg_match('/^msg\d+$/', $stored) === 1;
+            $sentAt = (int) ($meta['origtime'] ?? 0);
+            if (($msgId !== '' && $stored === $msgId) || ($byFile && $sentAt > 0 && strtotime((string) $row['received_at'] . ' UTC') === $sentAt)) {
+                return $row;
+            }
         }
 
         return null;

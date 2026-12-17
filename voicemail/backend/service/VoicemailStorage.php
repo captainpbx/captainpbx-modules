@@ -210,6 +210,39 @@ final class VoicemailStorage
     }
 
     /**
+     * Where one message is on the phone now. The person may have moved it there.
+     * A bare file name is only trusted with the right time: Asterisk reuses file names.
+     *
+     * @return array{folder: string, base: string, msg_id: string}|null
+     */
+    public function findAsteriskMessage(string $tenantSlug, string $number, string $token, int $receivedAt): ?array
+    {
+        $root = $this->asteriskSpoolMailbox($tenantSlug, $number);
+        $isFile = preg_match('/^msg\d+$/', $token) === 1;
+        foreach ([...array_values(self::ASTERISK_FOLDERS), 'Urgent'] as $folder) {
+            foreach (@glob($root . '/' . $folder . '/msg*.txt') ?: [] as $txt) {
+                $base = basename($txt, '.txt');
+                $text = (string) @file_get_contents($txt);
+                $id = preg_match('/^msg_id\s*=\s*(\S+)/mi', $text, $m) === 1 ? $m[1] : '';
+                $time = preg_match('/^origtime\s*=\s*(\d+)/mi', $text, $m) === 1 ? (int) $m[1] : 0;
+                if ($isFile ? ($base === $token && $time > 0 && $time === $receivedAt) : ($token !== '' && $id === $token)) {
+                    return ['folder' => $folder, 'base' => $base, 'msg_id' => $id];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Fallback without the phone system. Works only where PHP may write to the spool. */
+    public function unlinkAsteriskMessage(string $tenantSlug, string $number, string $folder, string $base): void
+    {
+        foreach (@glob($this->asteriskSpoolMailbox($tenantSlug, $number) . '/' . $folder . '/' . $base . '.*') ?: [] as $file) {
+            @unlink($file);
+        }
+    }
+
+    /**
      * @return list<string>
      */
     private function asteriskMessageFiles(string $dir, string $token): array

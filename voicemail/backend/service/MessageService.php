@@ -33,6 +33,7 @@ final class MessageService
         private readonly VoicemailStorage $storage,
         private readonly TenantLookup $tenants,
         private readonly AmiClient $ami,
+        private readonly PhoneMailbox $phone,
         private readonly Connection $connection,
     ) {
     }
@@ -373,6 +374,8 @@ final class MessageService
                 'bytes_used' => $used,
             ]);
         }
+        // When this does not work now, the purge job tries again.
+        $this->phone->remove($ctx, $row);
     }
 
     /**
@@ -380,9 +383,15 @@ final class MessageService
      */
     public function deleteMany(array $ids): int
     {
-        return $this->eachId($ids, function (string $id): void {
-            $this->delete($id);
+        $n = 0;
+        // One phone system login for all of them.
+        $this->ami->runBatch(function () use ($ids, &$n): void {
+            $n = $this->eachId($ids, function (string $id): void {
+                $this->delete($id);
+            });
         });
+
+        return $n;
     }
 
     /**

@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace CaptainPbx\Modules\Voicemail\Tests;
 
 use CaptainPbx\CaptainCore\Config\ConfigurationManager;
+use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
+use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
+use CaptainPbx\Modules\Voicemail\Jobs\PurgeJobHandler;
+use CaptainPbx\Modules\Voicemail\Service\VoicemailIngestService;
+use CaptainPbx\Modules\Voicemail\Service\VoicemailStorage;
 use CaptainPbx\Tests\Support\ApiTestCase;
 use CaptainPbx\CaptainCore\Events\EventManager;
 use CaptainPbx\CaptainCore\Events\MemoryAmiEventBus;
@@ -563,6 +568,82 @@ final class VoicemailHttpTest extends ApiTestCase
         ));
         self::assertNotEmpty($fanouts);
         self::assertSame((string) $ext['extension']['id'], (string) ($fanouts[0]['extension_id'] ?? ''));
+    }
+
+    public function testADeletedMessageLeavesThePhoneAndDoesNotComeBack(): void
+    {
+        $spool = sys_get_temp_dir() . '/captain-vm-del-' . getmypid();
+        $box = $spool . '/voicemail/vm-del-spool/106';
+        mkdir($box . '/INBOX', 0700, true);
+        mkdir($box . '/Family', 0700, true);
+        $at = time() - 60;
+        $put = static function (string $dir, string $base, int $time, string $id) use ($box, $at): void {
+            file_put_contents("$box/$dir/$base.txt", "callerid=\"Ann\" <555>\nduration=" . (3 + $time - $at) . "\norigtime=$time\n" . ($id === '' ? '' : "msg_id=$id\n"));
+            file_put_contents("$box/$dir/$base.wav", 'RIFFWAVE');
+        };
+        $put('INBOX', 'msg0000', $at, $at . '-00000001');
+        $put('INBOX', 'msg0001', $at + 5, $at . '-00000002');
+        putenv('CAPTAIN_ASTERISK_SPOOL=' . $spool);
+        $_ENV['CAPTAIN_ASTERISK_SPOOL'] = $spool;
+
+        $this->createPlatformAdmin();
+        $csrf = (string) $this->login('admin', 'correct-horse-battery')['csrf'];
+        $t = $this->api('POST', '/api/v1/tenants', ['name' => 'DelSpool', 'slug' => 'del-spool'], [], $csrf);
+        $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => $t['tenant']['id']], [], (string) $t['csrf']);
+        $csrf = json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
+        $ext = $this->api('POST', '/api/v1/extensions', ['number' => '106', 'display_name' => 'Del 106', 'vm_enabled' => true], [], $csrf);
+        $csrf = (string) $ext['csrf'];
+        $this->api('POST', '/api/v1/voicemail/mailboxes', ['extension_id' => $ext['extension']['id']], [], $csrf);
+        $csrf = json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
+        $scan = static fn (): array => static::getContainer()->get(VoicemailIngestService::class)->scanMailbox((string) $t['tenant']['id'], '106');
+        $ctx = TenantContext::forTenant((string) $t['tenant']['id']);
+        $rows = static fn (): array => static::getContainer()->get(RecordsFactory::class)->tenant('vm_messages', $ctx)->all();
+        self::assertSame(2, $scan()['ingested']);
+
+        // The person filed it under Family on the phone. Deleting finds it there and leaves the other one alone.
+        foreach (['txt', 'wav'] as $x) {
+            rename("$box/INBOX/msg0000.$x", "$box/Family/msg0000.$x");
+        }
+        $first = array_values(array_filter($rows(), static fn (array $r): bool => $r['asterisk_msg'] === $at . '-00000001'))[0];
+        $this->api('DELETE', '/api/v1/voicemail/messages/' . $first['id'], [], [], $csrf);
+        self::assertResponseIsSuccessful();
+        self::assertFileDoesNotExist($box . '/Family/msg0000.txt');
+        self::assertFileExists($box . '/INBOX/msg0001.wav');
+        self::assertSame(0, $scan()['ingested']);
+
+        // The phone system was away during the delete: the copy goes at the next check, not into the inbox.
+        $put('INBOX', 'msg0000', $at, $at . '-00000001');
+        self::assertSame(0, $scan()['ingested']);
+        self::assertFileDoesNotExist($box . '/INBOX/msg0000.txt');
+
+        // A new message that gets the freed file name is a new message.
+        $put('INBOX', 'msg0000', $at + 30, $at . '-00000003');
+        self::assertSame(1, $scan()['ingested']);
+
+        // While the phone still has a copy, the purge keeps the row; afterwards it goes.
+        $put('Family', 'msg0000', $at, $at . '-00000001');
+        static::getContainer()->get(RecordsFactory::class)->tenant('vm_messages', $ctx)->update((string) $first['id'], ['deleted_at' => gmdate('Y-m-d H:i:s', time() - 7200)]);
+        $purge = static::getContainer()->get(PurgeJobHandler::class);
+        if (function_exists('posix_geteuid') && posix_geteuid() !== 0) {
+            chmod($box . '/Family', 0500);
+            self::assertSame('purged=0', $purge->handle('r', 'platform'));
+            chmod($box . '/Family', 0700);
+        }
+        self::assertSame('purged=1', $purge->handle('r', 'platform'));
+        self::assertFileDoesNotExist($box . '/Family/msg0000.txt');
+        self::assertCount(2, $rows());
+    }
+
+    public function testAFileNameAloneNeverDeletesANewerMessage(): void
+    {
+        $spool = sys_get_temp_dir() . '/captain-vm-name-' . getmypid();
+        mkdir($spool . '/voicemail/vm-x/1/INBOX', 0700, true);
+        file_put_contents($spool . '/voicemail/vm-x/1/INBOX/msg0000.txt', "origtime=1000\nmsg_id=1000-1\n");
+        putenv('CAPTAIN_ASTERISK_SPOOL=' . $spool);
+        $storage = static::getContainer()->get(VoicemailStorage::class);
+        self::assertNull($storage->findAsteriskMessage('x', '1', 'msg0000', 900));
+        self::assertSame(['folder' => 'INBOX', 'base' => 'msg0000', 'msg_id' => '1000-1'], $storage->findAsteriskMessage('x', '1', 'msg0000', 1000));
+        self::assertNull($storage->findAsteriskMessage('x', '1', '', 1000));
     }
 
     public function testApplyWritesVoicemailCaptainFromMailboxSettings(): void

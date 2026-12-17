@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\Voicemail\Jobs;
 
+use CaptainPbx\Modules\Voicemail\Service\PhoneMailbox;
 use CaptainPbx\Modules\Voicemail\Service\VoicemailStorage;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
@@ -16,6 +17,7 @@ final class PurgeJobHandler implements JobHandler
         private readonly RecordsFactory $factory,
         private readonly TenantLookup $tenants,
         private readonly VoicemailStorage $storage,
+        private readonly PhoneMailbox $phone,
     ) {
     }
 
@@ -45,6 +47,9 @@ final class PurgeJobHandler implements JobHandler
                     }
                 } catch (\Throwable) {
                     // continue delete row
+                }
+                if (!$this->phone->remove($ctx, $row)) {
+                    continue; // the row keeps the message from coming back; try again next hour
                 }
                 $this->factory->tenant('vm_messages', $ctx)->delete((string) $row['id']);
                 ++$purged;
