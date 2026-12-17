@@ -40,11 +40,11 @@ function Board({ view }: { view: 'ops' | 'wall' | 'me' }) {
   const [error, setError] = useState('');
   const [extensionId, setExtensionId] = useState<string | null>(null);
   const [reasons, setReasons] = useState<{ code: string; label: string }[]>([
-    { code: 'break', label: 'Break' },
-    { code: 'lunch', label: 'Lunch' },
-    { code: 'meeting', label: 'Meeting' },
-    { code: 'after_call', label: 'After call' },
-    { code: 'other', label: 'Other' },
+    { code: 'break', label: t('label.break') },
+    { code: 'lunch', label: t('label.lunch') },
+    { code: 'meeting', label: t('label.meeting') },
+    { code: 'after_call', label: t('label.after_call') },
+    { code: 'other', label: t('label.other') },
   ]);
   const [pending, setPending] = useState<{ queueId: string; member: Member } | null>(null);
 

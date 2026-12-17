@@ -63,7 +63,7 @@ export function PortalConferencePage() {
               <div key={m.channel} className="conf-member">
                 <div className="conf-member__meta">
                   <strong>{m.caller_name || m.caller_number || m.channel}</strong>
-                  <small>{m.caller_number}{m.muted ? ' · muted' : ''}{m.talking ? ' · talking' : ''}</small>
+                  <small>{m.caller_number}{m.muted ? t('text.muted') : ''}{m.talking ? t('text.talking') : ''}</small>
                 </div>
                 {r.can_manage ? (
                   <div className="ax-row-actions">

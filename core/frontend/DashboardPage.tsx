@@ -79,22 +79,22 @@ export function DashboardPage() {
         <>
           <div className="ops-stats">
             <article>
-              <span>Calls today</span>
+              <span>{t('dash.callsToday')}</span>
               <strong>{cdr?.calls ?? 0}</strong>
               <small>{cdr?.answered ?? 0} answered · {cdr?.day ?? ''}</small>
             </article>
             <article>
-              <span>Extensions</span>
+              <span>{t('dash.extensions')}</span>
               <strong>{data.telephony?.extensions ?? 0}</strong>
               <small>{data.telephony?.registered ?? 0} registered</small>
             </article>
             <article>
-              <span>Disk</span>
+              <span>{t('dash.disk')}</span>
               <strong>{resources?.disk_used_pct != null ? `${resources.disk_used_pct}%` : '—'}</strong>
-              <small>used on /</small>
+              <small>{t('text.used_on')}</small>
             </article>
             <article>
-              <span>Memory</span>
+              <span>{t('dash.memory')}</span>
               <strong>{resources?.mem_used_pct != null ? `${resources.mem_used_pct}%` : '—'}</strong>
               <small>used</small>
             </article>
@@ -102,8 +102,8 @@ export function DashboardPage() {
 
           <div className="ops-grid">
             <div className="ops-card">
-              <h2>Services</h2>
-              <p className="ops-hint">Connectivity that blocks or degrades calls.</p>
+              <h2>{t('dash.services')}</h2>
+              <p className="ops-hint">{t('dash.servicesHint')}</p>
               <ul className="ops-status-list">
                 {(data.services ?? []).map((s) => (
                   <li key={s.id} className={statusClass(s.status)}>
@@ -116,8 +116,8 @@ export function DashboardPage() {
             </div>
 
             <div className="ops-card">
-              <h2>Processes</h2>
-              <p className="ops-hint">Host process presence (best-effort).</p>
+              <h2>{t('dash.processes')}</h2>
+              <p className="ops-hint">{t('dash.processesHint')}</p>
               <ul className="ops-status-list">
                 {(data.processes ?? []).map((p) => (
                   <li key={p.id} className={statusClass(p.status)}>
@@ -130,10 +130,10 @@ export function DashboardPage() {
             </div>
 
             <div className="ops-card ops-card-wide">
-              <h2>Alerts & warnings</h2>
-              <p className="ops-hint">Actionable items only — health probes plus notification center.</p>
+              <h2>{t('text.alerts_warnings')}</h2>
+              <p className="ops-hint">{t('text.actionable_items_only_health_probes_plus_not')}</p>
               {(data.warnings ?? []).length === 0 && (data.alerts ?? []).length === 0 ? (
-                <p className="ops-empty">No active warnings.</p>
+                <p className="ops-empty">{t('text.no_active_warnings')}</p>
               ) : (
                 <ul className="ops-alert-list">
                   {(data.warnings ?? []).map((w, i) => (

@@ -138,7 +138,7 @@ function MemberPicker({
     <div className="rg-picker">
       <div className="rg-picker-pane">
         <div className="rg-picker-head">
-          <span>Available</span>
+          <span>{t('text.available')}</span>
           <span className="rg-picker-count">{availableTotal}</span>
         </div>
         <input
@@ -152,7 +152,7 @@ function MemberPicker({
         <ul className="rg-picker-list">
           {available.length === 0 ? (
             <li className="rg-picker-empty">
-              {query.trim() ? 'No matches — try another search.' : 'All extensions are selected.'}
+              {query.trim() ? t('text.no_matches_try_another_search') : t('text.all_extensions_are_selected')}
             </li>
           ) : (
             available.map((ext) => (
@@ -162,7 +162,7 @@ function MemberPicker({
                     <strong>{ext.number}</strong>
                     <span>{ext.display_name}</span>
                   </span>
-                  <span className="rg-picker-action">Add</span>
+                  <span className="rg-picker-action">{t('text.add')}</span>
                 </button>
               </li>
             ))
@@ -174,18 +174,18 @@ function MemberPicker({
       </div>
       <div className="rg-picker-pane">
         <div className="rg-picker-head">
-          <span>Members (hunt order)</span>
+          <span>{t('text.members_hunt_order')}</span>
           <span className="rg-picker-count">{memberIds.length}</span>
         </div>
         <ul className="rg-picker-list rg-picker-selected">
           {memberIds.length === 0 ? (
-            <li className="rg-picker-empty">Add extensions from the left. Order is used for hunt strategies.</li>
+            <li className="rg-picker-empty">{t('text.add_extensions_from_the_left_order_is_used_f')}</li>
           ) : (
             memberIds.map((id, idx) => {
               const ext = byId.get(id);
               return (
                 <li key={id} className="is-on">
-                  <Badge tone="muted">{idx + 1}</Badge>
+                  <Badge>{idx + 1}</Badge>
                   <span className="rg-picker-ext">
                     <strong>{ext?.number ?? '—'}</strong>
                     <span>{ext?.display_name ?? id}</span>
@@ -350,7 +350,7 @@ export function RinggroupsPage() {
       if (!res.ok) {
         throw new Error(String(res.data.error ?? res.data.message ?? 'save_failed'));
       }
-      toast.push(edit ? 'Ring group updated' : 'Ring group created');
+      toast.push(edit ? t('msg.ring_group_updated') : t('msg.ring_group_created'));
       setEdit(undefined);
       await reload();
     } catch (err) {
@@ -359,7 +359,7 @@ export function RinggroupsPage() {
   }
 
   async function remove(row: Ringgroup): Promise<void> {
-    if (!(await askFirst(`Delete “${row.name}”?`))) return;
+    if (!(await askFirst(t('msg.delete', { name: String(row.name) })))) return;
     const res = await api('DELETE', `/api/v1/ringgroups/${row.id}`);
     if (!res.ok) {
       setError(String(res.data.error ?? 'delete_failed'));
@@ -383,8 +383,8 @@ export function RinggroupsPage() {
       : [
           {
             id: 'ringall',
-            label: 'Ring all',
-            help: 'Rings every member at the same time until someone answers or ring time runs out. Choose this when anyone in the group can take the call and you want the fastest answer.',
+            label: t('label.ring_all'),
+            help: t('help.rings_every_member_at_the_same_time_until_so'),
           },
         ];
   const recordingOptions =
@@ -393,18 +393,18 @@ export function RinggroupsPage() {
       : [
           {
             id: 'never',
-            label: 'Never',
-            help: 'This ring group does not start a recording. Someone can still start one later if their extension allows it. Choose this when the group should not record by default.',
+            label: t('label.never'),
+            help: t('help.this_ring_group_does_not_start_a_recording_s'),
           },
           {
             id: 'ondemand',
-            label: 'On demand',
-            help: 'This ring group does not record automatically. Someone on the call can start recording with the recording feature code when policy allows. Choose this when recording should be optional.',
+            label: t('label.on_demand'),
+            help: t('help.this_ring_group_does_not_record_automaticall'),
           },
           {
             id: 'always',
-            label: 'Always',
-            help: 'Records the call as soon as it enters this ring group (both sides after answer). Choose this when every call to the group should be kept.',
+            label: t('label.always'),
+            help: t('help.records_the_call_as_soon_as_it_enters_this_r'),
           },
         ];
 
@@ -419,17 +419,17 @@ export function RinggroupsPage() {
     >
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {extensions.length === 0 ? (
-        <EmptyState title={t('page.title_2')} body="Ring groups need at least one extension in this tenant." />
+        <EmptyState title={t('page.title_2')} body={t('body.ring_groups_need_at_least_one_extension_in_this_')} />
       ) : rows.length === 0 ? (
-        <EmptyState title={t('page.title_3')} body="Create a group number that rings multiple extensions." />
+        <EmptyState title={t('page.title_3')} body={t('body.create_a_group_number_that_rings_multiple_extens')} />
       ) : (
         <Table
           columns={[
-            { key: 'name', header: 'Name' },
-            { key: 'ext', header: 'Number' },
-            { key: 'strategy', header: 'Strategy' },
-            { key: 'members', header: 'Members' },
-            { key: 'dest', header: 'No answer' },
+            { key: 'name', header: t('label.name') },
+            { key: 'ext', header: t('header.number') },
+            { key: 'strategy', header: t('header.strategy') },
+            { key: 'members', header: t('label.members') },
+            { key: 'dest', header: t('header.no_answer') },
             { key: 'actions', header: '', className: 'is-end' },
           ]}
           rows={rows.map((r) => ({
@@ -437,7 +437,7 @@ export function RinggroupsPage() {
             name: (
               <>
                 <CellTitle>{r.name}</CellTitle>
-                {!r.enabled ? <CellSub>Disabled</CellSub> : null}
+                {!r.enabled ? <CellSub>{t('text.disabled')}</CellSub> : null}
               </>
             ),
             ext: r.extension,
@@ -447,10 +447,10 @@ export function RinggroupsPage() {
             actions: (
               <div className="ax-row-actions">
                 <Button type="button" variant="ghost" onClick={() => openEdit(r)}>
-                  Edit
+                  {t('text.edit')}
                 </Button>
                 <Button type="button" variant="danger" onClick={() => void remove(r)}>
-                  Delete
+                  {t('text.delete')}
                 </Button>
               </div>
             ),
@@ -460,7 +460,7 @@ export function RinggroupsPage() {
 
       {edit !== undefined ? (
         <Modal
-          title={edit ? 'Edit ring group' : 'Add ring group'}
+          title={edit ? t('title.edit_ring_group') : t('action.add_ring_group')}
           size="lg"
           onClose={() => setEdit(undefined)}
         >
@@ -523,7 +523,7 @@ export function RinggroupsPage() {
                 <input
                   value={form.cid_prefix}
                   onChange={(e) => setForm({ ...form, cid_prefix: e.target.value })}
-                  placeholder="Sales:"
+                  placeholder={t('placeholder.sales')}
                 />
               </Field>
 
@@ -549,7 +549,7 @@ export function RinggroupsPage() {
                   value={form.moh_class_id}
                   onChange={(e) => setForm({ ...form, moh_class_id: e.target.value })}
                 >
-                  <option value="">Default ringback</option>
+                  <option value="">{t('text.default_ringback')}</option>
                   {mohClasses.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -567,7 +567,7 @@ export function RinggroupsPage() {
                   value={form.announcement_prompt_id}
                   onChange={(e) => setForm({ ...form, announcement_prompt_id: e.target.value })}
                 >
-                  <option value="">None</option>
+                  <option value="">{t('text.none')}</option>
                   {prompts.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -636,9 +636,9 @@ export function RinggroupsPage() {
             </Fields>
             <div className="ax-form-foot">
               <Button type="button" variant="ghost" onClick={() => setEdit(undefined)}>
-                Cancel
+                {t('text.cancel')}
               </Button>
-              <Button type="submit" disabled={form.member_ids.length === 0}>{t('action.save')}</Button>
+              <Button variant="primary" type="submit" disabled={form.member_ids.length === 0}>{t('action.save')}</Button>
             </div>
           </form>
         </Modal>

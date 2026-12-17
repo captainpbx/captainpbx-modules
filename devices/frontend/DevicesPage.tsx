@@ -35,7 +35,7 @@ export function DevicesPage() {
       const devices = await api('GET', '/api/v1/devices');
       const exts = await api('GET', '/api/v1/extensions');
       if (!devices.ok || !exts.ok) {
-        setError(devices.status === 409 || exts.status === 409 ? 'Select a tenant first' : 'Unable to load devices');
+        setError(devices.status === 409 || exts.status === 409 ? t('msg.select_a_tenant_first') : t('msg.unable_to_load_devices'));
         return;
       }
       setError(null);
@@ -62,7 +62,7 @@ export function DevicesPage() {
       label: label || type,
     });
     if (!res.ok) {
-      setError('Could not create device');
+      setError(t('msg.could_not_create_device'));
       return;
     }
     const device = res.data.device as DeviceRow | undefined;
@@ -99,10 +99,10 @@ export function DevicesPage() {
         <label>
           Type
           <select value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="desk_phone">Desk phone</option>
-            <option value="softphone">Softphone</option>
-            <option value="webrtc">WebRTC</option>
-            <option value="mobile">Mobile</option>
+            <option value="desk_phone">{t('text.desk_phone')}</option>
+            <option value="softphone">{t('text.softphone')}</option>
+            <option value="webrtc">{t('text.webrtc')}</option>
+            <option value="mobile">{t('text.mobile')}</option>
           </select>
         </label>
         <label>
@@ -114,10 +114,10 @@ export function DevicesPage() {
       <Table>
         <thead>
           <tr>
-            <th>Endpoint</th>
-            <th>Type</th>
-            <th>Label</th>
-            <th>Registered</th>
+            <th>{t('text.endpoint')}</th>
+            <th>{t('text.type')}</th>
+            <th>{t('text.label')}</th>
+            <th>{t('text.registered')}</th>
           </tr>
         </thead>
         <tbody>

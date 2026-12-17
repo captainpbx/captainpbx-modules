@@ -143,11 +143,12 @@ const BuilderChromeContext = createContext<BuilderChrome>({
 });
 
 function StepKindMenu({ onPick }: { onPick: (kind: IvrNodeKind, destType?: string) => void }) {
+  const t = useT('ivr');
   const { catalog } = useContext(BuilderChromeContext);
   const hasAgents = (catalog.find((row) => row.type === 'ai_agent')?.targets.length ?? 0) > 0;
   return (
     <div className="ivr-add-menu nodrag nopan nowheel" role="menu" onClick={(event) => event.stopPropagation()}>
-      <p className="ivr-add-menu__title">What happens next?</p>
+      <p className="ivr-add-menu__title">{t('text.what_happens_next')}</p>
       {ADD_NEXT_KINDS.filter((item) => item.kind !== 'ai' || hasAgents).map((item) => (
         <button
           key={`${item.kind}:${item.destType ?? ''}`}
@@ -315,17 +316,17 @@ function IvrFlowNode({ id, data, selected }: NodeProps<Node<FlowNodeData>>) {
     <div
       className={`ivr-node ivr-node--${data.kind}${selected ? ' is-selected' : ''}${terminal ? ' is-terminal' : ''}${data.isEntry ? ' is-entry' : ''}${chrome.linking?.nodeId === id ? ' is-linking' : ''}${chrome.linking && chrome.linking.nodeId !== id ? ' is-link-target' : ''}`}
     >
-      <Handle type="target" position={Position.Left} id="in" className="ivr-handle ivr-handle--in" title="Incoming" />
+      <Handle type="target" position={Position.Left} id="in" className="ivr-handle ivr-handle--in" title={t('title.incoming')} />
       <div className="ivr-node__main">
       <div className="ivr-node__chrome">
         <span className={`ivr-node__badge ivr-node__badge--${badgeKind}`}>{badgeLabel}</span>
-        {data.isEntry ? <span className="ivr-node__start">Start</span> : null}
+        {data.isEntry ? <span className="ivr-node__start">{t('text.start')}</span> : null}
       </div>
       <div className="ivr-node__title">{data.label}</div>
       <div className="ivr-node__body">
         {data.kind === 'menu' ? (
           <>
-            <div className="ivr-node__digits" aria-label="Menu keys">
+            <div className="ivr-node__digits" aria-label={t('aria_label.menu_keys')}>
               {digits.map((key) => (
                 <span key={key} className={`ivr-node__digit${targetLabel(key) ? ' is-set' : ' is-miss'}`}>
                   {key}
@@ -333,40 +334,40 @@ function IvrFlowNode({ id, data, selected }: NodeProps<Node<FlowNodeData>>) {
               ))}
             </div>
             <div className={`ivr-node__status${ready ? ' is-ready' : ''}`}>
-              {ready ? 'All paths set' : `${setCount} of ${needCount} paths set`}
+              {ready ? t('text.all_paths_set') : t('text.of_paths_set', { setCount: String(setCount), needCount: String(needCount) })}
             </div>
           </>
         ) : null}
         {data.kind === 'destination' ? (
           <span className={destName || (destType && destType !== 'hangup') ? 'is-set' : 'is-empty'}>
-            {destName ?? (preset ? preset.empty : destType ? destType.replace(/_/g, ' ') : 'Choose where to send the call')}
+            {destName ?? (preset ? preset.empty : destType ? destType.replace(/_/g, ' ') : t('text.choose_where_to_send_the_call'))}
           </span>
         ) : null}
         {data.kind === 'announcement' ? (
           <span className={data.config.announcement_id ? 'is-set' : 'is-empty'}>
-            {data.config.announcement_id ? 'Announcement ready' : 'Pick an announcement'}
+            {data.config.announcement_id ? t('text.announcement_ready') : t('text.pick_an_announcement')}
           </span>
         ) : null}
         {data.kind === 'moh' ? (
           <span className={targetLabel('next') ? 'is-set' : 'is-empty'}>
-            {data.config.moh_class_id ? 'Music set' : 'Pick music'}
-            {targetLabel('next') ? ` → ${targetLabel('next')}` : ' → next…'}
+            {data.config.moh_class_id ? t('text.music_set') : t('text.pick_music')}
+            {targetLabel('next') ? ` → ${targetLabel('next')}` : t('text.next')}
           </span>
         ) : null}
         {data.kind === 'play' ? (
           <span className={targetLabel('next') ? 'is-set' : 'is-empty'}>
-            {targetLabel('next') ? `Then → ${targetLabel('next')}` : 'Then → choose next'}
+            {targetLabel('next') ? t('text.then', { next: String(targetLabel('next')) }) : t('text.then_choose_next')}
           </span>
         ) : null}
         {data.kind === 'ai' ? (
           <>
-            <span className={destName ? 'is-set' : 'is-empty'}>{destName ?? 'Choose a voice agent'}</span>
+            <span className={destName ? 'is-set' : 'is-empty'}>{destName ?? t('option.choose_a_voice_agent')}</span>
             <div className="ivr-node__status is-ready">
               {targetLabel('else') ? `${t('ai.cannot_help')} → ${targetLabel('else')}` : t('ai.own_fallback')}
             </div>
           </>
         ) : null}
-        {data.kind === 'hangup' ? <span className="is-set">Ends the call</span> : null}
+        {data.kind === 'hangup' ? <span className="is-set">{t('text.ends_the_call')}</span> : null}
       </div>
       </div>
       {!terminal ? (
@@ -396,7 +397,7 @@ function IvrFlowNode({ id, data, selected }: NodeProps<Node<FlowNodeData>>) {
                   <button
                     type="button"
                     className="ivr-node__plus nodrag nopan"
-                    title="Add the next step"
+                    title={t('title.add_the_next_step')}
                     onClick={(event) => {
                       event.stopPropagation();
                       chrome.setLinking(null);
@@ -460,22 +461,22 @@ function CanvasPanels({ empty, onTidy }: { empty: boolean; onTidy: () => void })
       <Background gap={28} size={1} color="var(--captain-color-line)" />
       {empty ? (
         <Panel position="top-center" className="ivr-empty-guide">
-          <strong>Start your call flow</strong>
+          <strong>{t('text.start_your_call_flow')}</strong>
           <p>
-            Click or drag <em>Main menu</em> from the left onto this board.
+            Click or drag <em>{t('text.main_menu')}</em> from the left onto this board.
           </p>
-          <p className="ivr-empty-guide__sub">Then tap + on a path to add the next step. No precise dragging required.</p>
+          <p className="ivr-empty-guide__sub">{t('text.then_tap_on_a_path_to_add_the_next_step_no_p')}</p>
         </Panel>
       ) : null}
       <Panel position="bottom-left" className="ivr-zoom">
-        <button type="button" className="ivr-zoom__btn ax-view-ok" onClick={() => zoomIn({ duration: 160 })} title="Zoom in">
+        <button type="button" className="ivr-zoom__btn ax-view-ok" onClick={() => zoomIn({ duration: 160 })} title={t('title.zoom_in')}>
           +
         </button>
-        <button type="button" className="ivr-zoom__btn ax-view-ok" onClick={() => zoomOut({ duration: 160 })} title="Zoom out">
+        <button type="button" className="ivr-zoom__btn ax-view-ok" onClick={() => zoomOut({ duration: 160 })} title={t('title.zoom_out')}>
           −
         </button>
-        <button type="button" className="ivr-zoom__btn ax-view-ok" onClick={() => fitView({ padding: 0.2, duration: 200 })} title="Fit">
-          Fit
+        <button type="button" className="ivr-zoom__btn ax-view-ok" onClick={() => fitView({ padding: 0.2, duration: 200 })} title={t('title.fit')}>
+          {t('title.fit')}
         </button>
         {empty ? null : (
           <button type="button" className="ivr-zoom__btn" onClick={onTidy} title={t('action.tidy_help')}>
@@ -509,6 +510,7 @@ type PathRowProps = {
 };
 
 function PathRow({ match, value, options, onChange, onAdd, onClear, onJump }: PathRowProps) {
+  const t = useT('ivr');
   const [picking, setPicking] = useState(false);
   const set = value !== '';
   return (
@@ -523,7 +525,7 @@ function PathRow({ match, value, options, onChange, onAdd, onClear, onJump }: Pa
           value={value}
           onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}
         >
-          <option value="">Choose next step…</option>
+          <option value="">{t('text.choose_next_step')}</option>
           {options.map((node) => (
             <option key={node.id} value={node.id}>
               {node.data.label}
@@ -536,15 +538,15 @@ function PathRow({ match, value, options, onChange, onAdd, onClear, onJump }: Pa
             className="ivr-path__btn ivr-path__btn--primary"
             onClick={() => setPicking((open) => !open)}
           >
-            + New step
+            {t('text.new_step')}
           </button>
           {set ? (
             <>
               <button type="button" className="ivr-path__btn ax-view-ok" onClick={() => onJump?.(value)}>
-                Open
+                {t('text.open')}
               </button>
               <button type="button" className="ivr-path__btn" onClick={onClear}>
-                Clear
+                {t('text.clear')}
               </button>
             </>
           ) : null}
@@ -876,7 +878,7 @@ function BuilderInner({ graph, onChange }: Props) {
 
   /** Primary start action - menu node labeled Main menu, entry when canvas is empty. */
   function addMainMenu(): void {
-    addNode('menu', { label: 'Main menu', asEntry: nodes.length === 0, wireToSelected: nodes.length > 0 });
+    addNode('menu', { label: t('text.main_menu'), asEntry: nodes.length === 0, wireToSelected: nodes.length > 0 });
   }
 
   function onPaletteDragStart(
@@ -920,7 +922,7 @@ function BuilderInner({ graph, onChange }: Props) {
       wireToSelected: true,
       asEntry: asStart && nodes.length === 0,
       destType: destType || undefined,
-      label: asStart ? 'Main menu' : destPreset(destType ?? '')?.name,
+      label: asStart ? t('text.main_menu') : destPreset(destType ?? '')?.name,
     });
   }
 
@@ -1087,7 +1089,7 @@ function BuilderInner({ graph, onChange }: Props) {
     >
     <div className={`ivr-builder${linking ? ' is-connecting' : ''}${selected ? ' has-step' : ''}`}>
       <aside className="ivr-builder__palette">
-        <h3>Start</h3>
+        <h3>{t('text.start')}</h3>
         <button
           type="button"
           className="ivr-palette-item ivr-palette-item--start"
@@ -1095,10 +1097,10 @@ function BuilderInner({ graph, onChange }: Props) {
           onDragStart={(event) => onPaletteDragStart(event, 'menu', true)}
           onClick={() => onPaletteClick(() => addMainMenu())}
         >
-          <span className="ivr-palette-item__name">Main menu</span>
-          <span className="ivr-palette-item__hint">The first thing callers hear</span>
+          <span className="ivr-palette-item__name">{t('text.main_menu')}</span>
+          <span className="ivr-palette-item__hint">{t('text.the_first_thing_callers_hear')}</span>
         </button>
-        <h3>Send the call</h3>
+        <h3>{t('text.send_the_call')}</h3>
         {DEST_PRESETS.map((item) => (
           <button
             key={item.destType}
@@ -1123,7 +1125,7 @@ function BuilderInner({ graph, onChange }: Props) {
           onDragStart={(event) => onPaletteDragStart(event, 'destination')}
           onClick={() => onPaletteClick(() => addNode('destination', { wireToSelected: true }))}
         >
-          <span className="ivr-palette-item__name">Transfer</span>
+          <span className="ivr-palette-item__name">{t('report.kind.destination')}</span>
           <span className="ivr-palette-item__hint">{KIND_HINT.destination}</span>
         </button>
         <button
@@ -1136,7 +1138,7 @@ function BuilderInner({ graph, onChange }: Props) {
           <span className="ivr-palette-item__name">{KIND_LABEL.hangup}</span>
           <span className="ivr-palette-item__hint">{KIND_HINT.hangup}</span>
         </button>
-        <h3>More steps</h3>
+        <h3>{t('text.more_steps')}</h3>
         {[...(agents.length > 0 ? (['ai'] as IvrNodeKind[]) : []), ...MORE_STEP_KINDS].map((kind) => (
           <button
             key={kind}
@@ -1151,7 +1153,7 @@ function BuilderInner({ graph, onChange }: Props) {
           </button>
         ))}
         <p className="ivr-palette-hint">
-          Click a step to add it after the selected one, or drag it onto the board.
+          {t('text.click_a_step_to_add_it_after_the_selected_on')}
         </p>
       </aside>
 
@@ -1217,7 +1219,7 @@ function BuilderInner({ graph, onChange }: Props) {
             <div className={`ivr-props-hero ivr-props-hero--${selected.data.kind}`}>
               <div className="ivr-props-hero__kind">
                 Edit · {KIND_LABEL[selected.data.kind]}
-                {selected.data.isEntry ? ' · start' : ''}
+                {selected.data.isEntry ? t('text.start_2') : ''}
               </div>
               <h3>{selected.data.label}</h3>
               <p className="ivr-props-hero__hint">{KIND_HINT[selected.data.kind]}</p>
@@ -1244,17 +1246,17 @@ function BuilderInner({ graph, onChange }: Props) {
                   <header className="ivr-props-block__head">
                     <span className="ivr-props-block__num">1</span>
                     <div>
-                      <div className="ivr-props-block__title">What callers hear</div>
-                      <p className="ivr-props-block__hint">Menu prompt while waiting for a key.</p>
+                      <div className="ivr-props-block__title">{t('form.hear')}</div>
+                      <p className="ivr-props-block__hint">{t('text.menu_prompt_while_waiting_for_a_key')}</p>
                     </div>
                   </header>
                   <Fields>
-                    <Field name="menu_prompt" label="Menu prompt">
+                    <Field name="menu_prompt" label={t('label.menu_prompt')}>
                       <select
                         value={String(selected.data.config.prompt_id ?? selected.data.config.prompt ?? '')}
                         onChange={(e) => patchSelected({ config: { prompt_id: e.target.value || null } })}
                       >
-                        <option value="">Silence (placeholder)</option>
+                        <option value="">{t('text.silence_placeholder')}</option>
                         {promptOptions.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.name}
@@ -1262,7 +1264,7 @@ function BuilderInner({ graph, onChange }: Props) {
                         ))}
                       </select>
                     </Field>
-                    <Field name="label" label="Name on canvas">
+                    <Field name="label" label={t('label.name_on_canvas')}>
                       <input
                         value={selected.data.label}
                         onChange={(event) => patchSelected({ label: event.target.value })}
@@ -1275,8 +1277,8 @@ function BuilderInner({ graph, onChange }: Props) {
                   <header className="ivr-props-block__head">
                     <span className="ivr-props-block__num">2</span>
                     <div>
-                      <div className="ivr-props-block__title">Menu keys</div>
-                      <p className="ivr-props-block__hint">Turn keys on or off for this menu.</p>
+                      <div className="ivr-props-block__title">{t('aria_label.menu_keys')}</div>
+                      <p className="ivr-props-block__hint">{t('text.turn_keys_on_or_off_for_this_menu')}</p>
                     </div>
                   </header>
                   <div className="ivr-routes__chips">
@@ -1302,8 +1304,8 @@ function BuilderInner({ graph, onChange }: Props) {
                   <header className="ivr-props-block__head">
                     <span className="ivr-props-block__num">3</span>
                     <div>
-                      <div className="ivr-props-block__title">Where each key goes</div>
-                      <p className="ivr-props-block__hint">Pick an existing step or add a new one.</p>
+                      <div className="ivr-props-block__title">{t('form.keys')}</div>
+                      <p className="ivr-props-block__hint">{t('text.pick_an_existing_step_or_add_a_new_one')}</p>
                     </div>
                   </header>
                   {pathEditor(selectedDigits, 'Key presses', 'One destination per key.')}
@@ -1315,9 +1317,9 @@ function BuilderInner({ graph, onChange }: Props) {
                 </section>
 
                 <details className="ivr-more">
-                  <summary>Advanced (retries, recording…)</summary>
+                  <summary>{t('text.advanced_retries_recording')}</summary>
                   <Fields>
-                    <Field name="timeout_seconds" label="Wait for key (seconds)">
+                    <Field name="timeout_seconds" label={t('label.wait_for_key_seconds')}>
                       <input
                         type="number"
                         min={1}
@@ -1328,7 +1330,7 @@ function BuilderInner({ graph, onChange }: Props) {
                         }
                       />
                     </Field>
-                    <Field name="timeout_retries" label="Replay if no key (times)">
+                    <Field name="timeout_retries" label={t('label.replay_if_no_key_times')}>
                       <input
                         type="number"
                         min={0}
@@ -1339,14 +1341,14 @@ function BuilderInner({ graph, onChange }: Props) {
                         }
                       />
                     </Field>
-                    <Field name="timeout_prompt" label="Timeout message">
+                    <Field name="timeout_prompt" label={t('label.timeout_message')}>
                       <select
                         value={String(selected.data.config.timeout_prompt_id ?? '')}
                         onChange={(e) =>
                           patchSelected({ config: { timeout_prompt_id: e.target.value || null } })
                         }
                       >
-                        <option value="">None (replay menu)</option>
+                        <option value="">{t('text.none_replay_menu')}</option>
                         {promptOptions.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.name}
@@ -1354,7 +1356,7 @@ function BuilderInner({ graph, onChange }: Props) {
                         ))}
                       </select>
                     </Field>
-                    <Field name="invalid_retries" label="Replay if wrong key (times)">
+                    <Field name="invalid_retries" label={t('label.replay_if_wrong_key_times')}>
                       <input
                         type="number"
                         min={0}
@@ -1365,14 +1367,14 @@ function BuilderInner({ graph, onChange }: Props) {
                         }
                       />
                     </Field>
-                    <Field name="invalid_prompt" label="Wrong-key message">
+                    <Field name="invalid_prompt" label={t('label.wrong_key_message')}>
                       <select
                         value={String(selected.data.config.invalid_prompt_id ?? '')}
                         onChange={(e) =>
                           patchSelected({ config: { invalid_prompt_id: e.target.value || null } })
                         }
                       >
-                        <option value="">None (replay menu)</option>
+                        <option value="">{t('text.none_replay_menu')}</option>
                         {promptOptions.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.name}
@@ -1380,34 +1382,34 @@ function BuilderInner({ graph, onChange }: Props) {
                         ))}
                       </select>
                     </Field>
-                    <Field name="direct_dial" label="Allow dialing an extension">
+                    <Field name="direct_dial" label={t('label.allow_dialing_an_extension')}>
                       <Toggle
                         checked={Boolean(selected.data.config.direct_dial)}
                         onChange={(next) => patchSelected({ config: { direct_dial: next } })}
                       />
                     </Field>
-                    <Field name="record" label="Recording">
+                    <Field name="record" label={t('label.recording')}>
                       <select
                         value={String(selected.data.config.record ?? 'inherit')}
                         onChange={(event) => patchSelected({ config: { record: event.target.value } })}
                       >
-                        <option value="inherit">Same as inbound</option>
-                        <option value="yes">Always record</option>
-                        <option value="no">Never record</option>
-                        <option value="ondemand">On demand</option>
+                        <option value="inherit">{t('text.same_as_inbound')}</option>
+                        <option value="yes">{t('text.always_record')}</option>
+                        <option value="no">{t('text.never_record')}</option>
+                        <option value="ondemand">{t('form.record.ondemand')}</option>
                       </select>
                     </Field>
-                    <Field name="cid_prefix" label="Caller name prefix">
+                    <Field name="cid_prefix" label={t('form.cid_prefix')}>
                       <input
                         value={String(selected.data.config.cid_prefix ?? '')}
-                        placeholder="Optional"
+                        placeholder={t('placeholder.optional')}
                         onChange={(event) => patchSelected({ config: { cid_prefix: event.target.value } })}
                       />
                     </Field>
-                    <Field name="alert_info" label="Distinctive ring (Alert-Info)">
+                    <Field name="alert_info" label={t('label.distinctive_ring_alert_info')}>
                       <input
                         value={String(selected.data.config.alert_info ?? '')}
-                        placeholder="Optional"
+                        placeholder={t('placeholder.optional')}
                         onChange={(event) => patchSelected({ config: { alert_info: event.target.value } })}
                       />
                     </Field>
@@ -1418,7 +1420,7 @@ function BuilderInner({ graph, onChange }: Props) {
 
             {selected.data.kind !== 'menu' ? (
               <Fields>
-                <Field name="label" label="Name on canvas">
+                <Field name="label" label={t('label.name_on_canvas')}>
                   <input
                     value={selected.data.label}
                     onChange={(event) => patchSelected({ label: event.target.value })}
@@ -1433,17 +1435,17 @@ function BuilderInner({ graph, onChange }: Props) {
                   <header className="ivr-props-block__head">
                     <span className="ivr-props-block__num">1</span>
                     <div>
-                      <div className="ivr-props-block__title">Prompt</div>
-                      <p className="ivr-props-block__hint">Audio played once, then continue.</p>
+                      <div className="ivr-props-block__title">{t('text.prompt')}</div>
+                      <p className="ivr-props-block__hint">{t('text.audio_played_once_then_continue')}</p>
                     </div>
                   </header>
                   <Fields>
-                    <Field name="play_prompt" label="Prompt to play">
+                    <Field name="play_prompt" label={t('label.prompt_to_play')}>
                       <select
                         value={String(selected.data.config.prompt_id ?? selected.data.config.prompt ?? '')}
                         onChange={(e) => patchSelected({ config: { prompt_id: e.target.value || null } })}
                       >
-                        <option value="">Silence (placeholder)</option>
+                        <option value="">{t('text.silence_placeholder')}</option>
                         {promptOptions.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.name}
@@ -1462,17 +1464,17 @@ function BuilderInner({ graph, onChange }: Props) {
                 <header className="ivr-props-block__head">
                   <span className="ivr-props-block__num">1</span>
                   <div>
-                    <div className="ivr-props-block__title">Announcement</div>
-                    <p className="ivr-props-block__hint">Plays, then follows that announcement’s routing.</p>
+                    <div className="ivr-props-block__title">{t('report.kind.announcement')}</div>
+                    <p className="ivr-props-block__hint">{t('text.plays_then_follows_that_announcement_s_routi')}</p>
                   </div>
                 </header>
                 <Fields>
-                  <Field name="announcement" label="Announcement">
+                  <Field name="announcement" label={t('report.kind.announcement')}>
                     <select
                       value={String(selected.data.config.announcement_id ?? '')}
                       onChange={(e) => patchSelected({ config: { announcement_id: e.target.value || null } })}
                     >
-                      <option value="">Select announcement…</option>
+                      <option value="">{t('text.select_announcement')}</option>
                       {announcementOptions.map((row) => (
                         <option key={row.id} value={row.id}>
                           {row.name}
@@ -1482,12 +1484,12 @@ function BuilderInner({ graph, onChange }: Props) {
                   </Field>
                 </Fields>
                 <details className="ivr-more">
-                  <summary>More options</summary>
+                  <summary>{t('form.advanced')}</summary>
                   <Fields>
                     <Field
                       name="return_to_ivr"
-                      label="Return to this IVR after"
-                      help="Sets a return point so announcements that return can come back here."
+                      label={t('label.return_to_this_ivr_after')}
+                      help={t('help.sets_a_return_point_so_announcements_that_re')}
                     >
                       <Toggle
                         checked={Boolean(selected.data.config.return_to_ivr)}
@@ -1505,17 +1507,17 @@ function BuilderInner({ graph, onChange }: Props) {
                   <header className="ivr-props-block__head">
                     <span className="ivr-props-block__num">1</span>
                     <div>
-                      <div className="ivr-props-block__title">Hold music</div>
-                      <p className="ivr-props-block__hint">Class used while the call continues.</p>
+                      <div className="ivr-props-block__title">{t('form.moh')}</div>
+                      <p className="ivr-props-block__hint">{t('text.class_used_while_the_call_continues')}</p>
                     </div>
                   </header>
                   <Fields>
-                    <Field name="moh" label="Music class">
+                    <Field name="moh" label={t('label.music_class')}>
                       <select
                         value={String(selected.data.config.moh_class_id ?? '')}
                         onChange={(e) => patchSelected({ config: { moh_class_id: e.target.value || null } })}
                       >
-                        <option value="">Default</option>
+                        <option value="">{t('text.default')}</option>
                         {mohOptions.map((row) => (
                           <option key={row.id} value={row.id}>
                             {row.name}
@@ -1535,18 +1537,18 @@ function BuilderInner({ graph, onChange }: Props) {
                   <span className="ivr-props-block__num">1</span>
                   <div>
                     <div className="ivr-props-block__title">
-                      {destPreset(String(selected.data.config.destination_type ?? ''))?.name ?? 'Send the call'}
+                      {destPreset(String(selected.data.config.destination_type ?? ''))?.name ?? t('text.send_the_call')}
                     </div>
                     <p className="ivr-props-block__hint">
                       {destPreset(String(selected.data.config.destination_type ?? ''))?.hint ??
-                        'Extension, hangup, another IVR, and more.'}
+                        t('text.extension_hangup_another_ivr_and_more')}
                     </p>
                   </div>
                 </header>
                 <Fields>
                   <Field
                     name="destination"
-                    label={destPreset(String(selected.data.config.destination_type ?? ''))?.pick ?? 'Send the caller to'}
+                    label={destPreset(String(selected.data.config.destination_type ?? ''))?.pick ?? t('label.send_the_caller_to')}
                   >
                     <DestinationPicker
                       value={destinationValue}
@@ -1576,9 +1578,9 @@ function BuilderInner({ graph, onChange }: Props) {
                   </Field>
                 </Fields>
                 <details className="ivr-more">
-                  <summary>More options</summary>
+                  <summary>{t('form.advanced')}</summary>
                   <Fields>
-                    <Field name="return_to_ivr" label="Return to this IVR after">
+                    <Field name="return_to_ivr" label={t('label.return_to_this_ivr_after')}>
                       <Toggle
                         checked={Boolean(selected.data.config.return_to_ivr)}
                         onChange={(next) => patchSelected({ config: { return_to_ivr: next } })}
@@ -1595,8 +1597,8 @@ function BuilderInner({ graph, onChange }: Props) {
                   <header className="ivr-props-block__head">
                     <span className="ivr-props-block__num">1</span>
                     <div>
-                      <div className="ivr-props-block__title">Voice agent</div>
-                      <p className="ivr-props-block__hint">The agent talks with the caller and can transfer the call.</p>
+                      <div className="ivr-props-block__title">{t('report.kind.ai')}</div>
+                      <p className="ivr-props-block__hint">{t('text.the_agent_talks_with_the_caller_and_can_tran')}</p>
                     </div>
                   </header>
                   <Fields>
@@ -1628,7 +1630,7 @@ function BuilderInner({ graph, onChange }: Props) {
             ) : null}
 
             {selected.data.kind === 'hangup' ? (
-              <p className="ivr-props-note">This step ends the call. No further paths.</p>
+              <p className="ivr-props-note">{t('text.this_step_ends_the_call_no_further_paths')}</p>
             ) : null}
           </>
         ) : null}

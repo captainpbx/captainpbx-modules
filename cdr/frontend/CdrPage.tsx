@@ -516,7 +516,7 @@ export function CdrPage() {
             <span>
               {t('flow.call_id', { id: row.uniqueid || row.linkedid })}
               {row.orig_channel ? ` · ${row.orig_channel}` : ''}
-              {row.mos != null ? ` · MOS ${row.mos.toFixed(2)}` : ''}
+              {row.mos != null ? t('text.mos', { n: String(row.mos.toFixed(2)) }) : ''}
             </span>
           </div>
           {flowIvrUrl && flow.some((s) => s.kind === 'ivr') ? <a href={flowIvrUrl}>{t('flow.ivr_report')}</a> : null}

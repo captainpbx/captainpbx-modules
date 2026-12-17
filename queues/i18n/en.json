@@ -232,5 +232,6 @@
   "seats.full.body": "This organization can have {{max}} people with a supervisor desk. All of those seats are in use, so you cannot give another person the Supervisor or Supervisor + agent role until a seat is free.",
   "seats.full.next": "Change someone to Agent and save, or ask your platform administrator to raise this organization's supervisor desk limit.",
   "seats.option.locked": "No supervisor seats left. Change someone to Agent first, or ask your platform administrator to raise the limit.",
-  "delete_failed": "Unable to delete the queue."
+  "delete_failed": "Unable to delete the queue.",
+  "placeholder.sales": "Sales:"
 }

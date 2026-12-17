@@ -140,7 +140,7 @@ export function QueueSettingsForm({
         <Section title={t('group.display')} hint={t('group.display.hint')}>
           <Fields compact>
             <Field name="cid" label={t('field.cid')} help={t('field.cid.help')}>
-              <input value={form.cid_prefix} onChange={(e) => setForm({ ...form, cid_prefix: e.target.value })} placeholder="Sales:" />
+              <input value={form.cid_prefix} onChange={(e) => setForm({ ...form, cid_prefix: e.target.value })} placeholder={t('placeholder.sales')} />
             </Field>
             <Field name="weight" label={t('field.weight')} help={t('field.weight.help')}>
               <input type="number" min={0} max={10} value={form.weight} onChange={(e) => setForm({ ...form, weight: Number(e.target.value) })} />

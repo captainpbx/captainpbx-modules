@@ -318,8 +318,8 @@ export function LocationsPanel({ options, locations, onChanged }: { options: Opt
           department: l.department || '—',
           where: [l.building, l.floor].filter(Boolean).join(' · ') || '—',
           actions: can ? (
-            <span className="cc-inline">
-              <Button type="button" variant="secondary" onClick={() => setEditing({ ...l })}>
+            <span className="ax-row-actions">
+              <Button type="button" variant="ghost" onClick={() => setEditing({ ...l })}>
                 {t('action.edit')}
               </Button>
               <Button type="button" variant="danger" onClick={() => setDeleting(l)}>

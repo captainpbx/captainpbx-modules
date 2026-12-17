@@ -4,5 +4,16 @@
   "page.title": "Devices",
   "toast.apply_failed": "Apply failed",
   "toast.pjsip_applied": "PJSIP applied",
-  "toast.sip_endpoint_created": "SIP endpoint created"
+  "toast.sip_endpoint_created": "SIP endpoint created",
+  "msg.select_a_tenant_first": "Select a tenant first",
+  "msg.unable_to_load_devices": "Unable to load devices",
+  "msg.could_not_create_device": "Could not create device",
+  "text.desk_phone": "Desk phone",
+  "text.softphone": "Softphone",
+  "text.webrtc": "WebRTC",
+  "text.mobile": "Mobile",
+  "text.endpoint": "Endpoint",
+  "text.type": "Type",
+  "text.label": "Label",
+  "text.registered": "Registered"
 }

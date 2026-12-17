@@ -331,7 +331,7 @@ export function TrunksPage() {
   }
 
   async function remove(row: Row): Promise<void> {
-    if (!(await askFirst(`Delete trunk ${row.name}?`))) {
+    if (!(await askFirst(t('msg.delete_trunk', { name: String(row.name) })))) {
       return;
     }
     const res = await api('DELETE', `/api/v1/trunks/${row.id}`, {});
@@ -372,9 +372,9 @@ export function TrunksPage() {
                   <Fields compact>
                     {text('name', 'Name', 'Label shown in the trunks list and when picking this trunk on outbound routes.')}
                     {select('direction', 'Direction', 'Both allows inbound and outbound. Use inbound-only or outbound-only to restrict the peer.', [
-                      { value: 'both', label: 'Both' },
-                      { value: 'inbound', label: 'Inbound only' },
-                      { value: 'outbound', label: 'Outbound only' },
+                      { value: 'both', label: t('label.both') },
+                      { value: 'inbound', label: t('label.inbound_only') },
+                      { value: 'outbound', label: t('label.outbound_only') },
                     ])}
                     {toggle('enabled', 'Status', 'Disabled trunks are not compiled into Asterisk until you enable them again.')}
                     {text('host', 'SIP server', 'Provider hostname or IP from their trunk documentation.', 'text', 'sip.provider.example.com')}
@@ -384,7 +384,7 @@ export function TrunksPage() {
                       { value: 'tcp', label: 'TCP' },
                       { value: 'tls', label: 'TLS' },
                     ])}
-                    <Field name="auth_mode" label="Authentication" help="Outbound = we authenticate to them. None = IP authentication (you must list their IPs under Identify).">
+                    <Field name="auth_mode" label={t('label.authentication')} help={t('help.outbound_we_authenticate_to_them_none_ip_aut')}>
                       <select
                         value={String(form.auth_mode)}
                         onChange={(e) => {
@@ -402,10 +402,10 @@ export function TrunksPage() {
                           });
                         }}
                       >
-                        <option value="outbound">Outbound (username / secret)</option>
-                        <option value="none">None (IP auth)</option>
-                        <option value="inbound">Inbound</option>
-                        <option value="both">Both directions</option>
+                        <option value="outbound">{t('text.outbound_username_secret')}</option>
+                        <option value="none">{t('text.none_ip_auth')}</option>
+                        <option value="inbound">{t('text.inbound')}</option>
+                        <option value="both">{t('text.both_directions')}</option>
                       </select>
                     </Field>
                     {!ipAuth ? (
@@ -423,8 +423,8 @@ export function TrunksPage() {
                     ) : null}
                     <Field
                       name="registration"
-                      label="Registration"
-                      help="Send = this system registers to the provider. Provider registers to us = the provider or a gateway signs in here with this trunk's username and password. None = fixed IP peer (typical for IP auth)."
+                      label={t('label.registration')}
+                      help={t('help.send_this_system_registers_to_the_provider_p')}
                     >
                       <select
                         value={String(form.registration)}
@@ -438,9 +438,9 @@ export function TrunksPage() {
                           }));
                         }}
                       >
-                        <option value="none">None</option>
-                        <option value="send">Send REGISTER</option>
-                        <option value="receive">Provider registers to us</option>
+                        <option value="none">{t('text.none')}</option>
+                        <option value="send">{t('text.send_register')}</option>
+                        <option value="receive">{t('text.provider_registers_to_us')}</option>
                       </select>
                     </Field>
                     {ipAuth || String(form.identify_by) === 'ip' ? (
@@ -484,10 +484,10 @@ export function TrunksPage() {
                           <div className="trunks-secret">
                             <input type="password" value={String(form.secret)} readOnly placeholder={t('placeholder.use_reveal_or_rotate')} />
                             <Button type="button" variant="secondary" onClick={() => void reveal()}>
-                              Reveal
+                              {t('text.reveal')}
                             </Button>
                             <Button type="button" variant="secondary" onClick={() => void rotate()}>
-                              Rotate
+                              {t('text.rotate')}
                             </Button>
                           </div>
                         </Field>
@@ -507,7 +507,7 @@ export function TrunksPage() {
                       {toggle('auth_rejection_permanent', 'Permanent auth rejection', 'Treat auth failures as permanent (stop retrying until edited).')}
                       <Field
                         name="line"
-                        label="Line support"
+                        label={t('label.line_support')}
                         help={sendsRegister ? t('help.line_required_for_register') : t('help.line_optional')}
                       >
                         <Toggle
@@ -536,13 +536,13 @@ export function TrunksPage() {
                     <Fields compact>
                       {text('codecs', 'Codecs', 'Comma-separated allow list. Keep short for best interop (e.g. ulaw,alaw).')}
                       {select('dtmf_mode', 'DTMF', 'How keypad tones are sent. rfc4733 is recommended for IVR and queues.', [
-                        { value: 'rfc4733', label: 'RFC 4733' },
-                        { value: 'inband', label: 'Inband' },
-                        { value: 'info', label: 'SIP INFO' },
-                        { value: 'auto', label: 'Auto' },
+                        { value: 'rfc4733', label: t('label.rfc_4733') },
+                        { value: 'inband', label: t('label.inband') },
+                        { value: 'info', label: t('label.sip_info') },
+                        { value: 'auto', label: t('label.auto') },
                       ])}
                       {select('media_encryption', 'Media encryption', 'SDES encrypts RTP when the carrier supports it. Leave off unless required.', [
-                        { value: 'no', label: 'None' },
+                        { value: 'no', label: t('text.none') },
                         { value: 'sdes', label: 'SDES' },
                       ])}
                       {text('max_channels', 'Max channels', '0 = unlimited on this trunk (tenant call caps still apply).', 'number')}
@@ -556,14 +556,14 @@ export function TrunksPage() {
                       {text('match_header', 'Header match', 'Optional SIP header match when the carrier cannot be identified by IP alone. Provider IPs stay on Express.')}
                       {select('identify_by', 'Identify by', 'How Asterisk matches inbound requests to this trunk endpoint.', [
                         { value: 'ip', label: 'IP' },
-                        { value: 'username', label: 'Username' },
-                        { value: 'auth_username', label: 'Auth username' },
-                        { value: 'header', label: 'Header' },
+                        { value: 'username', label: t('label.username') },
+                        { value: 'auth_username', label: t('label.auth_username') },
+                        { value: 'header', label: t('label.header') },
                       ])}
                       {select('did_style', 'DID style', 'How called numbers from this trunk are normalized before inbound matching.', [
-                        { value: 'as_received', label: 'As received' },
+                        { value: 'as_received', label: t('label.as_received') },
                         { value: 'e164', label: 'E.164' },
-                        { value: 'national', label: 'National' },
+                        { value: 'national', label: t('label.national') },
                       ])}
                     </Fields>
                   ) : null}

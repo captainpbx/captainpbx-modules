@@ -113,7 +113,7 @@ export function OutboundPage() {
     try {
     const res = await api('GET', '/api/v1/outbound-routes');
     if (!res.ok) {
-      setError('Unable to load outbound routes');
+      setError(t('msg.unable_to_load_outbound_routes'));
       return;
     }
     setRows(Array.isArray(res.data.routes) ? (res.data.routes as Row[]) : []);
@@ -212,7 +212,7 @@ export function OutboundPage() {
   async function save(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (form.notify_email_enabled && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.notify_email.trim())) {
-      setError('Enter a valid alert email address, or turn email alerts off.');
+      setError(t('msg.enter_a_valid_alert_email_address_or_turn_em'));
       setTab('alerts');
       return;
     }
@@ -224,12 +224,12 @@ export function OutboundPage() {
     if (!res.ok) {
       setError(
         res.status === 422
-          ? 'A route needs a valid pattern, at least one enabled outbound trunk, and a valid alert email if email alerts are on.'
-          : 'Unable to save route',
+          ? t('msg.a_route_needs_a_valid_pattern_at_least_one_e')
+          : t('msg.unable_to_save_route'),
       );
       return;
     }
-    toast.success(editing ? 'Outbound route updated' : 'Outbound route created');
+    toast.success(editing ? t('msg.outbound_route_updated') : t('msg.outbound_route_created'));
     notifyApplyStateChanged();
     setEditing(undefined);
     await reload();
@@ -249,7 +249,7 @@ export function OutboundPage() {
   }
 
   async function remove(row: Row): Promise<void> {
-    if (!(await askFirst(`Delete outbound route ${row.name}?`))) return;
+    if (!(await askFirst(t('msg.delete_outbound_route', { name: String(row.name) })))) return;
     if ((await api('DELETE', `/api/v1/outbound-routes/${row.id}`, {})).ok) {
       toast.success(t('toast.outbound_route_deleted'));
       notifyApplyStateChanged();
@@ -275,7 +275,7 @@ export function OutboundPage() {
       actions={
         <>
           <Button variant="primary" onClick={() => open()}>
-            Add outbound route
+            {t('text.add_outbound_route')}
           </Button>
         </>
       }
@@ -286,23 +286,23 @@ export function OutboundPage() {
           title={t('page.title_2')}
           action={
             <Button variant="primary" onClick={() => open()}>
-              Add outbound route
+              {t('text.add_outbound_route')}
             </Button>
           }
         >
-          Create a route with dial patterns and at least one trunk. Templates cover emergency, dial-9 local, and E.164.
+          {t('text.create_a_route_with_dial_patterns_and_at_lea')}
         </EmptyState>
       ) : (
         <div className="outbound-card">
           <Table>
             <thead>
               <tr>
-                <th>Order</th>
-                <th>Route</th>
-                <th>Patterns</th>
-                <th>Trunks</th>
-                <th>Alerts</th>
-                <th>Status</th>
+                <th>{t('text.order')}</th>
+                <th>{t('text.route')}</th>
+                <th>{t('text.patterns')}</th>
+                <th>{t('text.trunks')}</th>
+                <th>{t('text.alerts')}</th>
+                <th>{t('label.status')}</th>
                 <th />
               </tr>
             </thead>
@@ -322,16 +322,16 @@ export function OutboundPage() {
                   <td>
                     <CellTitle>{row.name}</CellTitle>
                     <CellSub>Priority {row.priority}</CellSub>
-                    {row.emergency ? <Badge tone="warn">Emergency</Badge> : null}
+                    {row.emergency ? <Badge>{t('text.emergency')}</Badge> : null}
                   </td>
                   <td>{row.patterns.map((p) => p.match).join(', ')}</td>
                   <td>{row.trunk_ids.map((id) => trunks.find((t) => t.id === id)?.name ?? id.slice(-6)).join(' → ') || '—'}</td>
                   <td>
                     {row.notify_excess || row.notify_email_enabled ? (
                       <CellSub>
-                        {row.notify_excess ? 'Excess' : null}
+                        {row.notify_excess ? t('text.excess') : null}
                         {row.notify_excess && row.notify_email_enabled ? ' · ' : null}
-                        {row.notify_email_enabled ? 'Email' : null}
+                        {row.notify_email_enabled ? t('text.email') : null}
                       </CellSub>
                     ) : (
                       <CellSub>—</CellSub>
@@ -342,10 +342,10 @@ export function OutboundPage() {
                   </td>
                   <td className="is-end">
                     <Button variant="secondary" onClick={() => open(row)}>
-                      Edit
+                      {t('text.edit')}
                     </Button>
                     <Button variant="danger" onClick={() => void remove(row)}>
-                      Delete
+                      {t('text.delete')}
                     </Button>
                   </td>
                 </tr>
@@ -359,8 +359,8 @@ export function OutboundPage() {
         <Modal
           size="lg"
           eyebrow={tCore('nav.category.routes')}
-          title={editing ? `Edit ${editing.name}` : 'New outbound route'}
-          hint="Use Basics for identity, Patterns for what users dial, Trunks for failover, then optional Caller ID and Alerts."
+          title={editing ? t('title.edit', { name: String(editing.name) }) : t('title.new_outbound_route')}
+          hint={t('hint.use_basics_for_identity_patterns_for_what_us')}
           onClose={() => setEditing(undefined)}
         >
           <form onSubmit={save} className="outbound-form">
@@ -369,10 +369,10 @@ export function OutboundPage() {
 
             {tab === 'basics' ? (
               <>
-                <p className="outbound-lede">Name the route and optionally start from a template. Templates only fill name, priority, and patterns — you still choose trunks.</p>
+                <p className="outbound-lede">{t('text.name_the_route_and_optionally_start_from_a_t')}</p>
                 <div className="outbound-presets">
-                  <strong className="outbound-presets-title">Start from a template</strong>
-                  <p className="outbound-hint">Optional. Click one to fill common dial patterns; edit anything afterward.</p>
+                  <strong className="outbound-presets-title">{t('text.start_from_a_template')}</strong>
+                  <p className="outbound-hint">{t('text.optional_click_one_to_fill_common_dial_patte')}</p>
                   <div className="outbound-preset-grid">
                     {PRESETS.map((item) => (
                       <button key={item.id} type="button" className="outbound-preset" onClick={() => preset(item.id)}>
@@ -417,10 +417,9 @@ export function OutboundPage() {
               <section className="outbound-section">
                 <div className="outbound-section-head">
                   <div>
-                    <strong>Dial patterns</strong>
+                    <strong>{t('text.dial_patterns')}</strong>
                     <p>
-                      Match what the extension dials. Prepend adds digits before the trunk; Remove prefix strips an access
-                      digit (like 9); Strip removes N leading digits after the match.
+                      {t('text.match_what_the_extension_dials_prepend_adds')}
                     </p>
                   </div>
                   <Button
@@ -433,10 +432,10 @@ export function OutboundPage() {
                       })
                     }
                   >
-                    Add pattern
+                    {t('text.add_pattern')}
                   </Button>
                 </div>
-                {form.patterns.length === 0 ? <Alert tone="warning">Add at least one pattern before saving.</Alert> : null}
+                {form.patterns.length === 0 ? <Alert tone="warning">{t('text.add_at_least_one_pattern_before_saving')}</Alert> : null}
                 {form.patterns.map((pattern, i) => (
                   <div className="outbound-pattern" key={i}>
                     <Field name={`match-${i}`} label={t('label.match')} help={t('help.asterisk_style_pattern_e_g_9nxxxxxx_911_or')}>
@@ -475,7 +474,7 @@ export function OutboundPage() {
                       variant="danger"
                       onClick={() => setForm({ ...form, patterns: form.patterns.filter((_, n) => n !== i) })}
                     >
-                      Remove
+                      {t('text.remove')}
                     </Button>
                   </div>
                 ))}
@@ -484,14 +483,13 @@ export function OutboundPage() {
 
             {tab === 'trunks' ? (
               <section className="outbound-section">
-                <strong>Trunk failover order</strong>
+                <strong>{t('text.trunk_failover_order')}</strong>
                 <p className="outbound-hint">
-                  Select trunks in the order to try. The first reachable trunk carries the call; later ones are failover
-                  when the previous returns CHANUNAVAIL or CONGESTION.
+                  {t('text.select_trunks_in_the_order_to_try_the_first')}
                 </p>
                 <div className="outbound-trunks">
                   {usableTrunks.length === 0 ? (
-                    <Alert tone="warning">No outbound trunks yet. Create a trunk first.</Alert>
+                    <Alert tone="warning">{t('text.no_outbound_trunks_yet_create_a_trunk_first')}</Alert>
                   ) : (
                     usableTrunks.map((trunk) => (
                       <label key={trunk.id} className={form.trunk_ids.includes(trunk.id) ? 'is-on' : undefined}>
@@ -501,14 +499,14 @@ export function OutboundPage() {
                           onChange={() => toggleTrunk(trunk.id)}
                         />
                         <span>{trunk.name}</span>
-                        {trunk.enabled ? null : <Badge tone="muted">Off</Badge>}
+                        {trunk.enabled ? null : <Badge tone="muted">{t('status.off')}</Badge>}
                         <small>#{form.trunk_ids.indexOf(trunk.id) + 1 || '—'}</small>
                       </label>
                     ))
                   )}
                 </div>
                 {anyTrunkOff ? (
-                  <Alert tone="info">Calls skip trunks that are off. Switch them on in Trunks when you are ready.</Alert>
+                  <Alert tone="info">{t('text.calls_skip_trunks_that_are_off_switch_them_o')}</Alert>
                 ) : null}
               </section>
             ) : null}
@@ -521,9 +519,9 @@ export function OutboundPage() {
                   help={t('help.keep_the_extension_s_outbound_cid_use_the_trunk_')}
                 >
                   <select value={form.cid_mode} onChange={(e) => setForm({ ...form, cid_mode: e.target.value })}>
-                    <option value="keep_extension">Keep extension CID</option>
-                    <option value="keep_trunk_default">Use trunk default</option>
-                    <option value="force">Force route CID</option>
+                    <option value="keep_extension">{t('text.keep_extension_cid')}</option>
+                    <option value="keep_trunk_default">{t('text.use_trunk_default')}</option>
+                    <option value="force">{t('text.force_route_cid')}</option>
                   </select>
                 </Field>
                 <Field
@@ -543,10 +541,10 @@ export function OutboundPage() {
                   help={t('help.override_outbound_recording_for_calls_that_match')}
                 >
                   <select value={form.record} onChange={(e) => setForm({ ...form, record: e.target.value })}>
-                    <option value="inherit">Inherit</option>
-                    <option value="yes">Always</option>
-                    <option value="no">Never</option>
-                    <option value="ondemand">On demand</option>
+                    <option value="inherit">{t('text.inherit')}</option>
+                    <option value="yes">{t('text.always')}</option>
+                    <option value="no">{t('text.never')}</option>
+                    <option value="ondemand">{t('text.on_demand')}</option>
                   </select>
                 </Field>
               </Fields>
@@ -555,7 +553,7 @@ export function OutboundPage() {
             {tab === 'alerts' ? (
               <>
                 <div className="outbound-define">
-                  <strong>What counts as excess use</strong>
+                  <strong>{t('text.what_counts_as_excess_use')}</strong>
                   <p>
                     A call matched this route’s dial patterns, but <em>every</em> trunk in the failover list failed with{' '}
                     <code>CHANUNAVAIL</code> or <code>CONGESTION</code>. Common causes: trunk <code>max_channels</code> is
@@ -612,7 +610,7 @@ export function OutboundPage() {
                 </Fields>
                 {form.notify_excess && form.notify_email_enabled ? (
                   <p className="outbound-hint">
-                    Customize subject and body on the <button type="button" className="outbound-linkish" onClick={() => setTab('email')}>Email template</button> tab.
+                    Customize subject and body on the <button type="button" className="outbound-linkish" onClick={() => setTab('email')}>{t('text.email_template')}</button> tab.
                   </p>
                 ) : null}
               </>
@@ -625,10 +623,10 @@ export function OutboundPage() {
                   Values come from the live call / channel when the alert fires.
                 </p>
                 {!form.notify_excess || !form.notify_email_enabled ? (
-                  <Alert tone="info">Turn on excess-use alerts and email on the Alerts tab to send this template.</Alert>
+                  <Alert tone="info">{t('text.turn_on_excess_use_alerts_and_email_on_the_a')}</Alert>
                 ) : null}
                 <Fields compact>
-                  <Field name="notify_email_subject" label={t('label.subject')} help="Supports {{variables}} the same as the body.">
+                  <Field name="notify_email_subject" label={t('label.subject')} help={t('help.supports_variables_the_same_as_the_body')}>
                     <input
                       value={form.notify_email_subject}
                       onChange={(e) => setForm({ ...form, notify_email_subject: e.target.value })}
@@ -643,14 +641,14 @@ export function OutboundPage() {
                   </Field>
                 </Fields>
                 <div className="outbound-vars">
-                  <strong>Channel / call variables</strong>
+                  <strong>{t('text.channel_call_variables')}</strong>
                   <div className="outbound-var-list">
                     {alertVars.map((item) => (
                       <button
                         key={item.key}
                         type="button"
                         className="outbound-var"
-                        title={`${item.help} (example: ${item.example})`}
+                        title={t('title.example', { help: String(item.help), example: String(item.example) })}
                         onClick={() => insertEmailVar(item.key)}
                       >
                         <code>{`{{${item.key}}}`}</code>
@@ -661,7 +659,7 @@ export function OutboundPage() {
                 </div>
                 <div className="outbound-email-actions">
                   <Button type="button" variant="secondary" onClick={() => void previewEmail()}>
-                    Preview with sample data
+                    {t('text.preview_with_sample_data')}
                   </Button>
                   <Button
                     type="button"
@@ -674,12 +672,12 @@ export function OutboundPage() {
                       })
                     }
                   >
-                    Reset to default
+                    {t('text.reset_to_default')}
                   </Button>
                 </div>
                 {emailPreview ? (
                   <div className="outbound-preview">
-                    <strong>Preview</strong>
+                    <strong>{t('text.preview')}</strong>
                     <p className="outbound-preview-subject">{emailPreview.subject}</p>
                     <pre>{emailPreview.body}</pre>
                   </div>
@@ -689,7 +687,7 @@ export function OutboundPage() {
 
             <div className="ax-form-foot">
               <Button type="button" variant="secondary" viewOk onClick={() => setEditing(undefined)}>
-                Cancel
+                {t('text.cancel')}
               </Button>
               <Button type="submit" variant="primary">{t('action.save_route')}</Button>
             </div>

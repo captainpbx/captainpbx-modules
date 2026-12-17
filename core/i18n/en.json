@@ -27,5 +27,9 @@
   "dash.servicesHint": "Connectivity that blocks or degrades calls.",
   "dash.processes": "Processes",
   "dash.processesHint": "Host process presence (best-effort).",
-  "nav.category.integrations": "Integrations"
+  "nav.category.integrations": "Integrations",
+  "text.used_on": "used on /",
+  "text.alerts_warnings": "Alerts & warnings",
+  "text.actionable_items_only_health_probes_plus_not": "Actionable items only — health probes plus notification center.",
+  "text.no_active_warnings": "No active warnings."
 }

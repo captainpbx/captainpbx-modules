@@ -447,9 +447,9 @@ export function ConferencesPage() {
                       <strong>{m.caller_name || m.caller_number || m.channel}</strong>
                       <small>
                         {m.caller_number}
-                        {m.admin ? ' · leader' : ''}
-                        {m.talking ? ' · talking' : ''}
-                        {m.muted ? ' · muted' : ''}
+                        {m.admin ? t('text.leader') : ''}
+                        {m.talking ? t('text.talking') : ''}
+                        {m.muted ? t('text.muted') : ''}
                       </small>
                     </div>
                     {r.can_manage ? (
@@ -476,7 +476,7 @@ export function ConferencesPage() {
                         ))}
                       </select>
                     </Field>
-                    <Button type="button" disabled={viewOnly || !inviteId[r.id]} onClick={() => void act(r.id, 'invite', { extension_id: inviteId[r.id] })}>
+                    <Button variant="primary" type="button" disabled={viewOnly || !inviteId[r.id]} onClick={() => void act(r.id, 'invite', { extension_id: inviteId[r.id] })}>
                       {t('action.invite')}
                     </Button>
                   </div>
@@ -642,7 +642,7 @@ export function ConferencesPage() {
                 </div>
               </Field>
             </Fields>
-            <Button type="submit" disabled={viewOnly}>{t('action.save')}</Button>
+            <Button variant="primary" type="submit" disabled={viewOnly}>{t('action.save')}</Button>
           </form>
         </Modal>
       ) : null}
@@ -678,7 +678,7 @@ export function ConferencesPage() {
               categoryLabel={t('label.dest_invalid')}
               categoryHelp={t('help.dest_invalid')}
             />
-            <Button type="submit" disabled={viewOnly}>{t('action.save')}</Button>
+            <Button variant="primary" type="submit" disabled={viewOnly}>{t('action.save')}</Button>
           </form>
         </Modal>
       ) : null}

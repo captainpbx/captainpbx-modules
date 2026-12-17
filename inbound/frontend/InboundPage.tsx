@@ -52,7 +52,7 @@ export function InboundPage() {
     try {
     const res = await api('GET', '/api/v1/inbound-routes');
     if (!res.ok) {
-      setError('Unable to load inbound routes');
+      setError(t('msg.unable_to_load_inbound_routes'));
       return;
     }
     setRows(Array.isArray(res.data.routes) ? (res.data.routes as Row[]) : []);
@@ -80,17 +80,17 @@ export function InboundPage() {
       payload,
     );
     if (!res.ok) {
-      setError(res.status === 422 ? 'Choose a valid destination and check DID/CID patterns.' : 'Unable to save route');
+      setError(res.status === 422 ? t('msg.choose_a_valid_destination_and_check_did_cid') : t('msg.unable_to_save_route'));
       return;
     }
-    toast.success(editing ? 'Inbound route updated' : 'Inbound route created');
+    toast.success(editing ? t('msg.inbound_route_updated') : t('msg.inbound_route_created'));
     notifyApplyStateChanged();
     setEditing(undefined);
     await reload();
   }
 
   async function remove(row: Row): Promise<void> {
-    if (!(await askFirst(`Delete inbound route ${row.name || row.did}?`))) return;
+    if (!(await askFirst(t('msg.delete_inbound_route', { did: String(row.name || row.did) })))) return;
     if ((await api('DELETE', `/api/v1/inbound-routes/${row.id}`, {})).ok) {
       toast.success(t('toast.inbound_route_deleted'));
       notifyApplyStateChanged();
@@ -112,7 +112,7 @@ export function InboundPage() {
       actions={
         <>
           <Button variant="primary" onClick={() => open()}>
-            Add inbound route
+            {t('text.add_inbound_route')}
           </Button>
         </>
       }
@@ -123,21 +123,21 @@ export function InboundPage() {
           title={t('page.title_2')}
           action={
             <Button variant="primary" onClick={() => open()}>
-              Add inbound route
+              {t('text.add_inbound_route')}
             </Button>
           }
         >
-          Map a DID to an extension, hangup, or any destination registered by installed modules.
+          {t('text.map_a_did_to_an_extension_hangup_or_any_dest')}
         </EmptyState>
       ) : (
         <div className="inbound-card">
           <Table>
             <thead>
               <tr>
-                <th>Name</th>
-                <th>DID / CID</th>
-                <th>Destination</th>
-                <th>Status</th>
+                <th>{t('label.name')}</th>
+                <th>{t('text.did_cid')}</th>
+                <th>{t('text.destination')}</th>
+                <th>{t('label.status')}</th>
                 <th />
               </tr>
             </thead>
@@ -145,14 +145,14 @@ export function InboundPage() {
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td>
-                    <CellTitle>{row.name || 'Unnamed route'}</CellTitle>
+                    <CellTitle>{row.name || t('text.unnamed_route')}</CellTitle>
                     <CellSub>
                       Priority {row.priority}
-                      {row.cid_priority ? ' · CID priority' : ''}
+                      {row.cid_priority ? t('text.cid_priority') : ''}
                     </CellSub>
                   </td>
                   <td>
-                    <CellTitle>{row.did || 'Any DID'}</CellTitle>
+                    <CellTitle>{row.did || t('text.any_did')}</CellTitle>
                     {row.cid ? <CellSub>From {row.cid}</CellSub> : null}
                   </td>
                   <td>{row.destination_label}</td>
@@ -161,10 +161,10 @@ export function InboundPage() {
                   </td>
                   <td className="is-end">
                     <Button variant="secondary" onClick={() => open(row)}>
-                      Edit
+                      {t('text.edit')}
                     </Button>
                     <Button variant="danger" onClick={() => void remove(row)}>
-                      Delete
+                      {t('text.delete')}
                     </Button>
                   </td>
                 </tr>
@@ -178,7 +178,7 @@ export function InboundPage() {
         <Modal
           size="lg"
           eyebrow={tCore('nav.category.routes')}
-          title={editing ? 'Edit inbound route' : 'New inbound route'}
+          title={editing ? t('title.edit_inbound_route') : t('title.new_inbound_route')}
           onClose={() => setEditing(undefined)}
         >
           <form onSubmit={save} className="inbound-form">
@@ -222,10 +222,10 @@ export function InboundPage() {
                 help={t('help.override_call_recording_for_this_did_inherit_kee')}
               >
                 <select value={form.record} onChange={(e) => setForm({ ...form, record: e.target.value })}>
-                  <option value="inherit">Inherit</option>
-                  <option value="yes">Always</option>
-                  <option value="no">Never</option>
-                  <option value="ondemand">On demand</option>
+                  <option value="inherit">{t('text.inherit')}</option>
+                  <option value="yes">{t('text.always')}</option>
+                  <option value="no">{t('text.never')}</option>
+                  <option value="ondemand">{t('text.on_demand')}</option>
                 </select>
               </Field>
               <Field
@@ -244,8 +244,8 @@ export function InboundPage() {
             </Fields>
             <section className="inbound-destination">
               <div className="inbound-destination-head">
-                <strong>Destination</strong>
-                <span>Where the call goes after the DID matches. Only installed modules appear here.</span>
+                <strong>{t('text.destination')}</strong>
+                <span>{t('text.where_the_call_goes_after_the_did_matches_on')}</span>
               </div>
               <DestinationPicker
                 value={destination}
@@ -261,7 +261,7 @@ export function InboundPage() {
             </section>
             <div className="ax-form-foot">
               <Button type="button" variant="secondary" viewOk onClick={() => setEditing(undefined)}>
-                Cancel
+                {t('text.cancel')}
               </Button>
               <Button type="submit" variant="primary">{t('action.save_route')}</Button>
             </div>

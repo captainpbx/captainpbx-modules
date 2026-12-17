@@ -167,5 +167,8 @@
   "help.report_from": "Start of the range. Use a preset or type a date and time, then Apply.",
   "label.report_to": "To",
   "help.report_to": "End of the range. Sessions that started after this time are omitted.",
-  "status.off": "Switched off"
+  "status.off": "Switched off",
+  "text.leader": " · leader",
+  "text.talking": " · talking",
+  "text.muted": " · muted"
 }

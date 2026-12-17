@@ -84,5 +84,6 @@
   "flow.loading": "Loading the call flow…",
   "flow.empty": "Nothing was logged for this call.",
   "flow.other_leg": "Other side",
-  "flow.first_leg": "Calling side"
+  "flow.first_leg": "Calling side",
+  "text.mos": " · MOS {{n}}"
 }

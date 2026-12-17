@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useT } from '@captaincore/i18n';
 import { Invitation, Inviter, Registerer, SessionState, UserAgent, type Session } from 'sip.js';
 import { api } from '@captaincore/api';
 import { playRingback, playRingtone, stopRingtone, unlockRingtone } from './ringtone';
@@ -172,6 +173,7 @@ function toLine(leg: InternalLeg): PhoneLine {
 }
 
 export function PortalPhoneProvider({ children, dnd = false }: { children: ReactNode; dnd?: boolean }) {
+  const t = useT('portal');
   const [status, setStatus] = useState<PhoneStatus>('offline');
   const [error, setError] = useState('');
   const [errorDetail, setErrorDetail] = useState('');
@@ -325,7 +327,7 @@ export function PortalPhoneProvider({ children, dnd = false }: { children: React
       if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         try {
           const n = new Notification(leg.peer, {
-            body: busy ? 'Call waiting' : 'Incoming call',
+            body: busy ? t('phone.waiting') : t('phone.incoming'),
             tag: 'captain-portal-invite',
           });
           n.onclick = () => window.focus();

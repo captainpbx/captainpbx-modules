@@ -24,5 +24,10 @@
   "pause": "Pause",
   "unpause": "Ready",
   "pause.reason": "Choose a pause reason",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "label.break": "Break",
+  "label.lunch": "Lunch",
+  "label.meeting": "Meeting",
+  "label.after_call": "After call",
+  "label.other": "Other"
 }

@@ -139,7 +139,7 @@ export function BusinessHoursPage() {
     try {
     const res = await api('GET', '/api/v1/businesshours/profiles');
     if (!res.ok) {
-      setError('Select a tenant to manage Business Hours');
+      setError(t('msg.select_a_tenant_to_manage_business_hours'));
       return;
     }
     setProfiles(Array.isArray(res.data.profiles) ? (res.data.profiles as Profile[]) : []);
@@ -234,12 +234,12 @@ export function BusinessHoursPage() {
     event.preventDefault();
     if (!scheduleForm.name.trim()) {
       setScheduleTab('basics');
-      setError('Give the schedule a name before saving.');
+      setError(t('msg.give_the_schedule_a_name_before_saving'));
       return;
     }
     if (scheduleForm.intervals.length === 0) {
       setScheduleTab('windows');
-      setError('Add at least one open window (interval) before saving.');
+      setError(t('msg.add_at_least_one_open_window_interval_before'));
       return;
     }
     const res = await api(
@@ -249,10 +249,10 @@ export function BusinessHoursPage() {
     );
     if (!res.ok) {
       setScheduleTab('windows');
-      setError('Unable to save schedule. Each filled range needs both start and finish (time, weekday, month-day, or month).');
+      setError(t('msg.unable_to_save_schedule_each_filled_range_ne'));
       return;
     }
-    toast.success(editSchedule ? 'Schedule updated' : 'Schedule created');
+    toast.success(editSchedule ? t('msg.schedule_updated') : t('msg.schedule_created'));
     setEditSchedule(undefined);
     setError('');
     await reload();
@@ -262,7 +262,7 @@ export function BusinessHoursPage() {
     event.preventDefault();
     if (!profileForm.name.trim() || !profileForm.schedule_id) {
       setProfileTab('basics');
-      setError('Name and schedule are required.');
+      setError(t('msg.name_and_schedule_are_required'));
       return;
     }
     const res = await api(
@@ -274,14 +274,14 @@ export function BusinessHoursPage() {
       setError(formatApiError(res.data, 'Unable to save profile. Choose a schedule, a unique star code, and valid open/closed destinations (no loops between profiles).'));
       return;
     }
-    toast.success(editProfile ? 'Profile updated' : 'Profile created');
+    toast.success(editProfile ? t('msg.profile_updated') : t('msg.profile_created'));
     setEditProfile(undefined);
     setError('');
     await reload();
   }
 
   async function removeSchedule(row: Schedule): Promise<void> {
-    if (!(await askFirst(`Delete schedule ${row.name}?`))) return;
+    if (!(await askFirst(t('msg.delete_schedule', { name: String(row.name) })))) return;
     const res = await api('DELETE', `/api/v1/businesshours/schedules/${row.id}`, {});
     if (!res.ok) {
       toast.error(t('toast.schedule_is_in_use_by_a_profile_or_could_not_be_'));
@@ -292,7 +292,7 @@ export function BusinessHoursPage() {
   }
 
   async function removeProfile(row: Profile): Promise<void> {
-    if (!(await askFirst(`Delete Business Hours profile ${row.name}?`))) return;
+    if (!(await askFirst(t('msg.delete_business_hours_profile', { name: String(row.name) })))) return;
     if ((await api('DELETE', `/api/v1/businesshours/profiles/${row.id}`, {})).ok) {
       toast.success(t('toast.profile_deleted'));
       await reload();
@@ -326,11 +326,11 @@ export function BusinessHoursPage() {
         <>
           {tab === 'schedules' ? (
             <Button variant="primary" onClick={() => openSchedule()}>
-              Add schedule
+              {t('text.add_schedule')}
             </Button>
           ) : (
             <Button variant="primary" onClick={() => openProfile()} disabled={schedules.length === 0}>
-              Add profile
+              {t('text.add_profile')}
             </Button>
           )}
         </>
@@ -343,16 +343,16 @@ export function BusinessHoursPage() {
         <>
           <p className="ax-page-note">{t('page.lede_schedules')}</p>
           {schedules.length === 0 ? (
-            <EmptyState title={t('page.title_2')} action={<Button variant="primary" onClick={() => openSchedule()}>Add schedule</Button>}>
-              Start with something simple like Mon–Fri 09:00–17:00. You can add lunch breaks or holidays as extra open windows later.
+            <EmptyState title={t('page.title_2')} action={<Button variant="primary" onClick={() => openSchedule()}>{t('text.add_schedule')}</Button>}>
+              {t('text.start_with_something_simple_like_mon_fri_09')}
             </EmptyState>
           ) : (
             <Table>
               <thead>
                 <tr>
-                  <th>Schedule</th>
-                  <th>Open windows</th>
-                  <th>Status</th>
+                  <th>{t('flow.schedule_title')}</th>
+                  <th>{t('text.open_windows')}</th>
+                  <th>{t('label.status')}</th>
                   <th />
                 </tr>
               </thead>
@@ -371,10 +371,10 @@ export function BusinessHoursPage() {
                     </td>
                     <td className="is-end">
                       <Button variant="secondary" viewOk onClick={() => openSchedule(row)}>
-                        Edit
+                        {t('text.edit')}
                       </Button>
                       <Button variant="danger" onClick={() => void removeSchedule(row)}>
-                        Delete
+                        {t('text.delete')}
                       </Button>
                     </td>
                   </tr>
@@ -391,25 +391,25 @@ export function BusinessHoursPage() {
               title={t('page.title_3')}
               action={
                 <Button variant="primary" onClick={() => openProfile()} disabled={schedules.length === 0}>
-                  Add profile
+                  {t('text.add_profile')}
                 </Button>
               }
             >
               {schedules.length === 0
-                ? 'Create a schedule first, then come back here.'
-                : 'Choose a schedule, then set an open destination (for example an IVR) and a closed destination (for example voicemail or hangup).'}
+                ? t('text.create_a_schedule_first_then_come_back_here')
+                : t('text.choose_a_schedule_then_set_an_open_destinati')}
             </EmptyState>
           ) : (
             <Table>
               <thead>
                 <tr>
-                  <th>Profile</th>
-                  <th>Star code</th>
-                  <th>Schedule</th>
-                  <th>Open</th>
-                  <th>Closed</th>
-                  <th>Override</th>
-                  <th>Status</th>
+                  <th>{t('flow.profile_title')}</th>
+                  <th>{t('label.star_code')}</th>
+                  <th>{t('flow.schedule_title')}</th>
+                  <th>{t('text.open')}</th>
+                  <th>{t('text.closed')}</th>
+                  <th>{t('label.override')}</th>
+                  <th>{t('label.status')}</th>
                   <th />
                 </tr>
               </thead>
@@ -418,7 +418,7 @@ export function BusinessHoursPage() {
                   <tr key={row.id}>
                     <td>
                       <CellTitle>{row.name}</CellTitle>
-                      {row.timezone ? <CellSub>{row.timezone}</CellSub> : <CellSub>System timezone</CellSub>}
+                      {row.timezone ? <CellSub>{row.timezone}</CellSub> : <CellSub>{t('text.system_timezone')}</CellSub>}
                     </td>
                     <td>
                       {row.code ? (
@@ -441,10 +441,10 @@ export function BusinessHoursPage() {
                     </td>
                     <td className="is-end">
                       <Button variant="secondary" viewOk onClick={() => openProfile(row)}>
-                        Edit
+                        {t('text.edit')}
                       </Button>
                       <Button variant="danger" onClick={() => void removeProfile(row)}>
-                        Delete
+                        {t('text.delete')}
                       </Button>
                     </td>
                   </tr>
@@ -458,9 +458,9 @@ export function BusinessHoursPage() {
       {editSchedule !== undefined ? (
         <Modal
           size="lg"
-          eyebrow="Business Hours"
-          title={editSchedule ? `Edit ${editSchedule.name}` : 'New schedule'}
-          hint="Basics names the calendar. Open windows define when you are open. Profiles (next tab on the page) choose destinations."
+          eyebrow={t('page.title')}
+          title={editSchedule ? t('title.edit', { name: String(editSchedule.name) }) : t('title.new_schedule')}
+          hint={t('hint.basics_names_the_calendar_open_windows_defin')}
           onClose={() => setEditSchedule(undefined)}
         >
           <form onSubmit={saveSchedule} className="bh-form">
@@ -469,7 +469,7 @@ export function BusinessHoursPage() {
             {scheduleTab === 'basics' ? (
               <section className="bh-section">
                 <p className="bh-hint">
-                  This tab is identity only. Switch to <strong>Open windows</strong> to set hours and days.
+                  This tab is identity only. Switch to <strong>{t('text.open_windows')}</strong> to set hours and days.
                 </p>
                 <Fields compact>
                   <Field
@@ -502,7 +502,7 @@ export function BusinessHoursPage() {
                 </Fields>
                 <div className="bh-next">
                   <Button type="button" variant="primary" onClick={() => setScheduleTab('windows')}>
-                    Next: Open windows
+                    {t('text.next_open_windows')}
                   </Button>
                 </div>
               </section>
@@ -510,9 +510,9 @@ export function BusinessHoursPage() {
               <section className="bh-section">
                 <div className="bh-section-head">
                   <div>
-                    <strong>Open windows</strong>
+                    <strong>{t('text.open_windows')}</strong>
                     <p className="bh-hint">
-                      Each window is one block of time when you are <em>open</em>. Use <strong>Add interval</strong> when you
+                      Each window is one block of time when you are <em>open</em>. Use <strong>{t('action.add_interval')}</strong> when you
                       need more than one block — for example morning and afternoon with a lunch gap, weekdays plus a Saturday
                       morning, or overnight hours (evening window + morning window). If any window matches the server clock,
                       the schedule counts as open.
@@ -528,7 +528,7 @@ export function BusinessHoursPage() {
                       <Button type="button" variant="primary" onClick={addInterval}>{t('action.add_interval')}</Button>
                     }
                   >
-                    Add at least one interval so the schedule knows when you are open.
+                    {t('text.add_at_least_one_interval_so_the_schedule_kn')}
                   </EmptyState>
                 ) : null}
 
@@ -546,15 +546,14 @@ export function BusinessHoursPage() {
                           })
                         }
                       >
-                        Remove
+                        {t('text.remove')}
                       </Button>
                     </header>
 
                     <div className="bh-interval-group">
-                      <h4>Time of day</h4>
+                      <h4>{t('text.time_of_day')}</h4>
                       <p className="bh-hint">
-                        24-hour clock. Leave both empty for all day. Ranges do not wrap past midnight — for 22:00–06:00 add two
-                        intervals (22:00–23:59 and 00:00–06:00).
+                        {t('text.24_hour_clock_leave_both_empty_for_all_day_r')}
                       </p>
                       <Fields compact>
                         <Field
@@ -583,9 +582,9 @@ export function BusinessHoursPage() {
                     </div>
 
                     <div className="bh-interval-group">
-                      <h4>Days of the week</h4>
+                      <h4>{t('text.days_of_the_week')}</h4>
                       <p className="bh-hint">
-                        Inclusive range. Monday–Friday is a normal office week. Choose Any on both sides to allow every day.
+                        {t('text.inclusive_range_monday_friday_is_a_normal_of')}
                       </p>
                       <Fields compact>
                         <Field
@@ -597,7 +596,7 @@ export function BusinessHoursPage() {
                             value={interval.weekday_start}
                             onChange={(e) => patchInterval(i, { weekday_start: e.target.value })}
                           >
-                            <option value="">Any</option>
+                            <option value="">{t('placeholder.any')}</option>
                             {WEEKDAYS.map((d) => (
                               <option key={d.value} value={d.value}>
                                 {d.label}
@@ -614,7 +613,7 @@ export function BusinessHoursPage() {
                             value={interval.weekday_finish}
                             onChange={(e) => patchInterval(i, { weekday_finish: e.target.value })}
                           >
-                            <option value="">Any</option>
+                            <option value="">{t('placeholder.any')}</option>
                             {WEEKDAYS.map((d) => (
                               <option key={d.value} value={d.value}>
                                 {d.label}
@@ -626,10 +625,9 @@ export function BusinessHoursPage() {
                     </div>
 
                     <div className="bh-interval-group">
-                      <h4>Calendar dates (optional)</h4>
+                      <h4>{t('text.calendar_dates_optional')}</h4>
                       <p className="bh-hint">
-                        Leave these on Any for weekly hours. Use them for holidays or seasonal windows, for example 25–25
-                        December, or a summer-only range.
+                        {t('text.leave_these_on_any_for_weekly_hours_use_them')}
                       </p>
                       <Fields compact>
                         <Field
@@ -663,7 +661,7 @@ export function BusinessHoursPage() {
                             value={interval.month_start}
                             onChange={(e) => patchInterval(i, { month_start: e.target.value })}
                           >
-                            <option value="">Any</option>
+                            <option value="">{t('placeholder.any')}</option>
                             {MONTHS.map((m) => (
                               <option key={m.value} value={m.value}>
                                 {m.label}
@@ -680,7 +678,7 @@ export function BusinessHoursPage() {
                             value={interval.month_finish}
                             onChange={(e) => patchInterval(i, { month_finish: e.target.value })}
                           >
-                            <option value="">Any</option>
+                            <option value="">{t('placeholder.any')}</option>
                             {MONTHS.map((m) => (
                               <option key={m.value} value={m.value}>
                                 {m.label}
@@ -697,7 +695,7 @@ export function BusinessHoursPage() {
 
             <div className="ax-form-foot">
               <Button type="button" variant="secondary" viewOk onClick={() => setEditSchedule(undefined)}>
-                Cancel
+                {t('text.cancel')}
               </Button>
               <Button type="submit" variant="primary">{t('action.save_schedule')}</Button>
             </div>
@@ -708,8 +706,8 @@ export function BusinessHoursPage() {
       {editProfile !== undefined ? (
         <Modal
           size="lg"
-          eyebrow="Business Hours"
-          title={editProfile ? `Edit ${editProfile.name}` : 'New profile'}
+          eyebrow={t('page.title')}
+          title={editProfile ? t('title.edit', { name: String(editProfile.name) }) : t('title.new_profile')}
           hint={t('page.hint_profile_modal')}
           onClose={() => setEditProfile(undefined)}
         >
@@ -754,7 +752,7 @@ export function BusinessHoursPage() {
                       value={profileForm.schedule_id}
                       onChange={(e) => setProfileForm({ ...profileForm, schedule_id: e.target.value })}
                     >
-                      <option value="">Select…</option>
+                      <option value="">{t('text.select')}</option>
                       {schedules.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name}
@@ -770,7 +768,7 @@ export function BusinessHoursPage() {
                     <input
                       value={profileForm.timezone}
                       onChange={(e) => setProfileForm({ ...profileForm, timezone: e.target.value })}
-                      placeholder={clock?.system_timezone || 'System default'}
+                      placeholder={clock?.system_timezone || t('placeholder.system_default')}
                     />
                   </Field>
                   <Field
@@ -782,9 +780,9 @@ export function BusinessHoursPage() {
                       value={profileForm.override}
                       onChange={(e) => setProfileForm({ ...profileForm, override: e.target.value })}
                     >
-                      <option value="auto">Auto (follow schedule)</option>
-                      <option value="force_open">Force open</option>
-                      <option value="force_closed">Force closed</option>
+                      <option value="auto">{t('text.auto_follow_schedule')}</option>
+                      <option value="force_open">{t('text.force_open')}</option>
+                      <option value="force_closed">{t('text.force_closed')}</option>
                     </select>
                   </Field>
                   <Field
@@ -800,7 +798,7 @@ export function BusinessHoursPage() {
                 </Fields>
                 <div className="bh-next">
                   <Button type="button" variant="primary" onClick={() => setProfileTab('open')}>
-                    Next: When open
+                    {t('text.next_when_open')}
                   </Button>
                 </div>
               </section>
@@ -809,7 +807,7 @@ export function BusinessHoursPage() {
             {profileTab === 'open' ? (
               <section className="bh-section">
                 <div className="bh-dest">
-                  <strong>When open — send the call to</strong>
+                  <strong>{t('text.when_open_send_the_call_to')}</strong>
                   <p className="bh-hint">{t('help.when_open')}</p>
                   <DestinationPicker
                     value={openDest}
@@ -825,10 +823,10 @@ export function BusinessHoursPage() {
                 </div>
                 <div className="bh-next">
                   <Button type="button" variant="secondary" viewOk onClick={() => setProfileTab('basics')}>
-                    Back
+                    {t('text.back')}
                   </Button>
                   <Button type="button" variant="primary" onClick={() => setProfileTab('closed')}>
-                    Next: When closed
+                    {t('text.next_when_closed')}
                   </Button>
                 </div>
               </section>
@@ -837,7 +835,7 @@ export function BusinessHoursPage() {
             {profileTab === 'closed' ? (
               <section className="bh-section">
                 <div className="bh-dest">
-                  <strong>When closed — send the call to</strong>
+                  <strong>{t('text.when_closed_send_the_call_to')}</strong>
                   <p className="bh-hint">{t('help.when_closed')}</p>
                   <DestinationPicker
                     value={closedDest}
@@ -853,7 +851,7 @@ export function BusinessHoursPage() {
                 </div>
                 <div className="bh-next">
                   <Button type="button" variant="secondary" viewOk onClick={() => setProfileTab('open')}>
-                    Back
+                    {t('text.back')}
                   </Button>
                 </div>
               </section>
@@ -861,7 +859,7 @@ export function BusinessHoursPage() {
 
             <div className="ax-form-foot">
               <Button type="button" variant="secondary" viewOk onClick={() => setEditProfile(undefined)}>
-                Cancel
+                {t('text.cancel')}
               </Button>
               <Button type="submit" variant="primary">{t('action.save_profile')}</Button>
             </div>
