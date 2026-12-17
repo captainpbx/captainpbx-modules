@@ -590,6 +590,10 @@ export function InCallBar({ parkedBoardVisible = false }: { parkedBoardVisible?:
   if (established.length === 0 && !phone.call) {
     return null;
   }
+  // Test audio shows its call in its own window.
+  if (phone.calls.length > 0 && phone.calls.every((line) => line.test)) {
+    return null;
+  }
 
   const consulting = phone.call?.consulting ?? null;
   const xferDest = resolveXfer(digits);

@@ -7,6 +7,7 @@ import { LimitsHelp, capsFromApi, DEFAULT_DIR_CAPS, fillLimits, type DirCaps } f
 import '@modules/directory/frontend/directory.css';
 import { formatWhen } from './format';
 import { PortalCallTable } from './PortalCallTable';
+import { PortalAudioTest } from './PortalAudioTest';
 import { usePortalPhone } from './PortalPhone';
 import { useAnnouncements } from './useAnnouncements';
 import { formatAnnounceDuration, type PhoneAnnounce } from './portalGreet';
@@ -74,6 +75,7 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
   const announces = useAnnouncements();
   const [pickupBusy, setPickupBusy] = useState(false);
   const [digits, setDigits] = useState(prefill);
+  const [testing, setTesting] = useState(false);
   const [favorites, setFavorites] = useState<FavItem[]>([]);
   const [favCaps, setFavCaps] = useState<DirCaps>(DEFAULT_DIR_CAPS);
   const [layout, setLayout] = useState<PhoneTileLayout[]>(defaultPhoneLayout);
@@ -82,6 +84,7 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
   const layoutRef = useRef(layout);
   const gridRef = useRef<HTMLDivElement | null>(null);
   layoutRef.current = layout;
+  const closeTest = useCallback(() => setTesting(false), []);
   const ext = home.extension;
   const inCallForPreview = phone.call !== null;
   useEffect(() => {
@@ -313,10 +316,18 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
             ) : null}
           </span>
         </div>
-        <Button variant="ghost" onClick={() => persist(defaultPhoneLayout())}>
-          {t('tile.reset')}
-        </Button>
+        <span className="portal-phone-head-tools">
+          {home.echo_code ? (
+            <Button title={t('audio.help')} disabled={inCall || phone.waitingCount > 0} onClick={() => setTesting(true)}>
+              {t('audio.title')}
+            </Button>
+          ) : null}
+          <Button variant="ghost" onClick={() => persist(defaultPhoneLayout())}>
+            {t('tile.reset')}
+          </Button>
+        </span>
       </header>
+      {testing && home.echo_code ? <PortalAudioTest code={home.echo_code} onClose={closeTest} /> : null}
 
       {phone.needsApply || phone.error === 'needs_apply' ? <Alert tone="warning">{t('phone.needs_apply')}</Alert> : null}
       {phone.error === 'mic_denied' ? <Alert tone="danger">{t('phone.mic_denied')}</Alert> : null}

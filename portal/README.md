@@ -2,7 +2,7 @@
 
 Module id: `portal` · version 1.1.0
 
-The end-user portal: sign in with an organization-qualified login and see your own calls, voicemail, recordings, settings and the browser phone. Queue agents and supervisors also get their queue views here.
+The end-user portal: sign in with an organization-qualified login and see your own calls, voicemail, recordings, settings and the browser phone, with a Test audio button that checks the sound in both directions. Queue agents and supervisors also get their queue views here.
 
 ## Good to know
 

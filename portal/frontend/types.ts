@@ -36,6 +36,8 @@ export type PortalHome = {
   apply_pending: boolean;
   queue_desk?: 'none' | 'agent' | 'supervisor' | 'both';
   phone_load?: Record<string, unknown>;
+  /** Echo test code; empty when it is turned off. */
+  echo_code?: string;
 };
 
 export type PortalCall = {

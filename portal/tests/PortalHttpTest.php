@@ -511,6 +511,7 @@ final class PortalHttpTest extends ApiTestCase
         ], [], $this->csrfToken('portal'), 'portal');
         self::assertResponseIsSuccessful();
 
+        self::assertSame('*43', $this->api('GET', '/api/v1/portal/home', [], [], null, 'portal')['echo_code'], 'Test audio dials this.');
         $session = $this->api('POST', '/api/v1/portal/phone/session', [], [], (string) $portal['csrf'], 'portal');
         self::assertResponseIsSuccessful();
         self::assertStringStartsWith('wss://', (string) ($session['session']['wss_url'] ?? ''));

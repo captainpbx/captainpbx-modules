@@ -35,6 +35,8 @@ export type PhoneLine = {
   consulting: string | null;
   dialing: boolean;
   played: string | null;
+  /** The echo test of Test audio; its own window shows it, not the call panel. */
+  test?: boolean;
 };
 
 type InternalLeg = PhoneLine & { session: Session };
@@ -50,7 +52,9 @@ type PhoneApi = {
   otherTab: boolean;
   enable: () => Promise<void>;
   errorDetail: string;
-  dial: (number: string, opts?: { greetId?: string; greetLabel?: string }) => Promise<void>;
+  /** Gives the id of the new call, or null when it could not be placed. */
+  dial: (number: string, opts?: { greetId?: string; greetLabel?: string; test?: boolean }) => Promise<string | null>;
+  audioStats: (id: string) => Promise<Array<Record<string, unknown>> | null>;
   answer: () => Promise<void>;
   decline: () => Promise<void>;
   ignoreRing: () => void;
@@ -546,15 +550,15 @@ export function PortalPhoneProvider({ children, dnd = false }: { children: React
   );
 
   const dial = useCallback(
-    async (number: string, opts?: { greetId?: string; greetLabel?: string }) => {
+    async (number: string, opts?: { greetId?: string; greetLabel?: string; test?: boolean }): Promise<string | null> => {
       const ua = uaRef.current;
       const digits = number.replace(/[^\d*#+]/g, '');
       if (!ua || digits === '') {
-        return;
+        return null;
       }
       const target = UserAgent.makeURI(`sip:${digits}@${sipHostRef.current}`);
       if (!target) {
-        return;
+        return null;
       }
       const current = activeLeg();
       if (current && !current.waiting) {
@@ -564,6 +568,7 @@ export function PortalPhoneProvider({ children, dnd = false }: { children: React
       const headers = inviteDialOptions(opts?.greetId, iceTimeoutRef.current);
       const played = headers.extraHeaders ? (opts?.greetLabel ?? '').trim() || null : null;
       const leg = addLeg(inviter, digits, false, true, played);
+      leg.test = opts?.test === true;
       activeIdRef.current = leg.id;
       publish();
       void playRingback();
@@ -572,6 +577,7 @@ export function PortalPhoneProvider({ children, dnd = false }: { children: React
       } catch {
         /* CANCEL or far-end reject while still ringing */
       }
+      return leg.id;
     },
     [publish],
   );
@@ -867,6 +873,18 @@ export function PortalPhoneProvider({ children, dnd = false }: { children: React
     [publish],
   );
 
+  const audioStats = useCallback(async (id: string): Promise<Array<Record<string, unknown>> | null> => {
+    const handler = legsRef.current.get(id)?.session.sessionDescriptionHandler as { peerConnection?: RTCPeerConnection } | undefined;
+    try {
+      const report = await handler?.peerConnection?.getStats();
+      const rows: Array<Record<string, unknown>> = [];
+      report?.forEach((row: Record<string, unknown>) => rows.push(row));
+      return report ? rows : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
   const waitingCount = calls.filter((line) => line.waiting).length;
 
   const value = useMemo<PhoneApi>(
@@ -882,6 +900,7 @@ export function PortalPhoneProvider({ children, dnd = false }: { children: React
       otherTab,
       enable,
       dial,
+      audioStats,
       answer,
       decline,
       ignoreRing,
@@ -909,6 +928,7 @@ export function PortalPhoneProvider({ children, dnd = false }: { children: React
       otherTab,
       enable,
       dial,
+      audioStats,
       answer,
       decline,
       ignoreRing,

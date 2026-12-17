@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace CaptainPbx\Modules\Portal\Service;
 
 use CaptainPbx\CaptainCore\Config\ApplyState;
+use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
+use CaptainPbx\CaptainCore\FeatureCode\FeatureCodeRegistry;
 use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
@@ -27,6 +29,7 @@ final class PortalHomeService
         private readonly RecentCallList $calls,
         private readonly ApplyState $applyState,
         private readonly SoftphoneBootstrap $phone,
+        private readonly FeatureCodeRegistry $codes,
         private readonly ?QueueMembership $membership = null,
     ) {
     }
@@ -85,6 +88,19 @@ final class PortalHomeService
             'apply_pending' => $this->applyState->pending(),
             'queue_desk' => $queueDesk,
             'phone_load' => $this->phone->clientLoad(),
+            'echo_code' => $this->echoCode($ctx),
         ];
+    }
+
+    /** What the browser phone dials for Test audio. Empty when the administrator turned the code off. */
+    private function echoCode(TenantContext $ctx): string
+    {
+        foreach ($this->codes->resolve($ctx) as $code) {
+            if ($code->id === 'call.echo_test') {
+                return $code->enabled ? $code->pattern : '';
+            }
+        }
+
+        return '';
     }
 }
