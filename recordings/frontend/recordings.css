@@ -137,7 +137,7 @@
 }
 
 .rec-kpi--btn:hover {
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
 }
 
 .rec-kpi--btn.is-active {
@@ -275,7 +275,7 @@
 }
 
 .rec-icon-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
+  background: var(--captain-color-accent-fill);
   color: var(--captain-color-accent);
 }
 
@@ -310,7 +310,7 @@
 }
 
 .rec-audio-icon .ax-audio__play:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
+  background: var(--captain-color-accent-fill);
   color: var(--captain-color-accent);
   transform: none;
   filter: none;
@@ -357,15 +357,6 @@
   color: var(--captain-color-muted);
   font-size: var(--captain-text-sm);
   line-height: 1.45;
-}
-
-.rec-actions {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.75rem;
-  align-items: center;
-  justify-content: flex-end;
-  padding-inline: 0.25rem;
 }
 
 .rec-filter {
@@ -522,9 +513,4 @@
 .portal-rec-meta small {
   color: var(--captain-color-muted);
   font-size: var(--captain-text-sm);
-}
-
-.portal-rec-actions {
-  display: flex;
-  justify-content: flex-end;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, formatApiError } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Button, Page, usePageLoading, useToast, useViewOnly } from '@captaincore/ui';
+import { askFirst, Alert, Button, Page, usePageLoading, useToast, useViewOnly } from '@captaincore/ui';
 import { PlanStep } from './steps/PlanStep';
 import { GoLiveStep } from './steps/GoLiveStep';
 import { IdentityStep } from './steps/IdentityStep';
@@ -92,7 +92,7 @@ export function CaptainImportPage() {
     if (!job || viewOnly) {
       return;
     }
-    if (!window.confirm(t('confirm.reset'))) {
+    if (!(await askFirst(t('confirm.reset'), { label: t('action.reset') }))) {
       return;
     }
     const id = job.id;

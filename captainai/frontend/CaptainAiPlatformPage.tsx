@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, formatApiError } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import {
+  askFirst,
   Alert,
   Badge,
   Button,
@@ -212,7 +213,7 @@ export function CaptainAiPlatformPage() {
   }
 
   async function removeVendor(v: Vendor) {
-    if (!window.confirm(t('confirm.remove_vendor', { label: v.label }))) return;
+    if (!(await askFirst(t('confirm.remove_vendor', { label: v.label }), { label: 'Remove' }))) return;
     const res = await api('DELETE', `/api/v1/captainai/platform/vendors/${v.id}`, {});
     if (!res.ok) {
       toast.error(t('toast.vendor_remove_failed'));
@@ -487,7 +488,7 @@ export function CaptainAiPlatformPage() {
                 </Fields>
               </section>
             ) : null}
-            <div className="cai-modal-actions">
+            <div className="ax-form-foot">
               <Button viewOk onClick={() => setForm(null)}>{t('action.cancel')}</Button>
               <Button
                 variant="primary"

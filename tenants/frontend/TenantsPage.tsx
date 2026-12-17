@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api, type Tenant } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, CellTitle, Field, Fields, Modal, Page, Panel, PanelGrid, Stepper, Table, Toggle, Toolbar, usePageLoading, useToast, useViewOnly } from '@captaincore/ui';
+import { askFirst, Alert, Badge, Button, CellTitle, Field, Fields, Modal, Page, Panel, PanelGrid, Stepper, Table, Toggle, Toolbar, usePageLoading, useToast, useViewOnly } from '@captaincore/ui';
 import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 
 type Props = {
@@ -292,7 +292,7 @@ export function TenantsPage({ onChanged }: Props) {
     if (viewOnly) {
       return;
     }
-    if (!window.confirm(t('confirm.delete_organization'))) {
+    if (!(await askFirst(t('confirm.delete_organization')))) {
       return;
     }
     const res = await api('DELETE', '/api/v1/tenants/' + tenant.id);

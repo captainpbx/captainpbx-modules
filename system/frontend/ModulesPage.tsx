@@ -428,7 +428,7 @@ export function ModulesPage() {
   function rowActions(row: ModuleRow) {
     const busy = busyId === row.id || bulkBusy;
     return (
-      <div className="updatecenter-actions">
+      <div className="ax-row-actions">
         {filter === 'updates' ? (
           <>
             {row.channel_changelog && (row.channel_update_available || row.channel_ready) ? (

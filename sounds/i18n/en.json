@@ -1,6 +1,6 @@
 {
   "nav.sounds": "Sounds",
-  "page.lede": "Custom greetings, play-then-route announcements, answer greetings, and built-in system phrases (numbers, please hold) for this tenant.",
+  "page.lede": "Greetings and announcements that callers hear.",
   "page.title": "Sounds",
   "tab.prompts": "Prompts",
   "tab.announcements": "Announcements",

@@ -223,7 +223,7 @@ export function AnswerGreetingsPanel({ reloadToken = 0 }: Props) {
             who: whoLabel(r),
             enabled: <Toggle checked={r.enabled} onChange={(v) => void setEnabled(r, v)} />,
             actions: (
-              <div className="ag-row-actions">
+              <div className="ax-row-actions">
                 <Button type="button" variant="ghost" onClick={() => openEdit(r)}>
                   {t('action.edit')}
                 </Button>
@@ -333,7 +333,7 @@ export function AnswerGreetingsPanel({ reloadToken = 0 }: Props) {
                 </Field>
               </details>
             </Fields>
-            <div className="ag-modal-actions">
+            <div className="ax-form-foot">
               <Button type="button" variant="ghost" onClick={() => setEdit(undefined)}>
                 {t('action.cancel')}
               </Button>

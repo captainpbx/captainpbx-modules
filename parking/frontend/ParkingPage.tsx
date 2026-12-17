@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@captaincore/api';
-import { Alert, Button, CellSub, CellTitle, DestinationPicker, EmptyState, Field, Fields, Modal, Page, Table, Toggle, useToast, useViewOnly, type DestinationValue, usePageLoading } from '@captaincore/ui';
+import { askFirst, Alert, Button, CellSub, CellTitle, DestinationPicker, EmptyState, Field, Fields, Modal, Page, Table, Toggle, useToast, useViewOnly, type DestinationValue, usePageLoading } from '@captaincore/ui';
 import { ParkedCallsPanel } from './ParkedCallsPanel';
 import { useParkedCalls } from './useParkedCalls';
 import './parking.css';
@@ -162,7 +162,7 @@ export function ParkingPage() {
     if (viewOnly) {
       return;
     }
-    if (!window.confirm(`Delete “${row.name}”?`)) return;
+    if (!(await askFirst(`Delete “${row.name}”?`))) return;
     const res = await api('DELETE', `/api/v1/parking/${row.id}`);
     if (!res.ok) {
       setError(String(res.data.error ?? 'delete_failed'));
@@ -214,7 +214,7 @@ export function ParkingPage() {
             slots: `${r.slot_start}–${r.slot_end ?? r.slot_start + r.slot_count - 1}`,
             dest: r.destination_label ?? r.destination_type,
             actions: (
-              <div className="pk-row-actions">
+              <div className="ax-row-actions">
                 <Button type="button" variant="ghost" viewOk onClick={() => openEdit(r)}>
                   Edit
                 </Button>
@@ -332,7 +332,7 @@ export function ParkingPage() {
                 />
               </Field>
             </Fields>
-            <div className="pk-modal-actions">
+            <div className="ax-form-foot">
               <Button type="button" variant="ghost" viewOk onClick={() => setEdit(undefined)}>
                 Cancel
               </Button>

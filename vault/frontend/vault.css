@@ -97,7 +97,7 @@
 }
 
 .vault-page button.vault-restore-card:hover {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 35%, var(--captain-color-line));
+  border-color: var(--captain-color-accent);
   background: var(--captain-color-surface-raised);
   transform: translateY(-1px);
 }
@@ -105,7 +105,7 @@
 .vault-page button.vault-restore-card.is-selected {
   border-color: var(--captain-color-accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--captain-color-accent) 28%, transparent);
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
 }
 
 .vault-restore-card .vault-adaptor-card__mark {
@@ -152,7 +152,7 @@
   font-weight: 600;
   padding: 0.15rem 0.4rem;
   border-radius: var(--captain-radius-pill);
-  background: color-mix(in srgb, var(--captain-color-accent) 18%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
   color: var(--captain-color-accent);
   flex: 0 0 auto;
 }
@@ -167,7 +167,7 @@
   padding: 0.8rem 1rem;
   border-radius: var(--captain-radius-lg);
   border: 1px solid var(--captain-color-line);
-  background: color-mix(in srgb, var(--captain-color-accent) 10%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
 }
 
 .vault-restore-bar__summary {
@@ -245,7 +245,7 @@
 }
 
 .vault-adaptor-card:hover {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 35%, var(--captain-color-line));
+  border-color: var(--captain-color-accent);
   background: var(--captain-color-surface-raised);
   transform: translateY(-1px);
 }
@@ -253,7 +253,7 @@
 .vault-adaptor-card.is-selected {
   border-color: var(--captain-color-accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--captain-color-accent) 28%, transparent);
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
 }
 
 .vault-adaptor-card__mark {

@@ -9,17 +9,11 @@
   font-size: var(--captain-text-sm);
 }
 
-.moh-flags,
-.moh-row-actions,
-.moh-modal-actions {
+.moh-flags {
   display: flex;
   gap: 0.5rem;
   justify-content: flex-end;
   flex-wrap: wrap;
-}
-
-.moh-modal-actions {
-  margin-top: 1rem;
 }
 
 .moh-hint {

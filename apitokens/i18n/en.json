@@ -38,7 +38,7 @@
   "label.notes_optional": "Notes (optional)",
   "label.refresh_token": "Refresh token",
   "nav.api-tokens": "System API",
-  "page.lede": "Let another system manage this phone system through the API: create users and extensions, keep routes in sync, read call history and more. Each token has only the access you give it.",
+  "page.lede": "Let another system manage this phone system. Each token has only the access you give it.",
   "page.title": "System API",
   "page.title_2": "Generate new token",
   "page.title_3": "Copy these secrets now",

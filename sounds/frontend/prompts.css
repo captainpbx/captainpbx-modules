@@ -14,19 +14,6 @@
   font-size: var(--captain-text-sm);
 }
 
-.prompts-row-actions {
-  display: flex;
-  gap: 0.35rem;
-  justify-content: flex-end;
-}
-
-.prompts-modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
 .prompts-file-ready {
   margin: 0.25rem 0 0;
   font-size: var(--captain-text-sm);

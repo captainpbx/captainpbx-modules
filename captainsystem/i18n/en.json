@@ -58,7 +58,7 @@
   "label.stack_updates": "Stack updates (PHP, Node, MariaDB, Nginx)",
   "language.help": "Default UI language for login and for anyone who has not chosen their own in the profile menu. Call prompts stay under Sound languages.",
   "nav.captainsystem": "Captain Bridge",
-  "page.lede": "Appliance OS work: locale, IPv4 (DHCP or static), and outbound email (SMTP). Branding and retention stay under Settings. Debian packages stay under Captain Update Center.",
+  "page.lede": "Language, network address, and outgoing email for this server.",
   "page.title": "Captain Bridge",
   "page.title_2": "Locale",
   "page.title_3": "Network",

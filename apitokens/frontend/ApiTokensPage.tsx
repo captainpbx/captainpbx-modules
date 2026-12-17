@@ -388,7 +388,7 @@ export function ApiTokensPage() {
               ))}
             </div>
 
-            <div className="apitokens-form-actions">
+            <div className="ax-form-foot">
               <Button type="submit" variant="primary" disabled={saving || !name.trim()}>
                 {saving ? 'Creating…' : 'Generate token'}
               </Button>

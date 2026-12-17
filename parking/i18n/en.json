@@ -1,7 +1,7 @@
 {
   "nav.parking": "Parking",
   "page.title": "Parking",
-  "page.lede": "Set a live call aside so someone else can pick it up from any phone in this tenant.",
+  "page.lede": "Set a call aside so anybody can pick it up from another phone.",
   "live.title": "Parked calls",
   "live.lede": "Occupied slots light up with the waiting caller. Click Pick up (or the slot) to take the call on this phone.",
   "live.admin_lede": "Live occupancy for this tenant. Retrieve from any phone by dialing the slot number, or from the web phone Pick up button.",

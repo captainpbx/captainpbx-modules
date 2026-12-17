@@ -48,7 +48,7 @@
   "label.when_ids_bans_block": "When IDS bans, block",
   "label.within_minutes": "Within (minutes)",
   "nav.captainshield": "Captain Shield",
-  "page.lede": "Host protection for CaptainPBX — who may manage the box, who may talk SIP, and who is blocked. Lists accept IP, subnet (CIDR), or hostname (FQDN → all resolved IPs).",
+  "page.lede": "Who may manage this server, who may connect phones, and who is blocked.",
   "page.title": "Captain Shield",
   "page.title_10": "Restart setup",
   "page.title_11": "Emergency lockdown",

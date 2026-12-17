@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, postMultipart } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, MediaAuthorStudio, Modal, Page, Table, Toggle, useToast, type MediaAuthorSaveResult, usePageLoading } from '@captaincore/ui';
+import { askFirst, Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, MediaAuthorStudio, Modal, Page, Table, Toggle, useToast, type MediaAuthorSaveResult, usePageLoading } from '@captaincore/ui';
 import './moh.css';
 
 export const routePath = '/moh';
@@ -125,7 +125,7 @@ export function MohPage() {
 
   async function removeFile(fileId: string, filename: string): Promise<void> {
     if (!edit) return;
-    if (!window.confirm(`Remove “${filename}” from this class?`)) return;
+    if (!(await askFirst(`Remove “${filename}” from this class?`, { label: 'Remove' }))) return;
     const res = await api('DELETE', `/api/v1/moh/classes/${edit.id}/files/${fileId}`);
     if (!res.ok) throw new Error(String(res.data.error ?? 'delete_failed'));
     toast.success(t('toast.track_removed'));
@@ -135,7 +135,7 @@ export function MohPage() {
   }
 
   async function remove(row: MohClass): Promise<void> {
-    if (!window.confirm(`Delete MOH class “${row.name}”?`)) return;
+    if (!(await askFirst(`Delete MOH class “${row.name}”?`))) return;
     const res = await api('DELETE', `/api/v1/moh/classes/${row.id}`);
     if (!res.ok) {
       setError(String(res.data.error ?? 'delete_failed'));
@@ -190,7 +190,7 @@ export function MohPage() {
               </span>
             ),
             actions: (
-              <div className="moh-row-actions">
+              <div className="ax-row-actions">
                 <Button type="button" variant="ghost" onClick={() => openEdit(c)}>
                   Edit
                 </Button>

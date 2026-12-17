@@ -30,7 +30,7 @@
 }
 
 .captainimport-step.is-current {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 40%, var(--captain-color-line));
+  border-color: var(--captain-color-accent);
 }
 
 .captainimport-step-meta {
@@ -769,7 +769,6 @@
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-lg);
   padding: 14px 10px 10px;
-  box-shadow: var(--captain-shadow-sm);
 }
 .ci-rail-head {
   display: flex;
@@ -824,7 +823,7 @@
   color: var(--captain-color-muted);
 }
 .ci-rail-step.is-open {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 .ci-rail-mark {
   flex: 0 0 24px;
@@ -923,8 +922,8 @@
 }
 .ci-step-state.is-review {
   color: var(--captain-color-accent);
-  border-color: color-mix(in srgb, var(--captain-color-accent) 40%, transparent);
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, transparent);
+  border-color: var(--captain-color-line);
+  background: var(--captain-color-sunken);
 }
 .ci-step-state.is-blocked {
   color: var(--captain-color-danger);
@@ -978,7 +977,7 @@
 }
 .ci-banner.is-info {
   border-left-color: var(--captain-color-accent);
-  background: color-mix(in srgb, var(--captain-color-accent) 6%, transparent);
+  background: var(--captain-color-sunken);
 }
 .ci-banner-text {
   display: flex;
@@ -1022,12 +1021,12 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .ci-filter:hover {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 45%, var(--captain-color-line));
+  border-color: var(--captain-color-accent);
 }
 .ci-filter.is-active {
   border-color: var(--captain-color-accent);
   box-shadow: inset 0 0 0 1px var(--captain-color-accent);
-  background: color-mix(in srgb, var(--captain-color-accent) 6%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
 }
 .ci-filter-count {
   font-size: var(--captain-text-xl);
@@ -1124,8 +1123,8 @@
   gap: 10px;
   padding: 6px 8px 6px 14px;
   border-radius: var(--captain-radius-pill);
-  background: color-mix(in srgb, var(--captain-color-accent) 10%, var(--captain-color-surface));
-  border: 1px solid color-mix(in srgb, var(--captain-color-accent) 35%, var(--captain-color-line));
+  background: var(--captain-color-sunken);
+  border: 1px solid var(--captain-color-line);
   font-size: var(--captain-text-sm);
 }
 .ci-bulk-btn,
@@ -1187,7 +1186,7 @@
   background: var(--captain-row-hover);
 }
 .ci-table tbody tr.ci-row.is-selected td {
-  background: color-mix(in srgb, var(--captain-color-accent) 7%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 .ci-table tbody tr.ci-row.is-failed td:first-child {}
 .ci-table tbody tr.ci-row.is-skipped td {
@@ -1543,7 +1542,6 @@
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-lg);
   background: var(--captain-color-surface-raised);
-  box-shadow: var(--captain-shadow);
 }
 .ci-actionbar-status {
   font-size: var(--captain-text-sm);
@@ -1630,7 +1628,6 @@
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-lg);
   background: var(--captain-color-surface);
-  box-shadow: var(--captain-shadow-sm);
   min-width: 0;
 }
 .ci-start-card h3 {
@@ -1660,7 +1657,7 @@
 .ci-drop:hover:not(:disabled),
 .ci-drop.is-over {
   border-color: var(--captain-color-accent);
-  background: color-mix(in srgb, var(--captain-color-accent) 7%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 .ci-drop:disabled {
   cursor: default;
@@ -1728,7 +1725,7 @@
   background: var(--captain-row-hover);
 }
 .ci-start-row.is-chosen {
-  background: color-mix(in srgb, var(--captain-color-accent) 9%, transparent);
+  background: var(--captain-color-sunken);
 }
 .ci-start-row input {
   accent-color: var(--captain-color-accent);

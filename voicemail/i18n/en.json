@@ -115,7 +115,7 @@
   "label.temp_greeting_warning": "Temp greeting warning",
   "label.volume_gain": "Volume gain",
   "nav.voicemail": "Voicemail",
-  "page.lede": "Listen to voicemail for every mailbox in this office. Filter by date, extension, caller, or length. Storage and new vs heard counts are for the selected window.",
+  "page.lede": "Messages for every mailbox in this organization.",
   "page.title": "Voicemail",
   "page.title_2": "Tenant settings",
   "page.title_3": "No mailboxes yet",

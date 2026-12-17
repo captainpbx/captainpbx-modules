@@ -8,7 +8,7 @@
   "page.title": "Logs",
   "page.title_2": "No lines",
   "page.title_5": "System view only",
-  "page.lede_platform": "Platform stack logs via System Agent (Asterisk, web, jobs, database). Tenants use CDR for call detail.",
+  "page.lede_platform": "Logs of the services on this server.",
   "placeholder.substring": "substring…",
   "toast.download_started": "Download started"
 }

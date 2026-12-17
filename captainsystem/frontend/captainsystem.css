@@ -22,7 +22,6 @@
 
 .captainsystem-nic[data-active='true'] {
   border-color: var(--captain-color-accent);
-  box-shadow: var(--captain-shadow-sm);
 }
 
 .captainsystem-nic-name {

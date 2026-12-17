@@ -14,7 +14,6 @@
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-md);
   background: var(--captain-color-surface);
-  box-shadow: var(--captain-shadow-sm);
 }
 
 .cai-kpi__label {
@@ -34,13 +33,6 @@
   display: flex;
   justify-content: flex-end;
   margin: 0.75rem 0;
-}
-
-.cai-row-actions {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.35rem;
-  justify-content: flex-end;
 }
 
 .cai-people {
@@ -127,7 +119,6 @@
 .cai-view-seg__btn.is-active {
   color: var(--captain-color-text);
   background: var(--captain-color-surface);
-  box-shadow: var(--captain-shadow-sm);
 }
 
 .cai-people-search-wrap {
@@ -211,7 +202,7 @@
 }
 
 .cai-people-table tbody tr.is-selected {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
 }
 
 .cai-people-table__check {
@@ -254,7 +245,7 @@
 .cai-avatar.is-on {
   background: var(--captain-color-accent-fill);
   color: var(--captain-color-accent);
-  border-color: color-mix(in srgb, var(--captain-color-accent) 40%, var(--captain-color-line));
+  border-color: var(--captain-color-accent);
 }
 
 .cai-person__text {
@@ -311,7 +302,6 @@
   height: 1.05rem;
   border-radius: 50%;
   background: var(--captain-color-on-accent);
-  box-shadow: var(--captain-shadow-sm);
   transition: transform 0.15s ease;
 }
 
@@ -359,9 +349,8 @@
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;
   border-radius: var(--captain-radius-lg);
-  border: 1px solid color-mix(in srgb, var(--captain-color-accent) 35%, var(--captain-color-line));
-  background: color-mix(in srgb, var(--captain-color-accent) 10%, var(--captain-color-surface-raised));
-  box-shadow: var(--captain-shadow-sm);
+  border: 1px solid var(--captain-color-line);
+  background: var(--captain-color-sunken);
   color: var(--captain-color-text);
 }
 
@@ -504,7 +493,6 @@
   background: var(--captain-color-surface);
   color: var(--captain-color-text);
   min-height: 11rem;
-  box-shadow: var(--captain-shadow-sm);
 }
 
 .cai-vendor-card.is-soon {
@@ -512,7 +500,7 @@
 }
 
 .cai-vendor-card.is-default {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 55%, var(--captain-color-line));
+  border-color: var(--captain-color-line);
   box-shadow:
     var(--captain-shadow-sm),
     inset 0 0 0 1px color-mix(in srgb, var(--captain-color-accent) 25%, transparent);
@@ -585,13 +573,6 @@
   align-items: flex-start;
   margin-bottom: 1rem;
   color: var(--captain-color-text);
-}
-
-.cai-modal-actions {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: flex-end;
-  margin-top: 1rem;
 }
 
 .cai-usage-id {
@@ -747,7 +728,7 @@
   width: 3rem;
   height: 3rem;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--captain-color-accent) 18%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
   color: var(--captain-color-accent);
   font-size: var(--captain-text-lg);
   font-weight: 600;
@@ -795,7 +776,7 @@
 .cai-call__summary {
   padding: 1rem;
   border-radius: var(--captain-radius-md);
-  background: color-mix(in srgb, var(--captain-color-accent) 9%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
 }
 
 .cai-call__summary p {
@@ -914,9 +895,9 @@
 }
 
 .is-agent > .cai-talk__bubble {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 30%, var(--captain-color-line));
+  border-color: var(--captain-color-line);
   border-end-end-radius: var(--captain-radius-sm);
-  background: color-mix(in srgb, var(--captain-color-accent) 14%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
 }
 
 button.cai-talk__bubble {
@@ -1001,7 +982,7 @@ button.cai-talk__bubble:focus-visible {
   gap: 0.75rem 1.5rem;
   padding: 0.9rem 1.1rem;
   border-radius: var(--captain-radius-md);
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
 }
 
 .cai-allow__text {
@@ -1331,12 +1312,12 @@ button.cai-talk__bubble:focus-visible {
 }
 
 .cai-chip:hover {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 50%, var(--captain-color-line));
+  border-color: var(--captain-color-accent);
 }
 
 .cai-chip.is-active {
   background: var(--captain-color-accent-fill);
-  border-color: color-mix(in srgb, var(--captain-color-accent) 45%, var(--captain-color-line));
+  border-color: var(--captain-color-accent);
   color: var(--captain-color-text);
 }
 

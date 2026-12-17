@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, formatApiError } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, useToast, useViewOnly } from '@captaincore/ui';
+import { askFirst, Alert, Badge, Button, useToast, useViewOnly } from '@captaincore/ui';
 
 const WRITE_ORDER = [
   'teams',
@@ -221,11 +221,13 @@ export function GoLiveStep({ job, onChanged }: { job: Job; onChanged: () => Prom
           <Button
             variant="secondary"
             disabled={viewOnly || busy}
-            onClick={() => {
-              if (window.confirm(t('confirm.undo_all'))) {
-                void post('undo', 'toast.undo_all');
-              }
-            }}
+            onClick={() =>
+              void askFirst(t('confirm.undo_all'), { label: t('action.undo_all') }).then((yes) => {
+                if (yes) {
+                  void post('undo', 'toast.undo_all');
+                }
+              })
+            }
           >
             {t('action.undo_all')}
           </Button>

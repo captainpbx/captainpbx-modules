@@ -315,7 +315,7 @@
   "nav.captain-code": "Captain Code",
   "nav.captain-code-reports": "Captain Code Reports",
   "note.priority": "Emergency and Urgent codes always get through: they are never refused because too many calls are in progress. Page groups still follow their own busy setting — choose page groups set to page everyone so phones on a call hear it too.",
-  "page.lede": "Emergency codes. Staff dial a number; overhead speakers announce it, the right people are called, and everyone's answer is recorded.",
+  "page.lede": "Emergency codes that staff can dial to alert the right people at once.",
   "page.title": "Captain Code",
   "people.caller_help": "From any phone, and from the Emergency button in the web portal.",
   "people.caller_title": "Who may call this code",

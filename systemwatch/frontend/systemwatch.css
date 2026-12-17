@@ -179,7 +179,6 @@
   border-radius: var(--captain-radius-md);
   background: var(--captain-dropdown-bg);
   color: var(--captain-dropdown-fg);
-  box-shadow: var(--captain-shadow);
   text-align: left;
 }
 
@@ -340,7 +339,6 @@
   border: 1px solid var(--captain-color-line);
   background: var(--captain-color-surface);
   border-radius: var(--captain-radius-lg);
-  box-shadow: var(--captain-shadow-sm);
   overflow: hidden;
 }
 
@@ -390,7 +388,7 @@
   border-radius: var(--captain-radius-pill);
   font-size: var(--captain-text-xs);
   font-weight: 600;
-  background: color-mix(in srgb, var(--captain-color-accent) 16%, transparent);
+  background: var(--captain-color-sunken);
   color: var(--captain-color-accent);
 }
 
@@ -820,7 +818,6 @@
   background: var(--captain-color-surface);
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-lg);
-  box-shadow: var(--captain-shadow);
 }
 
 .pulse-chart-head {

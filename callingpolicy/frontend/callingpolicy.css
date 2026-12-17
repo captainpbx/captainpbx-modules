@@ -76,10 +76,6 @@
   color: var(--captain-color-muted);
 }
 
-.cp-row-actions {
-  white-space: nowrap;
-}
-
 .cp-form {
   display: flex;
   flex-direction: column;
@@ -125,8 +121,8 @@
 }
 
 .cp-choice__card.is-on {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 45%, transparent);
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, transparent);
+  border-color: var(--captain-color-accent);
+  background: var(--captain-color-accent-fill);
 }
 
 .cp-choice__card input {
@@ -303,9 +299,9 @@
   font-size: var(--captain-text-xs);
   line-height: 1.4;
   color: var(--captain-color-text);
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
   border-radius: 0.35rem;
-  border: 1px solid color-mix(in srgb, var(--captain-color-accent) 22%, var(--captain-color-line));
+  border: 1px solid var(--captain-color-line);
 }
 
 .cp-reports__filter-active-label {
@@ -333,7 +329,7 @@
 
 .cp-chip.is-active {
   background: var(--captain-color-accent-fill);
-  border-color: color-mix(in srgb, var(--captain-color-accent) 45%, var(--captain-color-line));
+  border-color: var(--captain-color-accent);
   color: var(--captain-color-accent);
 }
 
@@ -445,11 +441,11 @@
 }
 
 .cp-reports__kpis > .cp-kpi:hover {
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
 }
 
 .cp-reports__kpis > .cp-kpi.is-active {
-  background: color-mix(in srgb, var(--captain-color-accent) 14%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
   color: var(--captain-color-text);
   box-shadow: inset 0 -3px 0 var(--captain-color-accent);
 }
@@ -582,7 +578,7 @@
 }
 
 .cp-wizard__step.is-done:not(.is-active) {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 40%, transparent);
+  border-color: var(--captain-color-accent);
   color: var(--captain-color-accent);
 }
 
@@ -642,8 +638,8 @@
 }
 
 .cp-route-row.is-on {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 40%, transparent);
-  background: color-mix(in srgb, var(--captain-color-accent) 6%, transparent);
+  border-color: var(--captain-color-accent);
+  background: var(--captain-color-accent-fill);
 }
 
 .cp-route-row__name {
@@ -712,7 +708,7 @@
 }
 
 .cp-bulk__row.is-on {
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 
 .cp-bulk__primary {

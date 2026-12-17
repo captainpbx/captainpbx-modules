@@ -1,7 +1,7 @@
 {
   "nav.endpointwatch": "EndpointWatch",
   "page.title": "EndpointWatch",
-  "page.lede": "Registration and trunk usage for this tenant. The board opens from the last collect; Refresh talks to Asterisk.",
+  "page.lede": "Which phones and trunks are connected right now.",
   "updated.cached": "Last collect {{when}}",
   "action.refresh": "Refresh",
   "action.refreshing": "Refreshing…",
@@ -57,7 +57,6 @@
   "updated": "Updated {{when}}",
   "geoip.attribution": "IP Geolocation by DB-IP",
   "geoip.attribution_hint": "Location data uses the DB-IP Lite databases (CC BY 4.0).",
-
   "label.alert_grace_period": "Alert grace period",
   "help.alert_grace_period": "How long a condition must remain true before an alert becomes active. Filters brief registration or trunk blips so they do not create noise. Does not apply to frequent flapping alerts (those raise as soon as flapping is detected). Registration status is sampled about once per minute, so most endpoint and trunk alerts cannot detect changes faster than that.",
   "label.alert_cooldown_period": "Alert cooldown",
@@ -72,14 +71,12 @@
   "help.rtt_warn_ms": "Qualify RTT at or above this value is marked Degraded (warning) on endpoints and trunks.\n\nRequires Asterisk qualify / OPTIONS: RTT is measured only when PJSIP qualify is enabled on the contact (qualify_frequency > 0). If qualify is disabled, Asterisk reports no RTT — the RTT column stays empty and these latency thresholds do nothing for that device.\n\nExample: warn = 500 ms → a phone showing 520 ms is Degraded.",
   "label.rtt_critical_ms": "RTT critical",
   "help.rtt_critical_ms": "Qualify RTT at or above this value is marked Critical RTT. Must be ≥ RTT warn.\n\nSame qualify / OPTIONS requirement as RTT warn: if qualify is off, there is no RTT to compare, so Critical RTT will not fire for that endpoint or trunk.\n\nExample: warn = 500 ms, critical = 700 ms → 650 ms is Degraded; 750 ms is Critical RTT.",
-
   "label.reg_drop_enabled": "Registration drop",
   "help.reg_drop_enabled": "Compares the current online endpoint count to a rolling baseline (expected normal). On the first poll the baseline is set to that count and no alert fires. If no endpoints have ever been online (baseline 0), drop alerts stay off until at least one registration is observed. Later polls compute drop% = (baseline − online) ÷ baseline × 100. An alert is raised when drop% is at least the registration drop percent and online is below the baseline. Warning if it meets the percent; Critical if it reaches about twice that percent. The condition must also hold for the alert grace period before the card becomes active. While there is no drop alert, the baseline slowly adapts: new baseline ≈ 90% of the previous baseline + 10% of the current online count (so gradual changes are absorbed; sudden drops still stand out).",
   "label.reg_drop_percent": "Registration drop percent",
   "help.reg_drop_percent": "Threshold for drop% = (baseline − online) ÷ baseline × 100. Example with percent = 20 and baseline = 100: raise Warning when online ≤ 80; raise Critical when online ≤ about 60 (2× the percent). First poll never alerts (baseline is learned). No alert while baseline is still 0 (nothing registered yet). Baseline updates only when not in a drop: ≈ 90% previous + 10% current online.",
   "label.flap_alert_enabled": "Frequent flapping",
   "help.flap_alert_enabled": "Alarm type: Notice (Warn if transitions are several times the flap threshold). When enabled, raises as soon as flapping is marked — does not wait for the alert grace period or for the flap window to end. Detection still depends on periodic status sampling: changes are only seen when EndpointWatch samples Asterisk.",
-
   "label.trunk_status_enabled": "Trunk status monitoring",
   "help.trunk_status_enabled": "Master switch for trunk down, up, and RTT degrade alerts. Trunk down/up use registration or reachability. Trunk degrade (RTT) also needs PJSIP qualify / OPTIONS on the trunk — without qualify there is no RTT and degrade alerts will not fire.",
   "label.trunk_alert_down": "Alert when trunk goes down",
@@ -94,7 +91,6 @@
   "help.call_spike_percent": "Per-trunk threshold for spike% = (current concurrent calls − effective baseline) ÷ effective baseline × 100.\n\nEffective baseline = max(learned concurrent calls, minimum baseline).\n\nExample with percent = 50 and effective baseline = 50 concurrent calls:\n• Current = 50 → 0% → no alert\n• Current = 75 → 50% → Warning (after grace)\n• Current = 100 → 100% → Critical (after grace)\n• Current drops to 55 → 10% → alert clears automatically\n\nFirst sight of a trunk never alerts (learning).",
   "label.call_spike_min_baseline": "Minimum baseline (concurrent calls)",
   "help.call_spike_min_baseline": "Floor for the concurrent-call baseline used in spike%.\n\nBaseline means how many calls are active on that trunk at once (concurrent channels), not total calls in a day.\n\nWhy: if a quiet trunk’s learned baseline is 2 and it goes to 4, that is +100% — usually noise. With minimum baseline = 50, spike% uses at least 50 until real traffic learns higher.\n\nExample: minimum = 50, learned = 8, current = 40 → effective baseline = 50 → spike% is negative / no alert (40 < 50). Current = 100 → spike% = (100 − 50) ÷ 50 = 100%.\n\nSet this near a normal busy level for your trunks (or slightly below). Default is 20.",
-
   "label.geoip_enabled": "Enable GeoIP alerts",
   "help.geoip_enabled": "Controls country-change and allowlist alerts only. Location display and registration-history lookups work whenever DB-IP Lite databases are installed (captain geoip status). Off by default until you turn alerts on.",
   "help.geoip_enabled_not_ready": "Databases not ready — run captain geoip update first.",
@@ -114,7 +110,6 @@
   "help.geo_alert_allowed": "Critical alert when an online endpoint registers from a country that is not in the allowed countries list. Fires on first sight of a disallowed country (after alert grace period). Leave the list empty to disable allowlist enforcement.",
   "label.geo_allowed_countries": "Allowed country codes",
   "help.geo_allowed_countries": "Comma-separated ISO country codes that are permitted (example: IN, US, GB). Empty list means no allowlist check.",
-
   "label.maintenance_mode": "Maintenance mode",
   "help.maintenance_mode": "When enabled, all EndpointWatch alert promotions are muted immediately. Pending and active alerts are cleared. Use this for unplanned work (reboots, ISP cutover, upgrades).",
   "label.maintenance_schedule_enabled": "Enable schedule",
@@ -123,7 +118,6 @@
   "help.maintenance_start": "Start of the maintenance window (24-hour HH:MM). Supports overnight windows when end is earlier than start (example: 22:00–06:00).",
   "label.maintenance_end": "Schedule end",
   "help.maintenance_end": "End of the maintenance window (24-hour HH:MM). Same start and end means all day.",
-
   "reg.view_history": "View history",
   "reg.cell.last": "Last:",
   "reg.cell.ip": "IP:",

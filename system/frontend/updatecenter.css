@@ -9,7 +9,6 @@
   border-radius: var(--captain-radius-lg);
   border: 1px solid var(--captain-color-line);
   background: var(--captain-color-surface);
-  box-shadow: var(--captain-shadow-sm);
   padding: 1.05rem 1.15rem 1.2rem;
 }
 
@@ -77,20 +76,6 @@
 .updatecenter-meta strong {
   color: var(--captain-color-text);
   font-weight: 600;
-}
-
-.updatecenter-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  justify-content: flex-end;
-  align-items: center;
-}
-
-@media (max-width: 720px) {
-  .updatecenter-actions {
-    justify-content: flex-start;
-  }
 }
 
 .updatecenter-toolbar {

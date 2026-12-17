@@ -72,7 +72,7 @@
   "label.where_should_the_call_go": "Where should the call go?",
   "nav.ivr": "IVR",
   "nav.ivr-reports": "IVR Analytics",
-  "page.lede": "Build interactive menus with a classic form or a visual canvas. Publish a flow, then pick it as an inbound destination.",
+  "page.lede": "Menus that answer calls and guide callers. Publish one, then choose it in an inbound route.",
   "page.title": "Timeout destination",
   "page.title_2": "Invalid destination",
   "page.title_3": "IVR",

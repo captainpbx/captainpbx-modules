@@ -2214,7 +2214,7 @@ function ManagedFirewallList({
                     </p>
                   ) : null}
                 </div>
-                <div className="captainshield-list-entry-actions">{actions(key)}</div>
+                <div className="ax-row-actions">{actions(key)}</div>
               </li>
             );
           })}

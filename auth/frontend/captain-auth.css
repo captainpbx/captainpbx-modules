@@ -130,7 +130,6 @@
   border: 1px solid var(--captain-color-line);
   background: var(--captain-color-surface-raised);
   color: var(--captain-color-text);
-  box-shadow: var(--captain-shadow);
 }
 
 .captain-auth-gate-card h1 {

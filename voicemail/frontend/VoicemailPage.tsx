@@ -626,7 +626,7 @@ function MessagesPanel() {
               <AudioPlayer className="vm-player" fetchUrl={row.audio_url} durationMs={row.duration_ms} />
             ),
             actions: (
-              <div className="vm-actions">
+              <div className="ax-row-actions">
                 <button
                   type="button"
                   className="vm-icon-btn"

@@ -11,7 +11,6 @@
   font-weight: 600;
   border-width: 1px;
   border-style: solid;
-  box-shadow: var(--captain-shadow-sm);
 }
 
 .ax-page:has(.certs-page) .ax-page-actions .ax-btn-secondary,
@@ -117,13 +116,6 @@
 
 .certs-sans-count {
   color: var(--captain-color-muted);
-}
-
-.certs-row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  justify-content: flex-end;
 }
 
 .certs-muted {

@@ -1,8 +1,8 @@
 {
   "page.title": "Calling Policy",
-  "page.lede": "Create Outside rules (outside lines) and Inside rules (desk-to-desk) separately. Assign both on Extensions or Teams.",
+  "page.lede": "Rules for outside lines and desk-to-desk calls. Assign them to extensions or teams.",
   "usage.title": "Calling Policy Analytics",
-  "usage.lede": "This report lists calling-policy events for this tenant: blocked outside or desk-to-desk calls, blocked number patterns, and PIN checks. Use the filters to narrow the time range and event type.",
+  "usage.lede": "Blocked calls, blocked number patterns, and PIN checks.",
   "usage.summary_aria": "Summary counts",
   "usage.empty_title": "No activity in this range",
   "usage.empty_body": "Blocked calls and PIN events appear here. Widen the date range if needed.",

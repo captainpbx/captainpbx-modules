@@ -31,7 +31,7 @@
   "label.register_expires": "REGISTER expiry (seconds)",
   "label.startup_jitter_ms": "Startup jitter (ms)",
   "label.wallboard_poll_ms": "Wallboard poll (ms)",
-  "lede": "Defaults for every portal browser phone. Change these when a large floor reconnects at once — nothing is baked into the client.",
+  "lede": "Defaults for phones that run in the browser.",
   "nav.webrtc": "Browser phone",
   "page.title": "Browser phone",
   "panel.load": "Load and reconnect",

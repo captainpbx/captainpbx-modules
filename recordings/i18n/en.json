@@ -117,7 +117,7 @@
   "notice.tone": "Beep",
   "notice.prompt": "Play a prompt",
   "notice.choose_prompt": "Choose a prompt",
-  "page.lede": "Listen, download, and keep call recordings. When to record follows each route, extension, queue, ring group, and IVR unless Recording for this office is Off or Always.",
+  "page.lede": "Listen to, download, and manage call recordings.",
   "page.help": "New recordings usually appear within 15 minutes after the call ends. They are not added the instant the call hangs up. Use Find new recordings now on Settings if you need one sooner.",
   "page.help_filters": "Use Today / 7 days / 30 days, then Apply. On an answered call, *1 starts or stops recording and *3 pauses or resumes. Empty files follow the setting under Settings.",
   "page.title": "Call recordings",

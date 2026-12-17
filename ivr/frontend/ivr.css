@@ -131,7 +131,7 @@
 }
 
 .ivr-builder__canvas .react-flow__selection {
-  background: color-mix(in srgb, var(--captain-color-accent) 16%, transparent);
+  background: var(--captain-color-sunken);
   border: 1px solid var(--captain-color-accent);
 }
 
@@ -173,7 +173,6 @@
   background: var(--captain-color-surface-raised);
   border: 1px solid var(--captain-color-line);
   border-radius: 8px;
-  box-shadow: var(--captain-shadow-sm);
 }
 
 .ivr-zoom__btn {
@@ -201,7 +200,6 @@
   overflow: hidden;
   border: 1px solid var(--captain-color-line);
   border-radius: 8px;
-  box-shadow: var(--captain-shadow-sm);
   background: var(--captain-color-surface-raised);
 }
 
@@ -543,7 +541,6 @@
   padding: 1rem 1.15rem;
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-lg);
-  box-shadow: var(--captain-shadow);
   background: var(--captain-color-surface-raised);
   font-size: var(--captain-text-sm);
   color: var(--captain-color-text);
@@ -591,7 +588,6 @@
   border-radius: var(--captain-radius-lg);
   border: 1px solid var(--captain-color-line);
   background: var(--captain-color-surface-raised);
-  box-shadow: var(--captain-shadow-sm);
   font-size: var(--captain-text-xs);
   position: relative;
   overflow: visible;
@@ -652,7 +648,7 @@
 .ivr-node__badge--destination { background: color-mix(in srgb, var(--captain-color-warning) 16%, var(--captain-color-surface)); color: var(--captain-color-warning); }
 .ivr-node__badge--hangup { background: var(--captain-color-chip); color: var(--captain-color-muted); }
 .ivr-node__badge--announcement { background: color-mix(in srgb, var(--captain-brand-purple) 18%, var(--captain-color-surface)); color: var(--captain-brand-purple); }
-.ivr-node__badge--moh { background: color-mix(in srgb, var(--captain-brand-cyan) 16%, var(--captain-color-surface)); color: var(--captain-brand-cyan); }
+.ivr-node__badge--moh { background: var(--captain-color-sunken); color: var(--captain-brand-cyan); }
 .ivr-node__badge--ivr { background: var(--captain-color-accent-fill); color: var(--captain-color-accent); }
 .ivr-node__badge--queue { background: color-mix(in srgb, var(--captain-color-warning) 18%, var(--captain-color-surface)); color: var(--captain-color-warning); }
 .ivr-node__badge--ringgroup { background: color-mix(in srgb, var(--captain-color-success) 18%, var(--captain-color-surface)); color: var(--captain-color-success); }
@@ -872,7 +868,6 @@
   background: var(--captain-color-surface-raised);
   color: var(--captain-color-text);
   font-size: var(--captain-text-xs);
-  box-shadow: var(--captain-shadow-sm);
 }
 
 .ivr-node__port.is-wired .ivr-node__port-label {
@@ -1334,7 +1329,7 @@
 }
 
 .ivr-table-wrap tbody tr.is-selected td {
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
 }
 
 .ivr-mono {

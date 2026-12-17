@@ -12,7 +12,7 @@
   "label.notes": "Notes",
   "label.tenant_default": "Tenant default",
   "nav.moh": "Music on Hold",
-  "page.lede": "Hold music classes for this tenant. Set class options and add tracks (upload or record) in one place.",
+  "page.lede": "What callers hear while they wait.",
   "page.title": "Music on Hold",
   "page.title_2": "No MOH classes",
   "placeholder.auto_from_name": "auto from name",

@@ -106,7 +106,7 @@ export function PortalRecordingsPage() {
                 <p className="rec-status">{t('rec.no_audio')}</p>
               )}
               {recordingPlayable(row) ? (
-                <div className="portal-rec-actions">
+                <div className="ax-row-actions">
                   <Button type="button" variant="secondary" viewOk onClick={() => void download(row)}>
                     {t('rec.download')}
                   </Button>

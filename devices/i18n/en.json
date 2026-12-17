@@ -1,6 +1,6 @@
 {
   "action.create_sip_endpoint": "Create SIP endpoint",
-  "page.lede": "One PJSIP endpoint per device, named from the extension (for example acme-1001-1). Apply writes Asterisk config. The secret is shown once.",
+  "page.lede": "One entry per phone. The password is shown once.",
   "page.title": "Devices",
   "toast.apply_failed": "Apply failed",
   "toast.pjsip_applied": "PJSIP applied",

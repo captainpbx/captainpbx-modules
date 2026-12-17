@@ -426,7 +426,7 @@ export function CertsPage() {
                 ),
                 def: c.is_default_https ? <Badge tone="ok">Default</Badge> : <span className="certs-muted">—</span>,
                 actions: (
-                  <div className="certs-row-actions">
+                  <div className="ax-row-actions">
                     <Button type="button" variant="secondary" onClick={() => setViewCert(c)}>
                       View
                     </Button>

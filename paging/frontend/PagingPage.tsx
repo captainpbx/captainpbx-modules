@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api } from '@captaincore/api';
-import { Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, Modal, Page, Table, Toggle, useToast, usePageLoading } from '@captaincore/ui';
+import { askFirst, Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, Modal, Page, Table, Toggle, useToast, usePageLoading } from '@captaincore/ui';
 import './paging.css';
 
 export const routePath = '/paging';
@@ -278,7 +278,7 @@ export function PagingPage() {
   }
 
   async function remove(row: Group): Promise<void> {
-    if (!window.confirm(`Delete “${row.name}”?`)) return;
+    if (!(await askFirst(`Delete “${row.name}”?`))) return;
     const res = await api('DELETE', `/api/v1/paging/${row.id}`);
     if (!res.ok) {
       setError(String(res.data.error ?? 'delete_failed'));
@@ -324,7 +324,7 @@ export function PagingPage() {
             mode: r.duplex ? 'Talkback' : 'Announce',
             members: (r.members ?? []).map((m) => m.number).join(', ') || '—',
             actions: (
-              <div className="pg-row-actions">
+              <div className="ax-row-actions">
                 <Button type="button" variant="ghost" onClick={() => openEdit(r)}>
                   Edit
                 </Button>
@@ -446,7 +446,7 @@ export function PagingPage() {
                 />
               </Field>
             </Fields>
-            <div className="pg-modal-actions">
+            <div className="ax-form-foot">
               <Button type="button" variant="ghost" onClick={() => setEdit(undefined)}>
                 Cancel
               </Button>

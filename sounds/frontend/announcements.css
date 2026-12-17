@@ -9,14 +9,3 @@
   flex-wrap: wrap;
   gap: 0.35rem;
 }
-
-.ann-row-actions,
-.ann-modal-actions {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: flex-end;
-}
-
-.ann-modal-actions {
-  margin-top: 1rem;
-}

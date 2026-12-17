@@ -222,7 +222,7 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
               <span className="prompts-muted">No file</span>
             ),
             actions: (
-              <div className="prompts-row-actions">
+              <div className="ax-row-actions">
                 <Button type="button" variant="ghost" onClick={() => openEdit(p)}>
                   Edit
                 </Button>

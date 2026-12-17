@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@captaincore/api';
 import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, Modal, Page, Table, useToast, usePageLoading, useViewOnly } from '@captaincore/ui';
+import { askFirst, Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, Modal, Page, Table, useToast, usePageLoading, useViewOnly } from '@captaincore/ui';
 import { IvrBuilder, type IvrGraph } from './IvrBuilder';
 import { IvrFormEditor } from './IvrFormEditor';
 import type { IvrEditorMode } from './ivrFormModel';
@@ -151,7 +151,7 @@ export function IvrPage() {
   }
 
   async function remove(row: FlowRow): Promise<void> {
-    if (!window.confirm(`Delete IVR “${row.name}”?`)) return;
+    if (!(await askFirst(`Delete IVR “${row.name}”?`))) return;
     if ((await api('DELETE', `/api/v1/ivr/flows/${row.id}`, {})).ok) {
       toast.success(t('toast.ivr_deleted'));
       notifyApplyStateChanged();
@@ -291,7 +291,7 @@ export function IvrPage() {
                     <Badge tone="muted">Draft</Badge>
                   )}
                 </td>
-                <td className="ax-table-actions">
+                <td className="is-end">
                   <Button variant="secondary" viewOk onClick={() => void openEditor(row.id)}>
                     Edit
                   </Button>
@@ -320,7 +320,7 @@ export function IvrPage() {
                 </select>
               </Field>
             </Fields>
-            <div className="ax-modal-actions">
+            <div className="ax-form-foot">
               <Button type="button" variant="secondary" onClick={() => setCreating(false)}>
                 Cancel
               </Button>

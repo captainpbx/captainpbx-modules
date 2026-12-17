@@ -193,7 +193,7 @@ export function AnnouncementsPanel({ onAddPrompt, reloadToken = 0 }: Props) {
               </span>
             ),
             actions: (
-              <div className="ann-row-actions">
+              <div className="ax-row-actions">
                 <Button type="button" variant="ghost" onClick={() => openEdit(r)}>
                   Edit
                 </Button>
@@ -259,7 +259,7 @@ export function AnnouncementsPanel({ onAddPrompt, reloadToken = 0 }: Props) {
                 <Toggle checked={form.enabled} onChange={(v) => setForm({ ...form, enabled: v })} />
               </Field>
             </Fields>
-            <div className="ann-modal-actions">
+            <div className="ax-form-foot">
               <Button type="button" variant="ghost" onClick={() => setEdit(undefined)}>
                 Cancel
               </Button>

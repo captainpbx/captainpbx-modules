@@ -767,7 +767,7 @@ export function RecordingsPage() {
                   <span className="rec-status">{t(recordingPlayLabelKey(r))}</span>
                 ),
                 actions: (
-                  <div className="rec-actions">
+                  <div className="ax-row-actions">
                     {recordingPlayable(r) ? (
                       <button
                         type="button"

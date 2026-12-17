@@ -1,7 +1,7 @@
 {
   "nav.audit": "Captain Audit",
   "page.title": "Captain Audit",
-  "page.lede": "Who created, changed, or deleted something in the UI or API — plus sign-in and sign-out. Times are in {{timezone}} (system timezone). Secrets are never stored.",
+  "page.lede": "Who changed what, and who signed in. Times are in {{timezone}}.",
   "placeholder.who_action_ip_or_item": "Who, action, IP, or item",
   "filter.who": "Who",
   "filter.who_all": "All users",

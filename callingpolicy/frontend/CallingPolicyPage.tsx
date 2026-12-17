@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import {
+  askFirst,
   Alert,
   Badge,
   Button,
@@ -394,7 +395,7 @@ export function CallingPolicyPage() {
   }
 
   async function remove(id: string) {
-    if (!window.confirm(t('confirm.delete'))) return;
+    if (!(await askFirst(t('confirm.delete')))) return;
     const res = await api('DELETE', `/api/v1/calling-policy/${id}`);
     if (!res.ok) {
       toast.error(t('toast.delete_failed'));
@@ -549,7 +550,7 @@ export function CallingPolicyPage() {
                   <td>
                     <Badge tone={row.enabled ? 'ok' : 'muted'}>{row.enabled ? t('status.on') : t('status.off')}</Badge>
                   </td>
-                  <td className="cp-row-actions">
+                  <td className="is-end">
                     <Button type="button" variant="ghost" onClick={() => openEdit(row)}>{t('action.edit')}</Button>
                     <Button type="button" variant="ghost" onClick={() => void remove(row.id)}>{t('action.delete')}</Button>
                   </td>

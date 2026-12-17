@@ -23,7 +23,7 @@
   "label.private_key_pem": "Private key (PEM)",
   "label.subject_alternative_names": "Subject alternative names",
   "nav.certs": "Captain Trust",
-  "page.lede": "TLS certificates for appliance HTTPS (nginx). Inventory holds every leaf; one row is the active default.",
+  "page.lede": "Certificates for secure web access. One is in use at a time.",
   "page.title": "Captain Trust",
   "page.title_2": "Loading certificates…",
   "page.title_3": "No certificates yet",

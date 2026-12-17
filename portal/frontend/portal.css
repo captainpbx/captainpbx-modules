@@ -167,8 +167,8 @@
 
 .portal-top .user-profile-trigger:hover,
 .portal-top .user-profile.is-open .user-profile-trigger {
-  background-color: color-mix(in srgb, var(--captain-brand-cyan) 12%, var(--captain-color-chip));
-  border-color: color-mix(in srgb, var(--captain-brand-cyan) 32%, var(--captain-color-line));
+  background-color: var(--captain-color-accent-fill);
+  border-color: var(--captain-color-accent);
 }
 
 .portal-body {
@@ -405,7 +405,6 @@
   background: var(--captain-color-surface);
   border-radius: var(--captain-radius-lg);
   padding: 0;
-  box-shadow: var(--captain-shadow-sm);
 }
 
 .portal-tile.is-dragging {
@@ -540,7 +539,7 @@
   height: 2rem;
   border: 0;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
+  background: var(--captain-color-sunken);
   color: var(--captain-color-accent);
   cursor: pointer;
 }
@@ -603,8 +602,8 @@
 }
 
 .portal-status-rows li.is-on {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 28%, var(--captain-color-line));
-  background: color-mix(in srgb, var(--captain-color-accent) 7%, var(--captain-color-bg));
+  border-color: var(--captain-color-accent);
+  background: var(--captain-color-accent-fill);
 }
 
 .portal-status-label {
@@ -1021,7 +1020,7 @@
 }
 
 .portal-pad-key:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--captain-color-accent) 14%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
 }
 
 .portal-pad-key:active:not(:disabled) {
@@ -1174,7 +1173,7 @@
 }
 
 .portal-phone-fav-list button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--captain-color-accent) 10%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 
 .portal-phone-fav-list button:disabled {
@@ -1260,7 +1259,7 @@
 }
 
 .portal-phone-log button:hover {
-  background: color-mix(in srgb, var(--captain-color-accent) 10%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 
 .portal-phone-log strong,
@@ -1361,12 +1360,12 @@
 
 .portal-dock-hero.is-consult .portal-dock-avatar {
   background: var(--captain-color-accent-fill);
-  border-color: color-mix(in srgb, var(--captain-color-accent) 45%, var(--captain-color-surface));
+  border-color: var(--captain-color-line);
 }
 
 .portal-dock-hero.is-dialing .portal-dock-avatar {
   background: var(--captain-color-accent-fill);
-  border-color: color-mix(in srgb, var(--captain-color-accent) 50%, var(--captain-color-surface));
+  border-color: var(--captain-color-line);
 }
 
 .portal-dock-avatar__pulse {
@@ -1429,9 +1428,9 @@
 
 .portal-dock-chip.is-consult,
 .portal-dock-chip.is-muted {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
   color: var(--captain-color-accent);
-  border-color: color-mix(in srgb, var(--captain-color-accent) 28%, transparent);
+  border-color: var(--captain-color-line);
 }
 
 .portal-dock-chip.is-muted {
@@ -1567,7 +1566,7 @@
   gap: 0.45rem;
   padding: 0.9rem 0.95rem 0.95rem;
   border-radius: var(--captain-radius-lg);
-  border: 1px solid color-mix(in srgb, var(--captain-color-accent) 42%, var(--captain-color-line));
+  border: 1px solid var(--captain-color-line);
   background: var(--captain-color-surface-raised);
   box-shadow: 0 18px 48px rgba(15, 23, 42, 0.28);
   max-height: min(22rem, calc(100dvh - 2.4rem));
@@ -1594,8 +1593,8 @@
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  background: color-mix(in srgb, var(--captain-color-accent) 16%, var(--captain-color-surface));
-  border: 1px solid color-mix(in srgb, var(--captain-color-accent) 35%, var(--captain-color-line));
+  background: var(--captain-color-sunken);
+  border: 1px solid var(--captain-color-line);
   animation: portal-ring 1.4s ease-out infinite;
 }
 
@@ -1771,8 +1770,8 @@
 }
 
 .portal-dock-pad-key:hover {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 45%, var(--captain-color-line));
-  background: color-mix(in srgb, var(--captain-color-accent) 10%, var(--captain-color-surface));
+  border-color: var(--captain-color-accent);
+  background: var(--captain-color-accent-fill);
 }
 
 .portal-dock-pad-key:active {
@@ -1831,7 +1830,7 @@
 
 .portal-dock-act:hover .portal-dock-act__icon {
   transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--captain-color-accent) 40%, var(--captain-color-line));
+  border-color: var(--captain-color-accent);
   box-shadow: var(--captain-shadow-sm);
 }
 
@@ -1854,8 +1853,8 @@
 }
 
 .portal-dock-act--accent .portal-dock-act__icon {
-  background: color-mix(in srgb, var(--captain-color-accent) 14%, var(--captain-color-surface));
-  border-color: color-mix(in srgb, var(--captain-color-accent) 40%, transparent);
+  background: var(--captain-color-sunken);
+  border-color: var(--captain-color-line);
   color: var(--captain-color-accent);
 }
 
@@ -1955,7 +1954,7 @@
 }
 
 .portal-dock-xfer__hits li.is-picked {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 
 .portal-dock-xfer__hit {
@@ -2088,8 +2087,8 @@
 
 .portal-dock-xfer__kind:not(:disabled):hover,
 .portal-dock-xfer__kind:not(:disabled):focus-visible {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 40%, var(--captain-color-line));
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, var(--captain-color-surface));
+  border-color: var(--captain-color-accent);
+  background: var(--captain-color-accent-fill);
 }
 
 .portal-dock-xfer__kind-icon {
@@ -2106,17 +2105,17 @@
 }
 
 .portal-dock-xfer__kind--blind .portal-dock-xfer__kind-icon {
-  background: color-mix(in srgb, var(--captain-color-accent) 16%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
   color: var(--captain-color-accent);
 }
 
 .portal-dock-xfer__kind--attended .portal-dock-xfer__kind-icon {
-  background: color-mix(in srgb, var(--captain-color-accent) 16%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
   color: var(--captain-color-accent);
 }
 
 .portal-dock-xfer--live {
-  background: color-mix(in srgb, var(--captain-color-accent) 10%, var(--captain-color-surface-raised));
+  background: var(--captain-color-sunken);
 }
 
 @keyframes portal-ring {
@@ -2758,7 +2757,7 @@
   margin: 0;
   padding: 0.45rem 0.7rem;
   border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
   font-size: var(--captain-text-sm);
 }
 
@@ -2822,7 +2821,7 @@
 }
 
 .portal-qdesk-side section.has-callers {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 40%, var(--captain-color-line));
+  border-color: var(--captain-color-line);
 }
 
 .portal-qdesk-strip span {
@@ -2838,7 +2837,7 @@
 .portal-qdesk-strip .is-hot,
 .portal-wall-strip .is-hot,
 .portal-wall-card.has-wait {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 45%, var(--captain-color-line));
+  border-color: var(--captain-color-line);
 }
 
 .portal-qdesk-strip .is-hot strong,
@@ -3096,8 +3095,8 @@
 .portal-qdesk-tile.is-paused .portal-qdesk-tile-dot { background: var(--captain-color-warning); }
 
 .portal-qdesk-tile.is-talking {
-  background: color-mix(in srgb, var(--captain-brand-cyan) 12%, var(--captain-color-surface));
-  border-color: color-mix(in srgb, var(--captain-brand-cyan) 50%, var(--captain-color-line));
+  background: var(--captain-color-sunken);
+  border-color: var(--captain-color-line);
 }
 
 .portal-qdesk-tile.is-talking .portal-qdesk-tile-dot { background: var(--captain-brand-cyan); }

@@ -134,7 +134,7 @@
 }
 
 .vm-kpi--btn:hover {
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
 }
 
 .vm-kpi--btn.is-active {
@@ -239,15 +239,6 @@
   padding-right: 0.85rem;
 }
 
-.vm-actions {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.75rem;
-  align-items: center;
-  justify-content: flex-end;
-  padding-inline: 0.25rem;
-}
-
 .vm-sort {
   appearance: none;
   display: inline-flex;
@@ -307,7 +298,7 @@
 }
 
 .vm-icon-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
+  background: var(--captain-color-accent-fill);
   color: var(--captain-color-accent);
 }
 
@@ -348,7 +339,7 @@
 }
 
 .vm-audio-icon .ax-audio__play:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
+  background: var(--captain-color-accent-fill);
   color: var(--captain-color-accent);
   transform: none;
   filter: none;
@@ -394,11 +385,10 @@
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-lg);
   background: var(--captain-color-surface);
-  box-shadow: var(--captain-shadow-sm);
 }
 
 .vm-card.is-new {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 40%, var(--captain-color-line));
+  border-color: var(--captain-color-line);
 }
 
 .vm-card__meta {
@@ -583,7 +573,7 @@ html[data-theme="dark"] .vm-preview :is([style*="color:#64748b"], [style*="color
 }
 
 .vm-greet--portal .vm-greet__card.is-recorded {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 35%, var(--captain-color-line));
+  border-color: var(--captain-color-line);
 }
 
 .vm-greet__card {

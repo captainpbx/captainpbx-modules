@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, formatApiError } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Button, HelpTip, useToast } from '@captaincore/ui';
+import { askFirst, Alert, Button, HelpTip, useToast } from '@captaincore/ui';
 
 export type PersonPolicy = {
   user_id: string;
@@ -275,10 +275,10 @@ export function PeoplePoliciesPanel() {
       toast.error(t('bulk.need_selection'));
       return;
     }
-    if (mode === 'all' && !window.confirm(t('bulk.confirm_all', { count: meta.total }))) {
+    if (mode === 'all' && !(await askFirst(t('bulk.confirm_all', { count: meta.total }), { danger: false }))) {
       return;
     }
-    if (mode === 'matching' && !window.confirm(t('bulk.confirm_matching', { count: meta.matched }))) {
+    if (mode === 'matching' && !(await askFirst(t('bulk.confirm_matching', { count: meta.matched }), { danger: false }))) {
       return;
     }
     setBusy(true);

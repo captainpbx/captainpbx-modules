@@ -556,7 +556,7 @@ export function PortalVoicemailPage() {
                   </select>
                 ),
                 actions: (
-                  <div className="vm-actions">
+                  <div className="ax-row-actions">
                     {row.is_new ? (
                       <button
                         type="button"

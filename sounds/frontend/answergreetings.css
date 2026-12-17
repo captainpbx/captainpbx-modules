@@ -6,17 +6,10 @@
   margin: 0 0 0.85rem;
 }
 
-.ag-row-actions,
-.ag-modal-actions,
 .ag-order {
   display: flex;
   gap: 0.35rem;
   align-items: center;
-}
-
-.ag-modal-actions {
-  justify-content: flex-end;
-  margin-top: 1rem;
 }
 
 .ag-flags {

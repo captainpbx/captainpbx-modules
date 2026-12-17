@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '@captaincore/api';
 import {
+  askFirst,
   Alert,
   Button,
   EmptyState,
@@ -667,7 +668,7 @@ export function VaultPage() {
       ids.length === 1
         ? 'Remove this run from recent history? The vault archive is not deleted.'
         : `Remove ${ids.length} runs from recent history? Vault archives are not deleted.`;
-    if (!window.confirm(label)) return;
+    if (!(await askFirst(label))) return;
     setBusyKey(ids.length === 1 ? `delete-run:${ids[0]}` : 'delete-runs');
     const res = await api('DELETE', '/api/v1/vault/runs', { ids });
     setBusyKey(null);
@@ -774,7 +775,7 @@ export function VaultPage() {
 
   async function deleteRemote(prefix: string) {
     if (!destId || !prefix) return;
-    if (!window.confirm('Delete this backup from the vault? This cannot be undone.')) return;
+    if (!(await askFirst('Delete this backup from the vault? This cannot be undone.'))) return;
     setBusyKey(`delete-remote:${prefix}`);
     const res = await api('DELETE', '/api/v1/vault/remote', {
       destination_id: destId,

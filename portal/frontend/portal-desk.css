@@ -1052,7 +1052,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-qd-table tbody tr.is-open,
 .portal-qd-grid li.is-open {
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 
 .portal-qd-listen {

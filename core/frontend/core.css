@@ -48,7 +48,7 @@
   }
 
 .ops-overall.is-ok {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 55%, var(--captain-color-line));
+  border-color: var(--captain-color-line);
 }
 
 .ops-overall.is-warn {

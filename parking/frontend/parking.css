@@ -4,19 +4,6 @@
   margin: 0.75rem 0 1rem;
 }
 
-.pk-row-actions {
-  display: flex;
-  gap: 0.35rem;
-  justify-content: flex-end;
-}
-
-.pk-modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
 .pk-hint {
   font-size: var(--captain-text-sm);
   color: var(--captain-color-muted);
@@ -65,7 +52,7 @@
   font-weight: 600;
   padding: 0.28rem 0.7rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--captain-color-accent) 14%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
   color: var(--captain-color-accent);
 }
 
@@ -172,8 +159,8 @@
 .pk-slot.is-busy {
   cursor: pointer;
   border-style: solid;
-  border-color: color-mix(in srgb, var(--captain-color-accent) 45%, var(--captain-color-line));
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, var(--captain-color-surface));
+  border-color: var(--captain-color-line);
+  background: var(--captain-color-sunken);
   box-shadow: 0 1px 0 color-mix(in srgb, var(--captain-color-surface) 55%, transparent) inset;
 }
 

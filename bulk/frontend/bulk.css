@@ -35,7 +35,7 @@
 }
 
 .bulk-status-banner.is-busy {
-  border-color: color-mix(in srgb, var(--captain-color-accent) 40%, var(--captain-color-line));
+  border-color: var(--captain-color-line);
 }
 
 .bulk-module-grid {
@@ -54,7 +54,6 @@
   background: var(--captain-color-surface);
   color: var(--captain-color-text);
   min-height: 10.5rem;
-  box-shadow: var(--captain-shadow-sm);
 }
 
 .bulk-module-card.is-off {

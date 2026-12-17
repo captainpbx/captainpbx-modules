@@ -4,12 +4,6 @@
   margin: 0.75rem 0 1rem;
 }
 
-.pg-row-actions {
-  display: flex;
-  gap: 0.35rem;
-  justify-content: flex-end;
-}
-
 .pg-picker {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -74,7 +68,7 @@
 }
 
 .pg-picker-list li.is-on {
-  background: color-mix(in srgb, var(--captain-color-accent) 8%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 
 .pg-picker-empty {
@@ -100,7 +94,7 @@
 }
 
 .pg-picker-add:hover {
-  background: color-mix(in srgb, var(--captain-color-accent) 10%, transparent);
+  background: var(--captain-color-accent-fill);
 }
 
 .pg-picker-ext {
@@ -163,13 +157,6 @@
   cursor: default;
 }
 
-.pg-modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
 .pg-form .ax-field:has(.pg-choices) {
   flex-direction: column;
   align-items: stretch;
@@ -192,19 +179,19 @@
   gap: 0.28rem;
   margin: 0;
   padding: 0.55rem 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--captain-color-accent) 18%, var(--captain-color-line));
+  border: 1px solid var(--captain-color-line);
   border-radius: calc(var(--captain-radius-lg) - 0.12rem);
-  background: color-mix(in srgb, var(--captain-color-accent) 6%, var(--captain-color-surface));
+  background: var(--captain-color-sunken);
   cursor: pointer;
 }
 
 .pg-choice:hover {
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
 }
 
 .pg-choice.is-selected {
   border-color: var(--captain-btn-bg);
-  background: color-mix(in srgb, var(--captain-color-accent) 16%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
 }
 
 .pg-choice-top {

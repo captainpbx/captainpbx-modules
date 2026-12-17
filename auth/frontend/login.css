@@ -37,7 +37,6 @@
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-xl);
   color: var(--captain-color-text);
-  box-shadow: var(--captain-shadow);
 }
 
 .login-card .brand {

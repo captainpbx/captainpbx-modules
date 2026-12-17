@@ -126,7 +126,7 @@ export function CallersPanel() {
           last: when(c.last_call_at),
           remember: t(c.remember ? 'status.on' : 'status.off'),
           actions: (
-            <div className="cai-row-actions cai-agent-actions">
+            <div className="ax-row-actions cai-agent-actions">
               <Button variant="ghost" viewOk onClick={() => void show(c)}>
                 {t('callers.open')}
               </Button>

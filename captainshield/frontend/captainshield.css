@@ -8,7 +8,6 @@
   border-radius: var(--captain-radius-lg);
   border: 1px solid var(--captain-color-line);
   background: var(--captain-color-surface);
-  box-shadow: var(--captain-shadow-sm);
   padding: 1.05rem 1.15rem 1.2rem;
 }
 
@@ -82,7 +81,6 @@
   border-radius: var(--captain-radius-lg);
   border: 1px solid color-mix(in srgb, var(--captain-color-warning) 50%, var(--captain-color-line));
   background: color-mix(in srgb, var(--captain-color-warning) 10%, var(--captain-color-surface));
-  box-shadow: var(--captain-shadow);
 }
 
 .captainshield-setup-banner-copy {
@@ -230,29 +228,20 @@
   word-break: break-all;
 }
 
-.captainshield-list-entry-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  justify-content: flex-end;
-}
-
 @media (max-width: 720px) {
   .captainshield-list-entries > li {
     grid-template-columns: 1fr;
   }
 
-  .captainshield-list-entry-actions {
-    justify-content: flex-start;
-  }
+  
 }
 
 .captainshield-console-field {
   margin: 1rem 0 0;
   padding: 0.85rem 0.95rem;
   border-radius: var(--captain-radius-md);
-  border: 1px solid color-mix(in srgb, var(--captain-color-accent) 28%, var(--captain-color-line));
-  background: color-mix(in srgb, var(--captain-color-accent) 6%, var(--captain-color-bg));
+  border: 1px solid var(--captain-color-line);
+  background: var(--captain-color-sunken);
 }
 
 .captainshield-console-head {
@@ -440,7 +429,7 @@
 
 .captainshield-geo-mode.is-active {
   border-color: var(--captain-color-accent);
-  background: color-mix(in srgb, var(--captain-color-accent) 10%, var(--captain-color-surface));
+  background: var(--captain-color-accent-fill);
   box-shadow: inset 0 0 0 1px var(--captain-color-accent);
 }
 
@@ -481,8 +470,8 @@
   cursor: pointer;
   padding: 0.28rem 0.55rem;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--captain-color-accent) 40%, var(--captain-color-line));
-  background: color-mix(in srgb, var(--captain-color-accent) 12%, var(--captain-color-surface));
+  border: 1px solid var(--captain-color-accent);
+  background: var(--captain-color-accent-fill);
   color: var(--captain-color-text);
 }
 
