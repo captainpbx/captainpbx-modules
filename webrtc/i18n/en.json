@@ -9,7 +9,7 @@
   "help.ice_gathering_timeout_ms": "How long the browser waits for ICE candidates before sending SIP. Lower is snappier; too low can fail on slow networks.",
   "help.keepalive_seconds": "WebSocket ping interval while registered. Must stay below any proxy idle timeout.",
   "help.parked_poll_ms": "How often each browser asks for parked-call occupancy. One poller per tab; the appliance also caches AMI.",
-  "help.qualify_frequency": "PJSIP qualify for newly created browser devices. 0 (default) skips OPTIONS on WebSocket contacts — keepalive already covers that.",
+  "help.qualify_frequency": "PJSIP qualify for newly created browser devices. 0 (default) skips OPTIONS on WebSocket contacts. Keepalive already covers that.",
   "help.reconnect_attempts": "SIP.js transport reconnect tries after a mass disconnect.",
   "help.reconnect_delay_ms": "Minimum SIP reconnect wait in milliseconds.",
   "help.reconnect_max_ms": "Maximum SIP reconnect wait (jittered) so a fleet of phones does not REGISTER at once.",

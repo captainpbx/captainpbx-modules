@@ -1,6 +1,6 @@
 {
   "action.save_route": "Save route",
-  "help.called_number_as_delivered_by_the_trunk_leave_em": "Digits to match: the DID from a trunk, or the same digits dialed from a phone (for example 7778 to test this route). Leave empty only for a last-resort any-DID match after more specific routes — that also catches leftover digits from a phone, so use sparingly.",
+  "help.called_number_as_delivered_by_the_trunk_leave_em": "Digits to match: the DID from a trunk, or the same digits dialed from a phone (for example 7778 to test this route). Leave empty only for a last-resort any-DID match after more specific routes. That also catches leftover digits from a phone, so use sparingly.",
   "help.disabled_routes_are_ignored_until_you_enable_the": "Disabled routes are ignored until you enable them again.",
   "help.lower_numbers_are_preferred_when_several_routes_": "Lower numbers are preferred when several routes could match the same DID. Use CID-priority routes for VIP callers.",
   "help.optional_label_in_the_inbound_list_e_g_main_supp": "Optional label in the inbound list (e.g. Main, Support).",

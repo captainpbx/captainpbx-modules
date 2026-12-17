@@ -44,7 +44,7 @@
   "tab.rooms": "Rooms",
   "tab.directory": "Directory",
   "tab.live": "Live",
-  "report.empty_hint": "Join a recorded room, then Sync & Apply is not required for this list — sessions appear after callers leave.",
+  "report.empty_hint": "Join a recorded room, then Sync & Apply is not required for this list. Sessions appear after callers leave.",
   "action.add_room": "Add room",
   "action.add_directory": "Add directory",
   "action.edit": "Edit",

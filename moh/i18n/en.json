@@ -33,7 +33,7 @@
   "text.off": "Off",
   "text.edit": "Edit",
   "text.delete": "Delete",
-  "title.edit": "Edit — {{name}}",
+  "title.edit": "Edit: {{name}}",
   "title.add_music_on_hold_class": "Add Music on Hold class",
   "hint.class_settings_and_audio_in_one_step_upload": "Class settings and audio in one step. Upload or record a track, then Save.",
   "formathelp.recommended_pcm_wav_8_khz_mono_16_bit_keep_e": "Recommended: PCM WAV, 8 kHz, mono, 16-bit. Keep each hold track under ~15 MB for P1.",

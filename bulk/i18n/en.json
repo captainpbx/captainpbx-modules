@@ -24,7 +24,7 @@
   "text.import": "Import",
   "text.not_available_on_this_appliance": "Not available on this appliance",
   "text.no_import_export_modules_are_available_on_th": "No import/export modules are available on this appliance yet.",
-  "title.import_preview": "Import preview — {{pack_id}}",
+  "title.import_preview": "Import preview: {{pack_id}}",
   "eyebrow.replace_mode": "Replace mode",
   "eyebrow.merge_mode": "Merge mode",
   "hint.edit_values_below_then_confirm_nothing_is_wr": "Edit values below, then confirm. Nothing is written until you confirm.",

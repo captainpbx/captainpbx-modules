@@ -48,7 +48,7 @@
   "label.update_lock": "Stack lock",
   "label.auto_apt": "Automatic apt",
   "label.auto_apt_off": "Off (masked)",
-  "label.auto_apt_on": "On — unexpected",
+  "label.auto_apt_on": "On (unexpected)",
   "label.held_packages": "Held packages",
   "label.last_check": "Last check",
   "label.not_checked": "Not checked yet",

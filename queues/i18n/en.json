@@ -5,7 +5,7 @@
   "page.lede": "Callers wait in line until an agent is free.",
   "create.hint": "General is enough to create the queue. The other tabs already have defaults that work for most teams. After you save, you will assign agents on the next page.",
   "edit.hint": "These settings control how callers wait and how phones are offered. Assign or review agents from Agents.",
-  "agents.title": "Agents — {{name}}",
+  "agents.title": "Agents: {{name}}",
   "agents.hint": "Search or paste a range, then add matching extensions.",
   "agents.lede": "Tick people on the left, or paste a range such as 1001-1200, then add them in one step. Large lists are paged. Save when the roster looks right.",
   "created.body": "{{name}} ({{number}}) is saved. Assign the extensions that should take these calls.",
