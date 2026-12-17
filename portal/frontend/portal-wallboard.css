@@ -65,7 +65,7 @@ html[data-theme='light'] .portal-tv {
 }
 
 .portal-tv-kicker small {
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -91,7 +91,7 @@ html[data-theme='light'] .portal-tv {
   border-radius: 0.3rem;
   padding: 0.2rem 0.55rem;
   font: inherit;
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   cursor: pointer;
 }
 
@@ -105,7 +105,7 @@ html[data-theme='light'] .portal-tv {
 
 .portal-tv-clock-label,
 .portal-tv-pbx-label {
-  font-size: 0.58rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -151,7 +151,7 @@ html[data-theme='light'] .portal-tv {
 .portal-tv-clock .portal-tv-zone,
 .portal-tv-zone {
   font-family: var(--captain-font-mono);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--tv-muted);
@@ -177,7 +177,7 @@ html[data-theme='light'] .portal-tv {
 
 .portal-tv-hero span,
 .portal-tv-metrics span {
-  font-size: 0.58rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -259,12 +259,12 @@ html[data-theme='light'] .portal-tv-tile.is-heat-hot > header strong {
   display: block;
   color: var(--tv-muted);
   font-family: var(--captain-font-mono);
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-tv-tile > header em {
   font-style: normal;
-  font-size: 0.55rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;

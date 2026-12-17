@@ -71,7 +71,7 @@
 .logs-feed-cat {
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
 }
 
 .logs-feed p {

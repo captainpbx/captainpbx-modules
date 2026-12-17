@@ -71,7 +71,7 @@
 }
 
 .cdr-active-filters__label {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -127,7 +127,7 @@
 }
 
 .cdr-toolbar label > span {
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -254,7 +254,7 @@
 
 .cdr-kpi__label {
   display: block;
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -334,7 +334,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem 0.85rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -429,7 +429,7 @@
 }
 
 .cdr-bar__count {
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
   font-style: normal;
   font-variant-numeric: tabular-nums;
   font-weight: 650;
@@ -455,7 +455,7 @@
 }
 
 .cdr-bar__label {
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
   font-variant-numeric: tabular-nums;
   color: var(--captain-color-muted);
 }
@@ -530,7 +530,7 @@
 }
 
 .cdr-donut__hole span {
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -545,7 +545,7 @@
 
 .cdr-hbars em small {
   display: block;
-  font-size: 0.65rem;
+  font-size: var(--captain-text-xs);
   font-weight: 500;
   color: var(--captain-color-muted);
 }
@@ -643,7 +643,7 @@
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
 }
 
 .cdr-per-page select {
@@ -707,7 +707,7 @@
 }
 
 .cdr-sort__mark {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   opacity: 0.55;
   text-transform: none;
   letter-spacing: 0;
@@ -810,7 +810,7 @@
 }
 
 .cdr-flow__meta {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
   font-family: var(--captain-font-mono, ui-monospace, monospace);
   overflow: hidden;
@@ -820,7 +820,7 @@
 
 .cdr-first-to {
   display: block;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 500;
 }
 
@@ -852,7 +852,7 @@
 }
 
 .cdr-flow code {
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
   background: color-mix(in srgb, var(--captain-color-line) 55%, transparent);
   padding: 0.12rem 0.4rem;

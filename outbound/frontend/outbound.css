@@ -78,7 +78,7 @@ button.outbound-var code {
 }
 button.outbound-var span {
   color: var(--captain-color-muted);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
 }
 .outbound-email-actions {
   display: flex;

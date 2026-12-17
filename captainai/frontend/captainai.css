@@ -201,7 +201,7 @@
   z-index: 1;
   background: var(--captain-color-surface-raised);
   color: var(--captain-color-muted);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -246,7 +246,7 @@
   border-radius: 50%;
   display: inline-grid;
   place-items: center;
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   font-weight: 750;
   letter-spacing: 0.02em;
   background: var(--captain-color-chip);
@@ -280,7 +280,7 @@
 
 .cai-person__badge {
   margin-left: auto;
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   padding: 0.15rem 0.45rem;
   border-radius: var(--captain-radius-pill);
@@ -1629,7 +1629,7 @@ button.cai-talk__bubble:focus-visible {
   color: var(--captain-color-danger);
   border-color: color-mix(in srgb, var(--captain-color-danger) 40%, var(--captain-color-line));
   background: var(--captain-color-danger-fill);
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
   padding: 0.1rem 0.4rem;
   border-radius: var(--captain-radius-sm);
   margin-left: 0.35rem;
@@ -1640,7 +1640,7 @@ button.cai-talk__bubble:focus-visible {
   color: var(--captain-color-success);
   border-color: color-mix(in srgb, var(--captain-color-success) 40%, var(--captain-color-line));
   background: color-mix(in srgb, var(--captain-color-success) 14%, transparent);
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
   padding: 0.1rem 0.4rem;
   border-radius: var(--captain-radius-sm);
   margin-left: 0.35rem;

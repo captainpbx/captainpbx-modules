@@ -67,7 +67,7 @@ html[data-theme='light'] .portal-wall {
 .portal-qd-table th,
 .portal-wall-hero span,
 .portal-wall-metrics span {
-  font-size: 0.58rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -94,7 +94,7 @@ html[data-theme='light'] .portal-wall {
 .portal-qd-clock {
   margin-left: auto;
   font-family: var(--qd-mono);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   color: var(--qd-muted);
   white-space: nowrap;
 }
@@ -111,7 +111,7 @@ html[data-theme='light'] .portal-wall {
 }
 
 .portal-qd-rail-head {
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -183,7 +183,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-qd-qcard small {
   font-family: var(--qd-mono);
-  font-size: 0.65rem;
+  font-size: var(--captain-text-xs);
   color: var(--qd-muted);
   margin-bottom: 0.5rem;
 }
@@ -278,7 +278,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-qd-tools-end small {
   color: var(--qd-muted);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-qd-tools-end button {
@@ -337,7 +337,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-qd-waiting-head small {
   color: var(--qd-muted);
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-qd-waiting .portal-qd-callers {
@@ -420,7 +420,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-qd-callers small {
   color: var(--qd-muted);
-  font-size: 0.65rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-qd-muted {
@@ -526,7 +526,7 @@ html[data-theme='light'] .portal-wall {
 .portal-qd-table .is-mono {
   font-family: var(--qd-mono);
   color: var(--qd-muted);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-qd-status {
@@ -534,7 +534,7 @@ html[data-theme='light'] .portal-wall {
   align-items: center;
   gap: 0.4rem;
   font-family: var(--qd-mono);
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   font-weight: 650;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -562,7 +562,7 @@ html[data-theme='light'] .portal-wall {
   align-items: center;
   gap: 0.35rem;
   color: var(--qd-muted);
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   font-weight: 550;
   letter-spacing: 0;
   text-transform: none;
@@ -609,7 +609,7 @@ html[data-theme='light'] .portal-wall {
   border-radius: 0.25rem;
   border: 1px solid;
   font-family: var(--qd-mono);
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -691,7 +691,7 @@ html[data-theme='light'] .portal-wall {
 .portal-qd-grid strong { font-size: 0.8rem; }
 .portal-qd-grid small,
 .portal-qd-grid em {
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   color: var(--qd-muted);
   font-family: var(--qd-mono);
   font-style: normal;
@@ -732,7 +732,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-wall-kicker small {
   color: var(--qd-good);
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   text-transform: uppercase;
 }
@@ -827,12 +827,12 @@ html[data-theme='light'] .portal-wall {
   display: block;
   color: var(--qd-muted);
   font-family: var(--qd-mono);
-  font-size: 0.65rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-wall-card > header em {
   font-style: normal;
-  font-size: 0.58rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -890,7 +890,7 @@ html[data-theme='light'] .portal-wall {
   width: max-content;
   animation: portal-qd-ticker 40s linear infinite;
   font-family: var(--qd-mono);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   color: var(--qd-muted);
 }
 
@@ -1013,7 +1013,7 @@ html[data-theme='light'] .portal-wall {
   background: color-mix(in srgb, var(--qd-cyan, var(--captain-color-accent)) 10%, transparent);
   color: var(--qd-cyan, var(--captain-color-accent));
   font-family: var(--captain-font-mono);
-  font-size: 0.58rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1029,7 +1029,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-soon-panel strong {
   display: block;
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--captain-color-accent);
@@ -1050,7 +1050,7 @@ html[data-theme='light'] .portal-wall {
   gap: 0.4rem;
   margin: 0;
   color: var(--captain-color-muted);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-qd-soon-strip {
@@ -1100,7 +1100,7 @@ html[data-theme='light'] .portal-wall {
 .portal-qd-listen header small {
   color: var(--captain-color-muted);
   font-family: var(--captain-font-mono);
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-qd-listen-close {
@@ -1111,14 +1111,14 @@ html[data-theme='light'] .portal-wall {
   padding: 0.2rem 0.45rem;
   cursor: pointer;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-qd-listen-live {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1158,7 +1158,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-agent h2 {
   margin: 0 0 0.5rem;
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1181,7 +1181,7 @@ html[data-theme='light'] .portal-wall {
 }
 
 .portal-agent-global > small {
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1212,7 +1212,7 @@ html[data-theme='light'] .portal-wall {
 .portal-agent-id small {
   color: var(--captain-color-muted);
   font-family: var(--captain-font-mono);
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-agent-id .portal-qd-presence {
@@ -1231,7 +1231,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-agent-livecall span {
   display: block;
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--captain-color-muted);
@@ -1276,7 +1276,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-agent-qpick small {
   color: var(--captain-color-muted);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-agent-qs .portal-queues-actions {
@@ -1344,7 +1344,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-agent-ctrl-soon {
   color: var(--captain-color-muted);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-agent-tabs {
@@ -1396,7 +1396,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-agent-qstats span {
   display: block;
-  font-size: 0.58rem;
+  font-size: var(--captain-text-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--captain-color-muted);

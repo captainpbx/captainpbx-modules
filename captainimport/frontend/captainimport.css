@@ -375,7 +375,7 @@
 
 .captainimport-colpick-groups legend {
   margin-bottom: 0.3rem;
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -396,7 +396,7 @@
 }
 
 .captainimport-colpick-groups small {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
 }
 
 .captainimport-colpick-groups input {
@@ -489,7 +489,7 @@
 }
 
 .captainimport-sort-mark {
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
   opacity: 0.35;
 }
 
@@ -1356,7 +1356,7 @@
 .ci-caret {
   display: inline-block;
   transition: transform 0.15s;
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
 }
 .ci-caret.is-open {
   transform: rotate(90deg);

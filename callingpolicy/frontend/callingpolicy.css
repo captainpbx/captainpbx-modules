@@ -214,7 +214,7 @@
 }
 
 .cp-kpi__label {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
   text-transform: uppercase;
@@ -294,7 +294,7 @@
 }
 
 .cp-reports__filter-label {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   color: var(--captain-color-muted);
   text-transform: uppercase;
@@ -352,7 +352,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
   text-transform: uppercase;
@@ -600,7 +600,7 @@
   width: 1.25rem;
   height: 1.25rem;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
 

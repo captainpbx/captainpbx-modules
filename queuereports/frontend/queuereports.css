@@ -288,7 +288,7 @@
 .qr-kpis small {
   display: block;
   color: var(--captain-color-muted);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
 }
 
 .qr-kpis span.qr-kpi-label,
@@ -399,7 +399,7 @@
 }
 
 .qr-bar small {
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -445,7 +445,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem 0.85rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 

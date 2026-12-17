@@ -30,7 +30,7 @@
 
 .updatecenter-cat-title {
   margin: 0 0 0.45rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -313,7 +313,7 @@
 }
 
 .updatecenter-os-tile-family {
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--captain-color-muted);

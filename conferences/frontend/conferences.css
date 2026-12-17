@@ -203,7 +203,7 @@
   align-items: center;
   gap: 0.3rem;
   color: var(--captain-color-muted);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
 }
 
 .ca-kpis strong {

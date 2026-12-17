@@ -162,7 +162,7 @@
 }
 
 .ew-contact-idx {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 650;
   color: var(--captain-color-muted, #6b7280);
 }
@@ -195,7 +195,7 @@
 
 .ew-status-sub {
   display: block;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 400;
   text-transform: none;
   letter-spacing: 0;
@@ -605,7 +605,7 @@
   left: 50%;
   bottom: -1.15rem;
   transform: translateX(-50%);
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted, #6b7280);
 }
 

@@ -42,7 +42,7 @@
 .certs-status-kicker {
   display: block;
   margin: 0 0 0.15rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--captain-color-muted);
@@ -179,7 +179,7 @@
 
 .certs-detail dt {
   margin: 0 0 0.15rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--captain-color-muted);

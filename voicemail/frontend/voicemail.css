@@ -71,7 +71,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
   text-transform: uppercase;
@@ -151,7 +151,7 @@
 }
 
 .vm-kpi__label {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
   text-transform: uppercase;
@@ -276,7 +276,7 @@
 }
 
 .vm-sort__mark {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   opacity: 0.55;
   text-transform: none;
   letter-spacing: 0;

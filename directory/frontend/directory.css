@@ -511,7 +511,7 @@
 
 .directory-page .dir-kind {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
   padding: 0.1rem 0.45rem;

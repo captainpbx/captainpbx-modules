@@ -209,6 +209,6 @@ button.cc-hold {
 .cc-seg--resolved { background: var(--captain-color-success); }
 .cc-seg--false_alarm { background: var(--captain-color-line); }
 .cc-seg--open { background: var(--captain-color-danger); }
-.cc-heat { display: grid; grid-template-columns: 2.6rem repeat(24, minmax(0.9rem, 1fr)); gap: 2px; font-size: 0.7rem; overflow-x: auto; }
+.cc-heat { display: grid; grid-template-columns: 2.6rem repeat(24, minmax(0.9rem, 1fr)); gap: 2px; font-size: var(--captain-text-xs); overflow-x: auto; }
 .cc-heat__cell { height: 1.3rem; border-radius: 3px; background: var(--captain-color-accent); }
 .cc-heat__label { color: var(--captain-color-muted); display: flex; align-items: center; }

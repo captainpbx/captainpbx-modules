@@ -221,7 +221,7 @@ button.rm-tile:hover {
 }
 
 .rm-template__industry {
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--captain-color-muted);
@@ -289,7 +289,7 @@ button.rm-tile:hover {
 }
 
 .rm-clip__label {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--captain-color-muted);
@@ -573,7 +573,7 @@ button.rm-tile:hover {
   display: grid;
   grid-template-columns: 3rem repeat(14, minmax(1.6rem, 1fr));
   gap: 2px;
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
   overflow-x: auto;
 }
 

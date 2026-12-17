@@ -76,7 +76,7 @@
 }
 
 .bulk-module-card__group {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 650;
   text-transform: uppercase;
   letter-spacing: 0.04em;

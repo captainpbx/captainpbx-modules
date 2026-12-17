@@ -98,7 +98,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
   text-transform: uppercase;
@@ -177,7 +177,7 @@
 }
 
 .roles-custom__list li > button:first-child code {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -244,7 +244,7 @@
 
 .roles-perm-module__bulk button {
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   cursor: pointer;
   border: 1px solid var(--captain-color-line);
@@ -295,7 +295,7 @@
 
 .roles-perm-full {
   grid-column: 2;
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -350,7 +350,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
   text-transform: uppercase;
@@ -417,7 +417,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
   text-transform: uppercase;
@@ -537,7 +537,7 @@
 }
 
 .roles-catalog__list li button code {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 

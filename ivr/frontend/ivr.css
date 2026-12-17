@@ -44,7 +44,7 @@
 
 .ivr-builder__palette h3 {
   margin: 0.5rem 0 0.25rem;
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--captain-color-muted);
@@ -80,7 +80,7 @@
 }
 
 .ivr-palette-item__hint {
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.3;
   color: var(--captain-color-muted);
 }
@@ -107,7 +107,7 @@
 
 .ivr-palette-hint {
   margin: 0.35rem 0 0.25rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.35;
   color: var(--captain-color-muted);
 }
@@ -253,7 +253,7 @@
 
 .ivr-check__hint {
   display: block;
-  font-size: 0.7rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
   font-weight: 400;
   margin-top: 0.15rem;
@@ -292,7 +292,7 @@
 }
 
 .ivr-props-hero__kind {
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -350,7 +350,7 @@
   border-radius: 999px;
   background: var(--captain-color-accent);
   color: var(--captain-color-on-accent);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
 }
 
@@ -362,7 +362,7 @@
 
 .ivr-props-block__hint {
   margin: 0.15rem 0 0;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
   line-height: 1.35;
 }
@@ -398,7 +398,7 @@
 
 .ivr-paths__hint {
   margin: 0.2rem 0 0;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
   line-height: 1.35;
 }
@@ -433,7 +433,7 @@
   border-radius: 8px;
   background: var(--captain-color-surface-raised);
   color: var(--captain-color-text);
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   text-align: center;
   line-height: 1.1;
@@ -480,7 +480,7 @@
   color: var(--captain-color-text);
   border-radius: 6px;
   padding: 0.28rem 0.5rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   cursor: pointer;
 }
@@ -501,7 +501,7 @@
 }
 
 .ivr-digit-add__label {
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
   margin-bottom: 0.35rem;
@@ -645,7 +645,7 @@
   align-items: center;
   padding: 0.12rem 0.45rem;
   border-radius: 999px;
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -668,7 +668,7 @@
   align-items: center;
   padding: 0.1rem 0.4rem;
   border-radius: 999px;
-  font-size: 0.62rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   background: var(--captain-color-accent);
   color: var(--captain-color-on-accent);
@@ -703,7 +703,7 @@
   justify-content: center;
   border-radius: 6px;
   font-weight: 700;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   border: 1px solid var(--captain-color-line);
   background: var(--captain-color-chip);
   color: var(--captain-color-muted);
@@ -722,7 +722,7 @@
 }
 
 .ivr-node__status {
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   font-weight: 650;
   color: var(--captain-color-danger);
 }
@@ -773,7 +773,7 @@
   background: transparent;
   padding: 0;
   margin: 0;
-  font-size: 0.6rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   color: var(--captain-color-muted);
   line-height: 1;
@@ -825,7 +825,7 @@
 .ivr-add-menu__title {
   margin: 0 0 0.3rem;
   padding: 0.15rem 0.35rem;
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   font-weight: 700;
   color: var(--captain-color-muted);
   text-transform: uppercase;
@@ -856,7 +856,7 @@
 }
 
 .ivr-add-menu__item span {
-  font-size: 0.68rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -907,7 +907,7 @@
 
 .ivr-routes__hint {
   margin: 0 0 0.65rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.4;
   color: var(--captain-color-muted);
 }
@@ -951,7 +951,7 @@
   color: var(--captain-color-accent);
   border-radius: 6px;
   padding: 0.28rem 0.5rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   cursor: pointer;
 }
@@ -979,7 +979,7 @@
 
 .ivr-routes__add-label {
   display: block;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
   margin-bottom: 0.3rem;
@@ -1182,7 +1182,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted, #5a6577);
   text-transform: uppercase;
@@ -1235,7 +1235,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted, #5a6577);
   text-transform: uppercase;

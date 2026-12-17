@@ -222,7 +222,7 @@
   background: rgba(180, 35, 45, 0.08);
   color: #7a1f28;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.72rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.35;
   white-space: pre-wrap;
   word-break: break-word;
