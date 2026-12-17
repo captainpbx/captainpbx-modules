@@ -6,7 +6,7 @@ import { Badge, ColHelp, Panel, Table } from '@captaincore/ui';
 type Check = { driver: string; day: string; feature: string; ours: number; theirs: number; status: string };
 
 /** Yesterday's numbers next to the vendor's own report. */
-export function UsageChecks({ features }: { features: string[] }) {
+export function UsageChecks() {
   const t = useT('captainai');
   const [checks, setChecks] = useState<Check[]>([]);
 
@@ -15,8 +15,6 @@ export function UsageChecks({ features }: { features: string[] }) {
       if (res.ok) setChecks((res.data as { checks: Check[] }).checks ?? []);
     });
   }, []);
-
-  const shown = checks.filter((c) => features.includes(c.feature));
 
   const amount = (n: number, feature: string): string =>
     feature === 'speech' ? t('usage.characters', { n: n.toLocaleString() }) : t('usage.minutes', { n: (n / 60).toFixed(1) });
@@ -33,7 +31,7 @@ export function UsageChecks({ features }: { features: string[] }) {
           { key: 'theirs', header: <ColHelp label={t('check.theirs')} help={t('help.check.theirs')} /> },
           { key: 'status', header: <ColHelp label={t('usage.result')} help={t('help.check.status')} /> },
         ]}
-        rows={shown.map((c) => {
+        rows={checks.map((c) => {
           const known = c.status === 'ok' || c.status === 'different';
           return {
             key: `${c.driver}${c.day}${c.feature}`,
@@ -45,7 +43,7 @@ export function UsageChecks({ features }: { features: string[] }) {
             status: <Badge tone={c.status === 'ok' ? 'ok' : known ? 'warn' : 'muted'}>{t(`check.status.${c.status}`)}</Badge>,
           };
         })}
-        empty={shown.length === 0 ? t('check.empty') : undefined}
+        empty={checks.length === 0 ? t('check.empty') : undefined}
       />
     </Panel>
   );

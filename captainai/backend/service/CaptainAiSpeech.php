@@ -8,10 +8,12 @@ use CaptainPbx\CaptainCore\Database\Ulid;
 use CaptainPbx\CaptainCore\Logging\AppLogger;
 use CaptainPbx\CaptainCore\Media\SpeechSynthesizer;
 use CaptainPbx\CaptainCore\Media\SpeechUsageSource;
+use CaptainPbx\Modules\CaptainAi\Vendors\RunsVoiceAgents;
+use CaptainPbx\Modules\CaptainAi\Vendors\SpeaksText;
 
 /**
  * Text-to-speech through the default Captain AI vendor, or the first one that can speak when the default
- * only transcribes. The same key does speech-to-text and text-to-speech.
+ * only transcribes. The vendor itself (SpeaksText) makes the audio and lists its voices.
  *
  * Output is 8 kHz, 16-bit mono WAV, which Asterisk plays without transcoding.
  */
@@ -26,35 +28,24 @@ final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
     /** Last good list, used while the vendor cannot be reached. */
     private const VOICE_KEEP = 2592000;
 
-    /** Voices of the vendor that has no fixed list come from its account. */
-    private const VOICES = [
-        ['id' => 'aura-2-thalia-en', 'label' => 'Thalia (English, warm)', 'language' => 'en', 'gender' => 'female'],
-        ['id' => 'aura-2-andromeda-en', 'label' => 'Andromeda (English, calm)', 'language' => 'en', 'gender' => 'female'],
-        ['id' => 'aura-2-helena-en', 'label' => 'Helena (English, friendly)', 'language' => 'en', 'gender' => 'female'],
-        ['id' => 'aura-2-asteria-en', 'label' => 'Asteria (English, clear)', 'language' => 'en', 'gender' => 'female'],
-        ['id' => 'aura-2-apollo-en', 'label' => 'Apollo (English, confident)', 'language' => 'en', 'gender' => 'male'],
-        ['id' => 'aura-2-arcas-en', 'label' => 'Arcas (English, natural)', 'language' => 'en', 'gender' => 'male'],
-        ['id' => 'aura-2-aries-en', 'label' => 'Aries (English, steady)', 'language' => 'en', 'gender' => 'male'],
-        ['id' => 'aura-2-celeste-es', 'label' => 'Celeste (Spanish)', 'language' => 'es', 'gender' => 'female'],
-        ['id' => 'aura-2-estrella-es', 'label' => 'Estrella (Spanish)', 'language' => 'es', 'gender' => 'female'],
-        ['id' => 'aura-2-nestor-es', 'label' => 'Nestor (Spanish)', 'language' => 'es', 'gender' => 'male'],
-    ];
-
     public function __construct(
         private readonly CaptainAiVendorService $vendors,
         private readonly CaptainAiPolicy $policy,
         private readonly AppLogger $log,
         private readonly CaptainAiUsageService $usage,
-        private readonly SpeechVendorClient $client,
         private readonly ?CaptainAiRedis $redis = null,
     ) {
     }
 
     /** @var array<string, list<array{id: string, label: string, language: string, gender?: string}>> */
-    private array $accountVoices = [];
+    private array $voiceCache = [];
 
     /** @var array{module: string, type: string, id: string} */
     private array $source = ['module' => '', 'type' => '', 'id' => ''];
+
+    private bool $asAgent = false;
+
+    private string $language = 'en';
 
     public function forSource(string $module, string $type, string $id): SpeechSynthesizer
     {
@@ -64,9 +55,45 @@ final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
         return $copy;
     }
 
+    /** Speaks with the voice and vendor of a voice agent, so recordings sound like the agent. */
+    public function forAgent(string $agentId, string $language): self
+    {
+        $copy = clone $this;
+        $copy->source = ['module' => 'captainai', 'type' => 'agent_line', 'id' => $agentId];
+        $copy->asAgent = true;
+        $copy->language = $language;
+
+        return $copy;
+    }
+
+    /** Which vendor and voice a voice agent speaks with now, as one word. Empty when no vendor runs agents. */
+    public function agentSound(string $voice): string
+    {
+        $s = $this->speaker();
+
+        return $s === null ? '' : $s['driver'] . ':' . ($s['vendor'] instanceof RunsVoiceAgents ? $s['vendor']->agentVoice($voice, $this->language) : $voice);
+    }
+
+    /** @return array{driver: string, api_key: string, vendor: SpeaksText}|null */
+    private function speaker(): ?array
+    {
+        if (!$this->asAgent) {
+            return $this->vendors->speechCredentials();
+        }
+        $agents = $this->vendors->agentCredentials();
+        if ($agents === null) {
+            // No agent can talk yet, and the voice depends on the vendor that will run them.
+            return null;
+        }
+
+        return $agents['vendor'] instanceof SpeaksText
+            ? ['driver' => $agents['driver'], 'api_key' => $agents['api_key'], 'vendor' => $agents['vendor']]
+            : $this->vendors->speechCredentials();
+    }
+
     public function available(string $tenantId): bool
     {
-        if ($this->vendors->speechCredentials() === null) {
+        if ($this->speaker() === null) {
             return false;
         }
 
@@ -76,11 +103,14 @@ final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
     public function voices(): array
     {
         $creds = $this->vendors->speechCredentials();
-        if ($creds === null || $creds['driver'] === 'deepgram') {
-            return self::VOICES;
-        }
 
-        return $this->accountVoicesOf($creds['driver'], $creds['api_key']);
+        return $creds === null ? [] : $this->voicesOf($creds['vendor'], $creds['api_key']);
+    }
+
+    /** @return list<array{id: string, label: string, language: string, gender?: string, sample?: string}> */
+    public function agentVoices(RunsVoiceAgents $vendor, string $apiKey): array
+    {
+        return $this->cached('agent:' . $vendor->id(), $apiKey, static fn (): ?array => $vendor->agentVoices($apiKey));
     }
 
     /**
@@ -110,16 +140,25 @@ final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
     }
 
     /** @return list<array{id: string, label: string, language: string, gender?: string}> */
-    private function accountVoicesOf(string $driver, string $apiKey): array
+    private function voicesOf(SpeaksText $vendor, string $apiKey): array
     {
-        $key = 'captainai:voices:' . $driver . ':' . substr(hash('sha256', $apiKey), 0, 16);
-        if (isset($this->accountVoices[$key])) {
-            return $this->accountVoices[$key];
+        return $this->cached($vendor->id(), $apiKey, static fn (): ?array => $vendor->speechVoices($apiKey));
+    }
+
+    /**
+     * @param callable(): ?list<array{id: string, label: string, language: string, gender?: string, sample?: string}> $read
+     * @return list<array{id: string, label: string, language: string, gender?: string, sample?: string}>
+     */
+    private function cached(string $driver, string $apiKey, callable $read): array
+    {
+        $key = 'captainai:voices3:' . $driver . ':' . substr(hash('sha256', $apiKey), 0, 16);
+        if (isset($this->voiceCache[$key])) {
+            return $this->voiceCache[$key];
         }
         $cached = $this->redis?->cacheGet($key);
         $list = is_string($cached) ? json_decode($cached, true) : null;
         if (!is_array($list)) {
-            $list = $this->client->accountVoices($apiKey, $driver);
+            $list = $read();
             if ($list !== null) {
                 $json = json_encode($list, JSON_THROW_ON_ERROR);
                 $this->redis?->cacheSet($key, $json, self::VOICE_TTL);
@@ -131,7 +170,7 @@ final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
             }
         }
         $list = is_array($list) ? array_values(array_filter($list, 'is_array')) : [];
-        $this->accountVoices[$key] = $list;
+        $this->voiceCache[$key] = $list;
 
         return $list;
     }
@@ -142,18 +181,20 @@ final class CaptainAiSpeech implements SpeechSynthesizer, SpeechUsageSource
         if ($text === '' || mb_strlen($text) > self::MAX_CHARS || !$this->available($tenantId)) {
             return false;
         }
-        $creds = $this->vendors->speechCredentials();
+        $creds = $this->speaker();
         if ($creds === null) {
             return false;
         }
-        $picked = self::pickVoice($creds['driver'] === 'deepgram' ? self::VOICES : $this->accountVoicesOf($creds['driver'], $creds['api_key']), $voice);
+        $picked = $this->asAgent && $creds['vendor'] instanceof RunsVoiceAgents
+            ? $creds['vendor']->agentVoice($voice, $this->language)
+            : self::pickVoice($this->voicesOf($creds['vendor'], $creds['api_key']), $voice);
         if ($picked === null) {
             $this->log->warning('captainai', 'speech', 'Text-to-speech has no voice to use', ['tenant_id' => $tenantId, 'driver' => $creds['driver']]);
 
             return false;
         }
         $voice = $picked;
-        $r = $this->client->speak($creds['api_key'], $voice, $text, $creds['driver']);
+        $r = $creds['vendor']->speak($creds['api_key'], $voice, $text);
         try {
             $this->usage->record($tenantId, [
                 'request_key' => 'tts:' . Ulid::generate(),

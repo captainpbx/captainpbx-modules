@@ -320,7 +320,7 @@
   "action.back": "Back",
   "action.next": "Next",
   "label.voice_agents": "Use for voice agents",
-  "help.voice_agents": "Lets voice agents talk to callers through this vendor. Make a test call before you give it to customers.",
+  "help.voice_agents": "Lets voice agents talk to callers through this vendor. Make a test call before you give it to customers. When several vendors are on, the default one takes the calls and the others take over if it fails.",
   "check.title": "Daily check with the vendor",
   "check.hint": "Once a day, yesterday's numbers are compared with the vendor's own report. Nothing is changed. If the same key is used elsewhere, the vendor's number is higher.",
   "check.empty": "No check has run yet. The first one runs after 06:00 UTC.",
@@ -760,5 +760,13 @@
   "issue.pauses": "Pauses in speech",
   "issue.clipping": "Distorted audio",
   "issue.quiet": "Caller too quiet",
-  "issue.reconnect": "Second connection try"
+  "issue.reconnect": "Second connection try",
+  "help.stt_language": "The language spoken in recordings and voicemail, for example en, en-US or de. An organization can set its own. Voice agents do not use this: each agent has its own language.",
+  "vendor.transcribes": "Transcription: {{model}}, {{language}}",
+  "help.listen_choice": "How the agent hears the caller. Nova-3 knows every language. Flux notices better when a caller has finished talking, in 10 languages; for others Nova-3 is used.",
+  "help.vendor_training": "No keeps voice agent calls out of the vendor's training program; they are only processed. The vendor's price may depend on this, so check your contract.",
+  "help.think_choice": "Decides what the agent says. Flash answers fast and costs little, which suits phone calls.",
+  "help.speech_choice": "Turns the answer into a voice. v4 Turbo sounds most natural. Flash answers a little faster.",
+  "help.vendor_keeps": "The vendor deletes the text of calls after this many days. Sound is never kept there. Your own call history is not affected.",
+  "vendor_test.no_credits": "The key works, but this account has no credits left. Add credits at the vendor."
 }

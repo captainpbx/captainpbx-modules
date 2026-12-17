@@ -8,7 +8,7 @@ use CaptainPbx\CaptainCore\Database\Connection;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Notification\NotificationCenter;
 use CaptainPbx\CaptainCore\Notification\NotificationSeverity;
-use CaptainPbx\Modules\CaptainAi\Transcription\ElevenLabsDriver;
+use CaptainPbx\Modules\CaptainAi\Vendors\ExplainsProblems;
 
 /** Once a day, compares yesterday's records (UTC) with what the vendor counted. It changes no record. */
 final class CaptainAiUsageCheck
@@ -27,7 +27,6 @@ final class CaptainAiUsageCheck
         private readonly Connection $db,
         private readonly RecordsFactory $factory,
         private readonly CaptainAiVendorService $vendors,
-        private readonly UsageReportClient $client,
         private readonly NotificationCenter $notifications,
     ) {
     }
@@ -45,11 +44,30 @@ final class CaptainAiUsageCheck
             if ($old !== [] && !$retry) {
                 continue;
             }
-            $this->check($v['driver'], $v['api_key'], $day, $now);
+            $this->check($v['driver'], $v['api_key'], $v['state'], $day, $now);
         }
     }
 
-    /** Asks the vendor if a saved key works. Read only. */
+    /** Keeps voice agent vendors ready and tells the operator when one is not. */
+    public function vendorSetups(): void
+    {
+        $problems = $this->vendors->refreshSetups();
+        if ($problems !== []) {
+            $this->notifications->publish(
+                'A voice agent vendor needs attention',
+                implode(' ', $problems),
+                NotificationSeverity::Warning,
+                'captainai',
+                null,
+                null,
+                'captainai',
+                'captainai:vendor-setup',
+                meta: ['href' => '/captain-ai'],
+            );
+        }
+    }
+
+    /** Asks the vendor if a saved key works and the account has credits: ok, no_access, no_credits or error. */
     public function testKey(string $vendorId): string
     {
         $key = $this->vendors->keyOf($vendorId);
@@ -57,10 +75,11 @@ final class CaptainAiUsageCheck
             return 'no_access';
         }
 
-        return match ($this->vendors->driverOf($vendorId)) {
-            'elevenlabs' => (new ElevenLabsDriver($key))->checkKey(),
-            default => $this->client->check($key),
-        };
+        $vendor = $this->vendors->registry()->get($this->vendors->driverOf($vendorId));
+        $status = $vendor?->checkKey($key) ?? 'error';
+
+        // A key can be fine on an account that has nothing left to spend.
+        return $status === 'ok' && $vendor instanceof ExplainsProblems && $vendor->whyRefused($key) === ExplainsProblems::NO_CREDITS ? ExplainsProblems::NO_CREDITS : $status;
     }
 
     /** @return list<array<string, mixed>> newest first */
@@ -76,9 +95,9 @@ final class CaptainAiUsageCheck
         ], $this->db->select('SELECT * FROM ' . self::TABLE . ' ORDER BY day DESC, driver, feature LIMIT 21'));
     }
 
-    private function check(string $driver, string $key, string $day, int $now): void
+    private function check(string $driver, string $key, array $state, string $day, int $now): void
     {
-        $report = $this->client->day($key, $day);
+        $report = $this->vendors->registry()->usage($driver)?->usageDay($key, $day, $state) ?? ['status' => 'error', 'totals' => []];
         $ours = [];
         foreach ($this->db->select(
             "SELECT feature, SUM(quantity) AS q FROM captainai_usage_records WHERE vendor = ? AND key_owner = 'platform' AND result <> 'capped' AND occurred_at >= ? AND occurred_at < ? GROUP BY feature",
@@ -89,6 +108,9 @@ final class CaptainAiUsageCheck
         $different = false;
         foreach (CaptainAiUsageService::FEATURES as $f) {
             $a = $ours[$f] ?? 0;
+            if ($report['status'] === 'ok' && !isset($report['totals'][$f]) && $f !== 'voice_agent') {
+                continue; // this vendor does not report it
+            }
             $b = $report['totals'][$f] ?? 0;
             $status = $report['status'];
             if ($status === 'ok' && abs($a - $b) > max(self::ALLOWED[$f], (int) (0.1 * max($a, $b)))) {

@@ -8,7 +8,11 @@ use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Ulid;
 use CaptainPbx\CaptainCore\Security\SecretBox;
 use CaptainPbx\Modules\CaptainAi\Transcription\AiSttDriver;
-use CaptainPbx\Modules\CaptainAi\Transcription\SttDriverFactory;
+use CaptainPbx\Modules\CaptainAi\Vendors\AiVendors;
+use CaptainPbx\Modules\CaptainAi\Vendors\ExplainsProblems;
+use CaptainPbx\Modules\CaptainAi\Vendors\PreparesVoiceAgents;
+use CaptainPbx\Modules\CaptainAi\Vendors\RunsVoiceAgents;
+use CaptainPbx\Modules\CaptainAi\Vendors\SpeaksText;
 use RuntimeException;
 
 final class CaptainAiVendorService
@@ -18,74 +22,24 @@ final class CaptainAiVendorService
     public function __construct(
         private readonly RecordsFactory $factory,
         private readonly SecretBox $secrets,
-        private readonly SttDriverFactory $drivers,
+        private readonly AiVendors $registry,
     ) {
     }
 
     /**
-     * Catalog of STT vendors operators can configure (logos are UI-side by driver id).
+     * Vendors operators can set up (logos are UI-side by driver id).
      *
      * @return list<array<string, mixed>>
      */
     public function catalog(): array
     {
-        return [
-            [
-                'driver' => 'deepgram',
-                'name' => 'Deepgram',
-                'blurb' => 'Nova speech-to-text with diarization. First supported Captain AI vendor.',
-                'available' => true,
-                'stt' => true,
-                'speech' => true,
-                'voice_agents' => true,
-                'default_model' => 'nova-3',
-                'models' => ['nova-3', 'nova-2', 'nova-2-phonecall'],
-            ],
-            [
-                'driver' => 'elevenlabs',
-                'name' => 'ElevenLabs',
-                'blurb' => 'Scribe speech-to-text with speaker labels, and text-to-speech with the voices on your account. Voice agents stay on another vendor for now.',
-                'available' => true,
-                'stt' => true,
-                'speech' => true,
-                'voice_agents' => false,
-                'default_model' => 'scribe_v2',
-                'models' => ['scribe_v2', 'scribe_v3'],
-            ],
-            [
-                'driver' => 'openai',
-                'name' => 'OpenAI Whisper',
-                'blurb' => 'Whisper-class transcription via API. Coming in a later Captain AI release.',
-                'available' => false,
-                'stt' => false,
-                'speech' => false,
-                'voice_agents' => false,
-                'default_model' => '',
-                'models' => [],
-            ],
-            [
-                'driver' => 'google',
-                'name' => 'Google Speech-to-Text',
-                'blurb' => 'Cloud Speech-to-Text. Coming in a later Captain AI release.',
-                'available' => false,
-                'stt' => false,
-                'speech' => false,
-                'voice_agents' => false,
-                'default_model' => '',
-                'models' => [],
-            ],
-            [
-                'driver' => 'amazon',
-                'name' => 'Amazon Transcribe',
-                'blurb' => 'AWS Transcribe. Coming in a later Captain AI release.',
-                'available' => false,
-                'stt' => false,
-                'speech' => false,
-                'voice_agents' => false,
-                'default_model' => '',
-                'models' => [],
-            ],
-        ];
+        return $this->registry->catalog();
+    }
+
+    /** The vendor list behind this service, for code that needs one vendor's own abilities. */
+    public function registry(): AiVendors
+    {
+        return $this->registry;
     }
 
     /** @return array<string, mixed>|null */
@@ -104,9 +58,7 @@ final class CaptainAiVendorService
     /** Whether a driver can do one job: stt, speech or voice_agents. */
     public function supports(string $driver, string $feature): bool
     {
-        $entry = $this->catalogEntry($driver);
-
-        return $entry !== null && !empty($entry['available']) && !empty($entry[$feature]);
+        return $this->registry->can($driver, $feature);
     }
 
     public function defaultModel(string $driver): string
@@ -132,7 +84,7 @@ final class CaptainAiVendorService
      */
     public function create(array $payload): array
     {
-        $driver = strtolower(trim((string) ($payload['driver'] ?? 'deepgram')));
+        $driver = strtolower(trim((string) ($payload['driver'] ?? '')));
         $entry = $this->catalogEntry($driver);
         if ($entry === null || !$this->supports($driver, 'stt')) {
             throw new RuntimeException('This vendor is not supported yet');
@@ -148,9 +100,6 @@ final class CaptainAiVendorService
             throw new RuntimeException('API key is required');
         }
         $isDefault = !empty($payload['is_default']);
-        if ($isDefault) {
-            $this->clearDefaults();
-        }
         $id = $this->factory->system('captainai_vendors')->insert([
             'driver' => $driver,
             'label' => trim((string) ($payload['label'] ?? '')) ?: (string) $entry['name'],
@@ -161,8 +110,13 @@ final class CaptainAiVendorService
             'diarize' => 1,
             'is_default' => $isDefault ? 1 : 0,
             'voice_agents' => !empty($payload['voice_agents']) ? 1 : 0,
-            ...self::models($payload),
+            ...($new = $this->settingsPatch($driver, $payload)),
+            ...$this->prepared($driver, $apiKey, !empty($payload['voice_agents']), $new, []),
         ]);
+
+        if ($isDefault) {
+            $this->clearDefaults($id);
+        }
 
         return $this->publicRow($this->factory->system('captainai_vendors')->find($id) ?? ['id' => $id]);
     }
@@ -177,7 +131,7 @@ final class CaptainAiVendorService
         if ($row === null) {
             throw new RuntimeException('Unknown vendor');
         }
-        $patch = self::models($payload);
+        $patch = $this->settingsPatch(strtolower((string) ($row['driver'] ?? '')), $payload);
         foreach (['label', 'model', 'language'] as $k) {
             if (array_key_exists($k, $payload)) {
                 $patch[$k] = trim((string) $payload[$k]);
@@ -195,7 +149,6 @@ final class CaptainAiVendorService
         // Diarization is always on with transcription (not operator-configurable).
         $patch['diarize'] = 1;
         if (array_key_exists('is_default', $payload) && !empty($payload['is_default'])) {
-            $this->clearDefaults();
             $patch['is_default'] = 1;
         }
         if (array_key_exists('api_key', $payload) && trim((string) $payload['api_key']) !== '') {
@@ -203,15 +156,29 @@ final class CaptainAiVendorService
                 'api_key' => trim((string) $payload['api_key']),
             ], JSON_THROW_ON_ERROR));
         }
-        if ($patch !== []) {
-            $this->factory->system('captainai_vendors')->update($id, $patch);
+        $next = $patch + $row;
+        $patch += $this->prepared(
+            strtolower((string) $row['driver']),
+            (string) ($this->decryptConfig($next)['api_key'] ?? ''),
+            !empty($next['voice_agents']) && !empty($next['enabled']),
+            $next,
+            $row,
+        );
+        if (!empty($patch['is_default'])) {
+            $this->clearDefaults($id);
         }
+        $this->factory->system('captainai_vendors')->update($id, $patch);
 
         return $this->publicRow($this->factory->system('captainai_vendors')->find($id) ?? $row);
     }
 
     public function delete(string $id): void
     {
+        $row = $this->factory->system('captainai_vendors')->find($id);
+        $vendor = $row !== null ? $this->registry->agents((string) $row['driver']) : null;
+        if ($vendor instanceof PreparesVoiceAgents) {
+            $vendor->removeSetup((string) ($this->decryptConfig($row)['api_key'] ?? ''), self::state($row));
+        }
         $this->factory->system('captainai_vendors')->delete($id);
     }
 
@@ -264,7 +231,7 @@ final class CaptainAiVendorService
     /**
      * Vendor used for text-to-speech: the default, unless it cannot speak; then the first enabled one that can.
      *
-     * @return array{driver: string, api_key: string, row: array<string, mixed>}|null
+     * @return array{driver: string, api_key: string, row: array<string, mixed>, vendor: SpeaksText}|null
      */
     public function speechCredentials(): ?array
     {
@@ -276,13 +243,10 @@ final class CaptainAiVendorService
             }
         }
         foreach ($rows as $row) {
-            $driver = strtolower((string) ($row['driver'] ?? ''));
-            if (!$this->supports($driver, 'speech')) {
-                continue;
-            }
+            $vendor = $this->registry->speech((string) ($row['driver'] ?? ''));
             $key = (string) ($this->decryptConfig($row)['api_key'] ?? '');
-            if ($key !== '') {
-                return ['driver' => $driver, 'api_key' => $key, 'row' => $row];
+            if ($vendor !== null && $key !== '') {
+                return ['driver' => $vendor->id(), 'api_key' => $key, 'row' => $row, 'vendor' => $vendor];
             }
         }
 
@@ -292,31 +256,124 @@ final class CaptainAiVendorService
     /**
      * Vendor used for voice agents. Null until one is switched on for them.
      *
-     * @return array{driver: string, api_key: string, models: array<string, string>}|null
+     * @return array{driver: string, api_key: string, settings: array<string, string>, state: array<string, mixed>, vendor: RunsVoiceAgents}|null settings has the vendor defaults filled in
      */
     public function agentCredentials(): ?array
     {
-        foreach ($this->factory->system('captainai_vendors')->where(['enabled' => 1, 'voice_agents' => 1]) as $row) {
-            if (!$this->supports((string) $row['driver'], 'voice_agents')) {
-                continue;
-            }
+        return $this->agentVendors()[0] ?? null;
+    }
+
+    /**
+     * Every vendor switched on for voice agents, the default one first. The others stand by.
+     *
+     * @param bool $planned also vendors that could run agents but are not switched on for them yet
+     * @return list<array{driver: string, api_key: string, settings: array<string, string>, state: array<string, mixed>, vendor: RunsVoiceAgents}>
+     */
+    public function agentVendors(bool $planned = false): array
+    {
+        $out = [];
+        $rows = $this->factory->system('captainai_vendors')->where(['enabled' => 1] + ($planned ? [] : ['voice_agents' => 1]));
+        usort($rows, static fn (array $a, array $b): int => (int) !empty($b['is_default']) <=> (int) !empty($a['is_default']));
+        foreach ($rows as $row) {
+            $vendor = $this->registry->agents((string) $row['driver']);
             $key = (string) ($this->decryptConfig($row)['api_key'] ?? '');
-            if ($key !== '') {
-                return ['driver' => strtolower((string) $row['driver']), 'api_key' => $key, 'models' => self::agentModels($row)];
+            $state = self::state($row);
+            if ($vendor !== null && $key !== '' && ($planned || $state !== [] || !$vendor instanceof PreparesVoiceAgents)) {
+                $out[] = ['driver' => $vendor->id(), 'api_key' => $key, 'settings' => AiVendors::settings($vendor, self::savedSettings($row)), 'state' => $state, 'vendor' => $vendor];
             }
         }
 
-        return null;
+        return $out;
     }
 
-    /** @return list<array{driver: string, api_key: string}> vendors whose own usage report can be read */
+    /** Why this vendor does not work with the saved key right now; empty when unknown. Asks the vendor. */
+    public function problemOf(string $driver): string
+    {
+        $vendor = $this->registry->get($driver);
+        foreach ($vendor instanceof ExplainsProblems ? $this->factory->system('captainai_vendors')->where(['driver' => $driver, 'enabled' => 1]) : [] as $row) {
+            $key = (string) ($this->decryptConfig($row)['api_key'] ?? '');
+
+            return $key === '' ? ExplainsProblems::BAD_KEY : $vendor->whyRefused($key);
+        }
+
+        return '';
+    }
+
+    /**
+     * Keeps what vendors need on their side up to date: after a software update, and once an hour in
+     * case somebody changed or removed it there. Runs in the minute job.
+     *
+     * @return list<string> problems, in words
+     */
+    public function refreshSetups(?int $now = null): array
+    {
+        $now ??= time();
+        $problems = [];
+        foreach ($this->factory->system('captainai_vendors')->where(['enabled' => 1, 'voice_agents' => 1]) as $row) {
+            $state = self::state($row);
+            $vendor = $this->registry->agents((string) $row['driver']);
+            if (!$vendor instanceof PreparesVoiceAgents) {
+                continue;
+            }
+            $fresh = ($state['version'] ?? '') === $vendor->setupVersion(AiVendors::settings($vendor, self::savedSettings($row)));
+            $tried = json_decode((string) ($row['agent_state'] ?? ''), true);
+            if ($now - (int) ($tried['at'] ?? 0) < ($fresh ? 3600 : 300)) {
+                continue;
+            }
+            try {
+                $patch = $this->prepared($vendor->id(), (string) ($this->decryptConfig($row)['api_key'] ?? ''), true, $row, $row, $now);
+            } catch (RuntimeException $e) {
+                $problems[] = $e->getMessage();
+                // Not again every minute.
+                $patch = ['agent_state' => json_encode(['at' => $now] + $state, JSON_THROW_ON_ERROR)];
+            }
+            $this->factory->system('captainai_vendors')->update((string) $row['id'], $patch);
+        }
+
+        return $problems;
+    }
+
+    /**
+     * Makes the vendor ready before voice agents are switched on, so a problem shows on the screen and not in a call.
+     *
+     * @param array<string, mixed> $next the row as it will be saved
+     * @param array<string, mixed> $old the row as it is
+     * @return array{agent_state?: string}
+     */
+    private function prepared(string $driver, string $key, bool $on, array $next, array $old, ?int $now = null): array
+    {
+        $vendor = $this->registry->agents($driver);
+        if (!$on || $key === '' || !$vendor instanceof PreparesVoiceAgents) {
+            return [];
+        }
+        $settings = AiVendors::settings($vendor, self::savedSettings($next));
+        $state = self::state($old);
+        // Renaming a vendor or the like needs nothing from it.
+        if ($now === null && !empty($old['voice_agents']) && !empty($old['enabled']) && ($next['config_enc'] ?? '') === ($old['config_enc'] ?? '') && ($state['version'] ?? '') === $vendor->setupVersion($settings)) {
+            return [];
+        }
+        $state = $vendor->setup($key, $settings, $state);
+
+        return ['agent_state' => json_encode(['version' => $vendor->setupVersion($settings), 'at' => $now ?? time()] + $state, JSON_THROW_ON_ERROR)];
+    }
+
+    /** @param array<string, mixed> $row @return array<string, mixed> empty until the vendor is ready */
+    private static function state(array $row): array
+    {
+        $state = json_decode((string) ($row['agent_state'] ?? ''), true);
+
+        return is_array($state) && isset($state['version']) ? $state : [];
+    }
+
+    /** @return list<array{driver: string, api_key: string, state: array<string, mixed>}> vendors whose own usage report can be read */
     public function checkable(): array
     {
         $out = [];
-        foreach ($this->factory->system('captainai_vendors')->where(['enabled' => 1, 'driver' => 'deepgram']) as $row) {
+        foreach ($this->factory->system('captainai_vendors')->where(['enabled' => 1]) as $row) {
+            $vendor = $this->registry->usage((string) $row['driver']);
             $key = (string) ($this->decryptConfig($row)['api_key'] ?? '');
-            if ($key !== '') {
-                $out[] = ['driver' => 'deepgram', 'api_key' => $key];
+            if ($vendor !== null && $key !== '') {
+                $out[] = ['driver' => $vendor->id(), 'api_key' => $key, 'state' => self::state($row)];
             }
         }
 
@@ -339,40 +396,34 @@ final class CaptainAiVendorService
     }
 
     /**
+     * Agent settings as saved, without defaults.
+     *
      * @param array<string, mixed> $row
-     * @return array{listen: string, think_provider: string, think: string}
+     * @return array<string, mixed>
      */
-    private static function agentModels(array $row): array
+    private static function savedSettings(array $row): array
     {
-        return [
-            'listen' => (string) ($row['agent_listen_model'] ?? '') ?: 'nova-3',
-            'think_provider' => (string) ($row['agent_think_provider'] ?? '') ?: 'open_ai',
-            'think' => (string) ($row['agent_think_model'] ?? '') ?: 'gpt-4o-mini',
-        ];
+        $saved = json_decode((string) ($row['agent_settings'] ?? ''), true);
+
+        return is_array($saved) ? $saved : [];
     }
 
     /**
-     * Models used by voice agents. Empty goes back to the default.
+     * The agent_settings column from what an operator sent. Empty values go back to the vendor default.
      *
      * @param array<string, mixed> $payload
      * @return array<string, ?string>
      */
-    private static function models(array $payload): array
+    private function settingsPatch(string $driver, array $payload): array
     {
-        $in = $payload['agent_models'] ?? null;
-        if (!is_array($in)) {
+        $in = $payload['agent_settings'] ?? null;
+        $vendor = $this->registry->agents($driver);
+        if (!is_array($in) || $vendor === null) {
             return [];
         }
-        $out = [];
-        foreach (['listen' => 'agent_listen_model', 'think_provider' => 'agent_think_provider', 'think' => 'agent_think_model'] as $k => $column) {
-            $v = trim(is_scalar($in[$k] ?? null) ? (string) $in[$k] : '');
-            if (preg_match($k === 'think_provider' ? '/^(open_ai|anthropic|google|)$/' : '/^[A-Za-z0-9._:-]{0,64}$/', $v) !== 1) {
-                throw new RuntimeException('Use a model name without spaces, or leave it empty');
-            }
-            $out[$column] = $v !== '' ? $v : null;
-        }
+        $clean = AiVendors::cleanSettings($vendor, $in);
 
-        return $out;
+        return ['agent_settings' => $clean !== [] ? json_encode($clean, JSON_THROW_ON_ERROR) : null];
     }
 
     /** @param array<string, mixed> $row */
@@ -380,7 +431,7 @@ final class CaptainAiVendorService
     {
         $key = (string) ($this->decryptConfig($row)['api_key'] ?? '');
 
-        return $this->drivers->make((string) ($row['driver'] ?? ''), $key);
+        return $this->registry->transcription((string) ($row['driver'] ?? ''))->transcriber($key);
     }
 
     /**
@@ -414,10 +465,10 @@ final class CaptainAiVendorService
         return null;
     }
 
-    private function clearDefaults(): void
+    private function clearDefaults(string $except): void
     {
         foreach ($this->factory->system('captainai_vendors')->all() as $row) {
-            if (!empty($row['is_default'])) {
+            if (!empty($row['is_default']) && (string) $row['id'] !== $except) {
                 $this->factory->system('captainai_vendors')->update((string) $row['id'], ['is_default' => 0]);
             }
         }
@@ -439,7 +490,7 @@ final class CaptainAiVendorService
             'diarize' => !empty($row['diarize']),
             'is_default' => !empty($row['is_default']),
             'voice_agents' => !empty($row['voice_agents']),
-            'agent_models' => self::agentModels($row),
+            'agent_settings' => ($agents = $this->registry->agents((string) ($row['driver'] ?? ''))) !== null ? AiVendors::settings($agents, self::savedSettings($row)) : [],
             'has_api_key' => trim((string) ($row['config_enc'] ?? '')) !== '',
         ];
     }

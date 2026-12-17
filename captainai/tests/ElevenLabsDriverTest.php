@@ -6,7 +6,7 @@ namespace CaptainPbx\Modules\CaptainAi\Tests;
 
 use CaptainPbx\Modules\CaptainAi\Transcript\TranscriptDocument;
 use CaptainPbx\Modules\CaptainAi\Transcription\ElevenLabsDriver;
-use CaptainPbx\Modules\CaptainAi\Transcription\SttDriverFactory;
+use CaptainPbx\Modules\CaptainAi\Vendors\AiVendors;
 use PHPUnit\Framework\TestCase;
 
 final class ElevenLabsDriverTest extends TestCase
@@ -20,7 +20,7 @@ final class ElevenLabsDriverTest extends TestCase
 
     public function testFactoryKnowsTheDriver(): void
     {
-        self::assertSame('elevenlabs', (new SttDriverFactory())->make('elevenlabs', 'k')->id());
+        self::assertSame('elevenlabs', (new AiVendors())->transcription('elevenlabs')->transcriber('k')->id());
     }
 
     public function testStereoCallUsesChannelsAndNoEdit(): void
