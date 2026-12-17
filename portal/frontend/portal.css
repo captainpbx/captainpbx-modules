@@ -2,8 +2,6 @@
 
 .portal-shell {
   min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
   background: var(--captain-color-bg);
   color: var(--captain-color-text);
 }

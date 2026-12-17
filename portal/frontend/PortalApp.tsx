@@ -8,7 +8,7 @@ import { UserProfile } from '@captaincore/UserProfile';
 import { PortalPluginWidgets } from '@captaincore/plugins';
 import { PortalBanner as EmergencyBanner } from '@modules/captaincode/frontend/PortalBanner';
 import { ScreenPopCard } from '@modules/captainconnect/frontend/ScreenPopCard';
-import { Alert, BootSplash, useToast, ViewOnlyProvider } from '@captaincore/ui';
+import { Alert, AppLayout, BootSplash, SideNav, useToast, ViewOnlyProvider, type SideNavGroup } from '@captaincore/ui';
 import { PortalDirectoryPage } from '@modules/directory/frontend/PortalDirectoryPage';
 import { ParkedCallsPanel } from '@modules/parking/frontend/ParkedCallsPanel';
 import { IncomingCallCard } from './IncomingCallCard';
@@ -64,6 +64,7 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
   const phone = usePortalPhone();
   const parked = usePortalParkedCalls();
   const [pickupBusy, setPickupBusy] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const [home, setHome] = useState<PortalHome | null>(null);
   const [homeError, setHomeError] = useState(false);
   const [prefill, setPrefill] = useState('');
@@ -226,77 +227,95 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
   const presenceLabel = presenceHook.mine?.custom_label || t(`presence.${presence}`);
   const canWall = home?.queue_desk === 'supervisor' || home?.queue_desk === 'both';
 
-  return (
-    <div className={`portal-shell${displayBoard ? ' is-display' : ''}`}>
-      <header className="portal-top">
-        <div className="portal-top-id">
-          <BrandMark variant="compact" />
-          <div className="portal-ext">
-            <strong>{who}</strong>
-            <small>{tenantLabel}</small>
-          </div>
-          <div className="portal-header-chips">
-            <button
-              type="button"
-              className={`portal-chip is-${presence}${presenceHook.saving ? ' is-saving' : ''}`}
-              onClick={() => onGo('/portal/settings')}
-              aria-busy={presenceHook.saving || undefined}
-              aria-label={`${t('header.presence')}: ${presenceHook.saving ? t('presence.saving') : presenceLabel}`}
-            >
-              {presenceHook.saving ? (
-                <span className="ax-spinner" aria-hidden="true" />
-              ) : (
-                <span className="portal-chip-dot" aria-hidden="true" />
-              )}
-              <span className="portal-chip-copy">
-                <small>{t('header.presence')}</small>
-                <strong>{presenceHook.saving ? t('presence.saving') : presenceLabel}</strong>
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`portal-chip is-phone-${phone.status}`}
-              onClick={() => onGo('/portal/phone')}
-              aria-label={`${t('header.phone')}: ${phoneLabel}`}
-            >
-              <span className="portal-chip-dot" aria-hidden="true" />
-              <span className="portal-chip-copy">
-                <small>{t('header.phone')}</small>
-                <strong>{phoneLabel}</strong>
-              </span>
-            </button>
-          </div>
-        </div>
-        <div className="portal-top-tools">
-          <UserProfile user={user} who={who} onLogout={onLogout} />
-        </div>
-      </header>
-      <div className="portal-body">
-        <nav className="portal-nav" aria-label={t('title')}>
-          {NAV.filter((item) => {
-            if (item.needsExt && ext === null) {
-              return false;
-            }
-            if (item.path === '/portal/wallboard') {
-              return canWall;
-            }
-            return item.permission === '' || (user.permissions ?? []).includes(item.permission);
-          }).map((item) => (
-            <button
-              key={item.path}
-              type="button"
-              className={`portal-nav-btn${current === item.path ? ' is-active' : ''}`}
-              onClick={() => onGo(item.path)}
-            >
-              <item.Icon />
-              <span>{t(item.key)}</span>
-              {item.path === '/portal/voicemail' && (home?.unread_voicemail ?? 0) > 0 ? (
-                <span className="portal-nav-badge">{home?.unread_voicemail}</span>
-              ) : null}
-            </button>
-          ))}
-        </nav>
+  if (displayBoard) {
+    return (
+      <div className="portal-shell is-display">
         <main className="portal-main">
+          <PortalWallboardPage liveQueues={presenceHook.liveQueues} connected={presenceHook.connected} display />
+        </main>
+      </div>
+    );
+  }
+
+  const visible = NAV.filter((item) => {
+    if (item.needsExt && ext === null) {
+      return false;
+    }
+    if (item.path === '/portal/wallboard') {
+      return canWall;
+    }
+    return item.permission === '' || (user.permissions ?? []).includes(item.permission);
+  });
+  const navGroups: SideNavGroup[] = [
+    {
+      id: 'desk',
+      items: visible.filter((item) => ['/portal', '/portal/phone', '/portal/queues', '/portal/wallboard'].includes(item.path)).map(navItem),
+    },
+    {
+      id: 'history',
+      items: visible.filter((item) => ['/portal/calls', '/portal/voicemail', '/portal/recordings'].includes(item.path)).map(navItem),
+    },
+    {
+      id: 'more',
+      items: visible.filter((item) => ['/portal/directory', '/portal/conferences', '/portal/settings'].includes(item.path)).map(navItem),
+    },
+  ].filter((group) => group.items.length > 0);
+
+  function navItem(item: (typeof NAV)[number]) {
+    return {
+      id: item.path,
+      label: t(item.key),
+      icon: <item.Icon />,
+      active: current === item.path,
+      badge: item.path === '/portal/voicemail' ? home?.unread_voicemail ?? 0 : undefined,
+      onSelect: () => {
+        setNavOpen(false);
+        onGo(item.path);
+      },
+    };
+  }
+
+  return (
+    <AppLayout
+      className="portal-shell portal"
+      navOpen={navOpen}
+      onDismissNav={() => setNavOpen(false)}
+      brand={<BrandMark variant="compact" />}
+      headerStart={(
+        <>
+          <button type="button" className="ax-icon-btn ax-view-ok" aria-label={t('title')} onClick={() => setNavOpen((open) => !open)}>
+            <span className="ax-nav-mark" aria-hidden="true" />
+          </button>
+          <span className="portal-who">{who}{ext?.number ? <span className="muted"> · {ext.number}</span> : null}</span>
+        </>
+      )}
+      headerEnd={(
+        <>
+          <button
+            type="button"
+            className={`portal-chip is-${presence}${presenceHook.saving ? ' is-saving' : ''}`}
+            onClick={() => onGo('/portal/settings')}
+            aria-busy={presenceHook.saving || undefined}
+            aria-label={`${t('header.presence')}: ${presenceHook.saving ? t('presence.saving') : presenceLabel}`}
+          >
+            <span className="portal-chip-dot" aria-hidden="true" />
+            <span>{presenceHook.saving ? t('presence.saving') : presenceLabel}</span>
+          </button>
+          <button
+            type="button"
+            className={`portal-chip is-phone-${phone.status}`}
+            onClick={() => onGo('/portal/phone')}
+            aria-label={`${t('header.phone')}: ${phoneLabel}`}
+          >
+            <span className="portal-chip-dot" aria-hidden="true" />
+            <span>{phoneLabel}</span>
+          </button>
+          <UserProfile user={user} who={who} onLogout={onLogout} />
+        </>
+      )}
+      nav={<SideNav label={t('title')} groups={navGroups} />}
+      footer={<AppFooter />}
+    >
           <EmergencyBanner />
           <ScreenPopCard />
           <PortalPluginWidgets />
@@ -367,14 +386,9 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
               }}
             />
           )}
-        </main>
-      </div>
-      {displayBoard ? null : <AppFooter />}
-      {displayBoard ? null : <IncomingCallCard line={ext?.number ?? ''} />}
-      {displayBoard ? null : (
-        <InCallBar parkedBoardVisible={current === '/portal/phone' || current === '/portal'} />
-      )}
-      {displayBoard || current === '/portal/phone' || current === '/portal' || Boolean(phone.call) || phone.calls.length > 0 ? null : (
+      <IncomingCallCard line={ext?.number ?? ''} />
+      <InCallBar parkedBoardVisible={current === '/portal/phone' || current === '/portal'} />
+      {current === '/portal/phone' || current === '/portal' || Boolean(phone.call) || phone.calls.length > 0 ? null : (
         <ParkedCallsPanel
           variant="banner"
           slots={parked.slots}
@@ -398,7 +412,7 @@ function PortalChrome({ user, page, onGo, onLogout, onDnd }: Props & { onDnd: (d
           }}
         />
       )}
-    </div>
+    </AppLayout>
   );
 }
 
