@@ -1,7 +1,6 @@
 .outbound-card {
   overflow: hidden;
   border: 1px solid var(--captain-color-line);
-  border-top: 3px solid var(--captain-color-accent);
   border-radius: var(--captain-radius-lg);
   background: var(--captain-color-surface);
   box-shadow: var(--captain-shadow-sm);
@@ -20,7 +19,7 @@
 .outbound-define p {
   margin: 0;
   color: var(--captain-color-muted);
-  font-size: 0.86rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.45;
 }
 .outbound-define code {
@@ -35,7 +34,7 @@
   background: transparent;
   color: var(--captain-brand-primary);
   font: inherit;
-  font-weight: 650;
+  font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
   box-shadow: none;
@@ -74,7 +73,7 @@ button.outbound-var:hover,
 }
 button.outbound-var code {
   color: var(--captain-brand-primary);
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
 }
 button.outbound-var span {
   color: var(--captain-color-muted);
@@ -95,14 +94,14 @@ button.outbound-var span {
 }
 .outbound-preview-subject {
   margin: 0.35rem 0 0.55rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 .outbound-preview pre {
   margin: 0;
   white-space: pre-wrap;
   word-break: break-word;
   font-family: var(--captain-font-mono);
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-text);
 }
 .outbound-form .ax-tabs {
@@ -113,7 +112,7 @@ button.outbound-var span {
 .outbound-lede {
   margin: 0 0 0.85rem;
   color: var(--captain-color-muted);
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.45;
 }
 .outbound-order, .outbound-actions, .outbound-section-head, .outbound-foot {
@@ -132,7 +131,7 @@ button.outbound-var span {
 .outbound-presets-title {
   display: block;
   color: var(--captain-color-text);
-  font-size: 0.92rem;
+  font-size: var(--captain-text-md);
 }
 .outbound-preset-grid {
   display: grid;
@@ -162,16 +161,16 @@ button.outbound-preset:hover,
   background: color-mix(in srgb, var(--captain-brand-primary) 8%, var(--captain-color-surface));
 }
 button.outbound-preset strong {
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 button.outbound-preset span {
   color: var(--captain-brand-primary);
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-size: var(--captain-text-xs);
+  font-weight: 600;
 }
 button.outbound-preset small {
   color: var(--captain-color-muted);
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.35;
 }
 .outbound-section {
@@ -190,7 +189,7 @@ button.outbound-preset small {
 .outbound-hint {
   margin: 0.25rem 0 0;
   color: var(--captain-color-muted);
-  font-size: 0.86rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.4;
 }
 .outbound-pattern {

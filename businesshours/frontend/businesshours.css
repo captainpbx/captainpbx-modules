@@ -1,7 +1,6 @@
 .bh-card {
   overflow: hidden;
   border: 1px solid var(--captain-color-line);
-  border-top: 3px solid var(--captain-color-accent);
   border-radius: var(--captain-radius-lg);
   background: var(--captain-color-surface);
   box-shadow: var(--captain-shadow-sm);
@@ -43,24 +42,24 @@
   border-radius: 50%;
   background: color-mix(in srgb, var(--captain-brand-primary) 16%, var(--captain-color-chip));
   color: var(--captain-brand-primary);
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: var(--captain-text-xs);
+  font-weight: 600;
 }
 
 .bh-flow strong {
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 .bh-flow span {
   color: var(--captain-color-muted);
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.4;
 }
 
 .bh-tab-lede {
   margin: 0.35rem 0 0.85rem;
   color: var(--captain-color-muted);
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.45;
 }
 
@@ -75,12 +74,12 @@
   border-radius: var(--captain-radius-lg);
   background: color-mix(in srgb, var(--captain-brand-primary) 8%, var(--captain-color-chip));
   color: var(--captain-color-text);
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
 }
 
 .bh-clock-hint {
   color: var(--captain-color-muted);
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
 }
 
 .bh-actions,
@@ -147,8 +146,8 @@
 
 .bh-interval-group h4 {
   margin: 0;
-  font-size: 0.84rem;
-  font-weight: 650;
+  font-size: var(--captain-text-sm);
+  font-weight: 600;
 }
 
 .bh-dest {
@@ -162,7 +161,7 @@
 .bh-hint {
   margin: 0.2rem 0 0.55rem;
   color: var(--captain-color-muted);
-  font-size: 0.84rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.45;
 }
 

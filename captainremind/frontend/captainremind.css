@@ -40,7 +40,7 @@ button.rm-tile:hover {
 }
 
 .rm-tile__label {
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -51,7 +51,7 @@ button.rm-tile:hover {
 }
 
 .rm-tile__sub {
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -98,7 +98,7 @@ button.rm-tile:hover {
 }
 
 .rm-work__meta {
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -122,7 +122,7 @@ button.rm-tile:hover {
   gap: 0.3rem;
   padding: 0.1rem 0.55rem;
   border-radius: var(--captain-radius-pill);
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.5;
   background: var(--captain-color-chip);
   color: var(--captain-color-text);
@@ -166,7 +166,7 @@ button.rm-tile:hover {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -222,13 +222,11 @@ button.rm-tile:hover {
 
 .rm-template__industry {
   font-size: var(--captain-text-xs);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--captain-color-muted);
 }
 
 .rm-template__desc {
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -252,7 +250,7 @@ button.rm-tile:hover {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   padding: 0.1rem 0.5rem;
   cursor: pointer;
 }
@@ -283,15 +281,12 @@ button.rm-tile:hover {
   flex-direction: column;
   gap: 0.3rem;
   padding: 0.6rem 0.75rem;
-  border-left: 3px solid var(--captain-color-accent);
   background: var(--captain-color-bg-accent);
   border-radius: var(--captain-radius-sm);
 }
 
 .rm-clip__label {
   font-size: var(--captain-text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--captain-color-muted);
 }
 
@@ -320,7 +315,7 @@ button.rm-tile:hover {
   padding: 0.2rem 0.5rem;
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-pill);
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   cursor: pointer;
 }
 
@@ -396,12 +391,12 @@ button.rm-tile:hover {
 
 .rm-section-title {
   margin: 1.25rem 0 0.5rem;
-  font-size: 1rem;
+  font-size: var(--captain-text-md);
 }
 
 .rm-muted {
   color: var(--captain-color-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 /* Reminder timeline */
@@ -430,7 +425,7 @@ button.rm-tile:hover {
 }
 
 .rm-timeline__when {
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -442,7 +437,7 @@ button.rm-tile:hover {
 }
 
 .rm-detail-grid dt {
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -452,7 +447,7 @@ button.rm-tile:hover {
 
 .rm-notes {
   white-space: pre-wrap;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 /* Import */
@@ -490,7 +485,7 @@ button.rm-tile:hover {
   grid-template-columns: 9rem 1fr 4rem;
   align-items: center;
   gap: 0.6rem;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .rm-bar__track {
@@ -552,7 +547,7 @@ button.rm-tile:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -640,8 +635,8 @@ button.rm-tile:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--captain-text-xs);
+  font-weight: 600;
   background: var(--captain-color-chip);
 }
 
@@ -676,7 +671,7 @@ button.rm-tile:hover {
 
 .rm-slot__hint {
   margin: 0.25rem 0 0.45rem;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .rm-slot__head {
@@ -696,7 +691,7 @@ button.rm-tile:hover {
 
 .rm-slot__warn {
   margin: 0.2rem 0 0.4rem;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
   color: var(--captain-color-warning);
 }
 
@@ -726,7 +721,7 @@ button.rm-tile:hover {
 .rm-audio-dialog .ax-tabs.ax-tabs--sm button.ax-tab,
 .app-main .rm-audio-dialog .ax-tabs.ax-tabs--sm button.ax-tab {
   padding: 0.7rem 1.2rem;
-  font-size: 1rem;
+  font-size: var(--captain-text-md);
 }
 
 /* Read-only accounts: every field is shown but locked. */

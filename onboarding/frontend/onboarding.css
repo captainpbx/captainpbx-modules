@@ -4,10 +4,7 @@
   display: flex;
   align-items: stretch;
   justify-content: center;
-  background:
-    radial-gradient(1200px 600px at 10% -10%, color-mix(in srgb, var(--captain-color-accent) 18%, transparent), transparent 60%),
-    radial-gradient(900px 500px at 100% 0%, color-mix(in srgb, var(--captain-color-accent) 10%, transparent), transparent 55%),
-    var(--captain-color-bg);
+  background: var(--captain-color-bg);
   color: var(--captain-color-text);
   padding: clamp(1rem, 3vw, 2rem);
 }
@@ -47,14 +44,13 @@
 
 .onboarding-brand-text strong {
   font-size: clamp(1.75rem, 4.5vw, 2.35rem);
-  letter-spacing: 0.01em;
   line-height: 1.1;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .onboarding-brand-text span {
   color: var(--captain-color-muted);
-  font-size: 0.95rem;
+  font-size: var(--captain-text-md);
 }
 
 .onboarding-license {
@@ -62,7 +58,7 @@
   overflow: auto;
   white-space: pre-wrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.45;
   padding: 0.85rem 1rem;
   margin: 0 0 1rem;
@@ -75,7 +71,7 @@
   display: flex;
   gap: 0.65rem;
   align-items: flex-start;
-  font-size: 0.92rem;
+  font-size: var(--captain-text-md);
   line-height: 1.4;
   margin-bottom: 1rem;
 }
@@ -94,8 +90,8 @@
 
 .onboarding-card h1 {
   margin: 0 0 0.35rem;
-  font-size: 1.35rem;
-  font-weight: 650;
+  font-size: var(--captain-text-xl);
+  font-weight: 600;
 }
 
 .onboarding-welcome {
@@ -107,15 +103,14 @@
 .onboarding-welcome h1 {
   margin: 0 0 0.45rem;
   font-size: clamp(1.45rem, 3.2vw, 1.85rem);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
 }
 
 .onboarding-tagline {
   margin: 0 0 0.65rem;
-  font-size: 1.02rem;
+  font-size: var(--captain-text-lg);
   font-weight: 550;
-  letter-spacing: 0.01em;
   color: var(--captain-color-text);
 }
 
@@ -125,8 +120,8 @@
 
 .onboarding-step-heading {
   margin: 1.25rem 0 0.35rem;
-  font-size: 1.15rem;
-  font-weight: 650;
+  font-size: var(--captain-text-lg);
+  font-weight: 600;
 }
 
 .onboarding-lede {
@@ -164,8 +159,8 @@
 
 .onboarding-option-title {
   margin: 0;
-  font-size: 0.95rem;
-  font-weight: 650;
+  font-size: var(--captain-text-md);
+  font-weight: 600;
 }
 
 .onboarding-actions {
@@ -183,13 +178,13 @@
 }
 
 .onboarding-ip code {
-  font-size: 1.05rem;
+  font-size: var(--captain-text-lg);
   font-weight: 600;
 }
 
 .onboarding-ip-hint {
   margin: 0 0 0.55rem;
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
   color: var(--captain-color-muted);
   line-height: 1.4;
 }
@@ -246,7 +241,7 @@
 }
 
 .onboarding-allow-list code {
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
@@ -267,7 +262,7 @@
   background: color-mix(in srgb, var(--captain-color-text) 8%, transparent);
   color: var(--captain-color-muted);
   cursor: pointer;
-  font-size: 1.05rem;
+  font-size: var(--captain-text-lg);
   line-height: 1;
   padding: 0;
 }
@@ -303,7 +298,7 @@
   align-items: center;
   justify-content: space-between;
   margin-bottom: 0.45rem;
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
   color: var(--captain-color-muted);
 }
 
@@ -323,7 +318,7 @@
   border: 1px solid var(--captain-input-border);
   background: var(--captain-color-surface-raised);
   color: var(--captain-color-text);
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
 }
 
 .onboarding-chip button {
@@ -332,7 +327,7 @@
   color: var(--captain-color-muted);
   cursor: pointer;
   padding: 0 0.1rem;
-  font-size: 1rem;
+  font-size: var(--captain-text-md);
   line-height: 1;
 }
 
@@ -360,10 +355,8 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  font-size: 0.78rem;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: var(--captain-text-xs);
+  font-weight: 600;
   color: var(--captain-color-muted);
   background: color-mix(in srgb, var(--captain-color-bg) 88%, var(--captain-color-surface));
   border-bottom: 1px solid var(--captain-color-line);
@@ -397,20 +390,20 @@
   align-items: baseline;
   gap: 0.45rem;
   min-width: 0;
-  font-size: 0.92rem;
+  font-size: var(--captain-text-md);
   line-height: 1.3;
 }
 
 .onboarding-country-code {
   color: var(--captain-color-muted);
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .onboarding-empty {
   margin: 0.75rem;
   color: var(--captain-color-muted);
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 .onboarding-nag {
@@ -465,11 +458,11 @@
 }
 
 .onboarding-mode-btn strong {
-  font-size: 0.98rem;
+  font-size: var(--captain-text-md);
 }
 
 .onboarding-mode-btn span {
-  font-size: 0.84rem;
+  font-size: var(--captain-text-sm);
   color: var(--captain-color-muted);
   line-height: 1.35;
 }
@@ -484,14 +477,14 @@
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.92rem;
+  font-size: var(--captain-text-md);
   cursor: pointer;
 }
 
 .onboarding-range-preview {
   margin: 0.35rem 0 0;
   color: var(--captain-color-muted);
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 .onboarding-apply {
@@ -523,14 +516,14 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.6rem 0.75rem;
-  border-radius: 0.7rem;
+  border-radius: var(--captain-radius-lg);
   background: color-mix(in srgb, var(--captain-color-accent) 7%, transparent);
   text-align: left;
 }
 
 .onboarding-apply-list li strong {
   display: block;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .onboarding-apply-list li small {
@@ -541,7 +534,7 @@
 
 .onboarding-apply-list li > span {
   flex: 0 0 auto;
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -555,7 +548,7 @@
 
 .onboarding-apply-list li.is-fail > span,
 .onboarding-apply-list li.is-fail small {
-  color: var(--captain-color-danger, #b42318);
+  color: var(--captain-color-danger);
 }
 
 @media (max-width: 640px) {

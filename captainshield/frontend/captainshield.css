@@ -9,13 +9,11 @@
   border: 1px solid var(--captain-color-line);
   background: var(--captain-color-surface);
   box-shadow: var(--captain-shadow-sm);
-  border-top: 3px solid var(--captain-color-accent);
   padding: 1.05rem 1.15rem 1.2rem;
 }
 
 .captainshield-shell .ax-panel-title {
-  font-size: 0.98rem;
-  letter-spacing: 0.01em;
+  font-size: var(--captain-text-md);
   padding-bottom: 0.55rem;
   margin-bottom: 0.85rem;
   border-bottom: 1px solid var(--captain-color-line);
@@ -58,7 +56,7 @@
 .captainshield-action-copy strong {
   display: block;
   margin: 0 0 0.2rem;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   color: var(--captain-color-text);
 }
 
@@ -96,13 +94,13 @@
 }
 
 .captainshield-setup-banner-copy strong {
-  font-size: 0.95rem;
+  font-size: var(--captain-text-md);
   color: var(--captain-color-text);
 }
 
 .captainshield-setup-banner-copy span {
   color: var(--captain-color-muted);
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.4;
 }
 
@@ -133,8 +131,8 @@
 
 .captainshield-step-title {
   margin: 0 0 0.45rem;
-  font-size: 1.15rem;
-  font-weight: 650;
+  font-size: var(--captain-text-lg);
+  font-weight: 600;
   color: var(--captain-color-text);
 }
 
@@ -143,7 +141,7 @@
   padding-left: 1.2rem;
   color: var(--captain-color-text);
   line-height: 1.55;
-  font-size: 0.92rem;
+  font-size: var(--captain-text-md);
 }
 
 .captainshield-step-actions {
@@ -198,7 +196,7 @@
 }
 
 .captainshield-exposure-list code {
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
 }
 
 .captainshield-list-entries {
@@ -264,7 +262,7 @@
 .captainshield-console-head strong {
   display: block;
   margin: 0 0 0.25rem;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 .captainshield-console-head .ax-help-text {
@@ -287,7 +285,7 @@
 
 .captainshield-console-field .ax-check span {
   color: var(--captain-color-text);
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.4;
 }
 
@@ -303,7 +301,7 @@
   border: 1px solid var(--captain-color-line);
   background: var(--captain-color-surface);
   color: var(--captain-color-text);
-  font-size: 0.84rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.45;
 }
 
@@ -336,14 +334,14 @@
 }
 
 .captainshield-chips code {
-  font-size: 0.86rem;
+  font-size: var(--captain-text-sm);
   word-break: break-all;
 }
 
 .captainshield-chips button {
   flex-shrink: 0;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   cursor: pointer;
   border: 0;
   background: transparent;
@@ -431,12 +429,12 @@
 }
 
 .captainshield-geo-mode strong {
-  font-size: 0.95rem;
+  font-size: var(--captain-text-md);
 }
 
 .captainshield-geo-mode span {
   color: var(--captain-color-muted);
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.35;
 }
 
@@ -461,7 +459,7 @@
 
 .captainshield-country-pick-head span {
   color: var(--captain-color-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .captainshield-country-tools {
@@ -489,7 +487,7 @@
 }
 
 .captainshield-country-selected code {
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   opacity: 0.75;
 }
 
@@ -545,7 +543,7 @@
 }
 
 .captainshield-country-name {
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.25;
 }
 
@@ -587,18 +585,18 @@
 .captainshield-dl dt {
   margin: 0;
   color: var(--captain-color-muted);
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
 }
 
 .captainshield-dl dd {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: var(--captain-text-md);
 }
 
 .captainshield-apiban-credit {
   margin: 1.1rem 0 0;
   color: var(--captain-color-muted);
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.45;
 }
 
@@ -612,12 +610,12 @@
   margin: 0 0 0.75rem;
   padding-left: 1.15rem;
   line-height: 1.55;
-  font-size: 0.92rem;
+  font-size: var(--captain-text-md);
 }
 
 .captainshield-ports-extra-title {
   margin: 1.25rem 0 0.35rem;
-  font-size: 0.95rem;
+  font-size: var(--captain-text-md);
 }
 
 .captainshield-port-extra {

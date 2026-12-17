@@ -603,8 +603,6 @@ export function ModulesPage() {
                   checked={autoRollback}
                   onChange={setAutoRollback}
                   disabled={busyId !== null || checking}
-                  onLabel={t('action.enable')}
-                  offLabel={t('action.disable')}
                 />
               </Field>
             </div>

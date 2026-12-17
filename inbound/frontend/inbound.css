@@ -1,7 +1,6 @@
 .inbound-card {
   overflow: hidden;
   border: 1px solid var(--captain-color-line);
-  border-top: 3px solid var(--captain-color-accent);
   border-radius: var(--captain-radius-lg);
   background: var(--captain-color-surface);
   box-shadow: var(--captain-shadow-sm);
@@ -20,7 +19,7 @@
   margin-bottom: 0.75rem;
 }
 .inbound-destination-head strong { color: var(--captain-color-text); }
-.inbound-destination-head span { color: var(--captain-color-muted); font-size: 0.86rem; line-height: 1.4; }
+.inbound-destination-head span { color: var(--captain-color-muted); font-size: var(--captain-text-sm); line-height: 1.4; }
 .inbound-foot { display: flex; justify-content: space-between; margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--captain-color-line); }
 @media (max-width: 700px) {
   .inbound-actions { flex-direction: column; }

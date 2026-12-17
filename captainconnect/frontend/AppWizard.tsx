@@ -172,7 +172,7 @@ export function AppWizard({ options, initial, onClose, onSaved }: {
           <p className="cx-muted">{t('wizard.abilities_lede')}</p>
           {options.abilities.map((a) => (
             <Field key={a} name={`ability-${a}`} label={t(`ability.${a}`)} help={t(`help.ability_${a}`)}>
-              <Toggle checked={d.abilities.includes(a)} onChange={(on) => toggleAbility(a, on)} onLabel={t('toggle.allow')} offLabel={t('toggle.deny')} />
+              <Toggle checked={d.abilities.includes(a)} onChange={(on) => toggleAbility(a, on)} choice onLabel={t('toggle.allow')} offLabel={t('toggle.deny')} />
             </Field>
           ))}
           {errors.abilities ? <Alert tone="danger">{errors.abilities}</Alert> : null}

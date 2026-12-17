@@ -1,7 +1,6 @@
 .trunks-editor {
   overflow: hidden;
   border: 1px solid var(--captain-color-line);
-  border-top: 3px solid var(--captain-color-accent);
   border-radius: var(--captain-radius-lg);
   background: var(--captain-color-surface);
   box-shadow: var(--captain-shadow-sm);
@@ -10,7 +9,6 @@
 .trunks-card {
   overflow: hidden;
   border: 1px solid var(--captain-color-line);
-  border-top: 3px solid var(--captain-color-accent);
   border-radius: var(--captain-radius-lg);
   background: var(--captain-color-surface);
   box-shadow: var(--captain-shadow-sm);
@@ -18,7 +16,7 @@
 .trunks-lede {
   margin: 0.35rem 0 0.9rem;
   color: var(--captain-color-muted);
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.45;
 }
 .trunks-actions { display: flex; gap: .4rem; justify-content: flex-end; align-items: center; }
@@ -32,10 +30,10 @@
 }
 .trunks-usage span {
   display: block;
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
-.trunks-usage strong { font-size: 1.2rem; }
+.trunks-usage strong { font-size: var(--captain-text-xl); }
 .trunks-usage-link {
   margin-left: auto;
   color: var(--captain-color-accent);
@@ -50,7 +48,7 @@
 }
 .trunks-usage-cell {
   color: var(--captain-color-muted);
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
   white-space: nowrap;
 }
 .trunks-form .ax-tabs { overflow-x: auto; flex-wrap: nowrap; margin-bottom: 0.85rem; }

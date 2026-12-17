@@ -6,7 +6,7 @@
 
 .moh-muted {
   color: var(--captain-color-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .moh-flags,
@@ -25,13 +25,13 @@
 .moh-hint {
   margin: 0.75rem 0 0;
   color: var(--captain-color-muted);
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.4;
 }
 
 .moh-heading {
   margin: 1.25rem 0 0.5rem;
-  font-size: 1rem;
+  font-size: var(--captain-text-md);
   font-weight: 600;
 }
 
@@ -50,5 +50,5 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.45rem 0;
-  border-bottom: 1px solid var(--captain-color-border, rgba(0, 0, 0, 0.08));
+  border-bottom: 1px solid var(--captain-color-border);
 }

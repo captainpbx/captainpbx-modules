@@ -8,7 +8,7 @@
 .ax-page:has(.certs-page) .ax-page-actions .ax-btn {
   min-height: 2.4rem;
   padding: 0.5rem 1.05rem;
-  font-weight: 650;
+  font-weight: 600;
   border-width: 1px;
   border-style: solid;
   box-shadow: var(--captain-shadow-sm);
@@ -43,15 +43,13 @@
   display: block;
   margin: 0 0 0.15rem;
   font-size: var(--captain-text-xs);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--captain-color-muted);
 }
 
 .certs-status-name {
   display: block;
-  font-size: 1.15rem;
-  font-weight: 650;
+  font-size: var(--captain-text-lg);
+  font-weight: 600;
   line-height: 1.25;
 }
 
@@ -59,7 +57,7 @@
   display: block;
   margin-top: 0.2rem;
   color: var(--captain-color-muted);
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
 }
 
 .certs-status-side {
@@ -80,30 +78,30 @@
 .certs-expiry-date,
 .certs-detail-expiry {
   color: var(--captain-color-muted);
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
 }
 
 .certs-warn {
-  color: var(--captain-color-warning, #ffb020);
+  color: var(--captain-color-warning);
   font-weight: 600;
 }
 
 .certs-inventory-head h3 {
   margin: 0 0 0.35rem;
-  font-size: 1rem;
+  font-size: var(--captain-text-md);
 }
 
 .certs-inventory-help {
   margin: 0 0 0.85rem;
   color: var(--captain-color-muted);
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.45;
   max-width: 52rem;
 }
 
 .certs-inventory-help strong {
   color: var(--captain-color-text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .certs-expiry-cell {
@@ -130,7 +128,7 @@
 
 .certs-muted {
   color: var(--captain-color-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .certs-help {
@@ -141,24 +139,24 @@
 
 .certs-help section h4 {
   margin: 0 0 0.3rem;
-  font-size: 0.95rem;
+  font-size: var(--captain-text-md);
 }
 
 .certs-help section p {
   margin: 0;
   color: var(--captain-color-muted);
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.45;
 }
 
 .certs-help section p strong,
 .certs-help section p code {
   color: var(--captain-color-text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .certs-help section p code {
-  font-family: var(--captain-font-mono, ui-monospace, monospace);
+  font-family: var(--captain-font-mono);
   font-weight: 500;
   font-size: 0.85em;
 }
@@ -166,7 +164,7 @@
 .certs-provider-hint {
   margin: -0.35rem 0 0.5rem;
   color: var(--captain-color-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.4;
 }
 
@@ -180,8 +178,6 @@
 .certs-detail dt {
   margin: 0 0 0.15rem;
   font-size: var(--captain-text-xs);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   color: var(--captain-color-muted);
 }
 
@@ -199,8 +195,8 @@
 }
 
 .certs-mono {
-  font-family: var(--captain-font-mono, ui-monospace, monospace);
-  font-size: 0.78rem;
+  font-family: var(--captain-font-mono);
+  font-size: var(--captain-text-xs);
   word-break: break-all;
 }
 
@@ -219,7 +215,7 @@
   box-shadow: none;
   max-width: none;
   color: var(--captain-color-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.35;
 }
 
@@ -234,14 +230,14 @@
 
 .certs-form textarea {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   width: 100%;
   min-height: 6rem;
 }
 
 .certs-form input[type='file'] {
   margin-top: 0.35rem;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .certs-check {
@@ -249,5 +245,5 @@
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.35rem;
-  font-size: 0.92rem;
+  font-size: var(--captain-text-md);
 }

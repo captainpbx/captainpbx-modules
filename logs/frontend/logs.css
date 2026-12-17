@@ -17,7 +17,7 @@
 
 .logs-meta {
   margin: 0 0 0.5rem;
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -28,17 +28,17 @@
   overflow: auto;
   border: 1px solid var(--captain-color-border);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--captain-color-surface) 88%, #0a1218);
+  background: color-mix(in srgb, var(--captain-color-surface) 88%, var(--captain-color-text));
   color: var(--captain-color-text);
-  font-family: var(--captain-font-mono, ui-monospace, monospace);
-  font-size: 0.78rem;
+  font-family: var(--captain-font-mono);
+  font-size: var(--captain-text-xs);
   line-height: 1.45;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .logs-pane .logs-hit {
-  background: color-mix(in srgb, var(--captain-color-accent, #3d8bfd) 22%, transparent);
+  background: color-mix(in srgb, var(--captain-color-accent) 22%, transparent);
 }
 
 .logs-feed,
@@ -64,13 +64,11 @@
   gap: 0.5rem 0.75rem;
   align-items: center;
   margin-bottom: 0.35rem;
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
 .logs-feed-cat {
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   font-size: var(--captain-text-xs);
 }
 
@@ -90,7 +88,7 @@
   background: none;
   color: var(--captain-color-accent);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;

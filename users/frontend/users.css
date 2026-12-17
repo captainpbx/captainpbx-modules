@@ -30,7 +30,6 @@
   border: 1px solid var(--captain-color-line);
   border-radius: var(--captain-radius-md);
   background: var(--captain-color-surface);
-  box-shadow: inset 3px 0 0 var(--captain-color-accent);
   cursor: pointer;
 }
 .roles-readonly-opt input[type='checkbox'] {
@@ -49,7 +48,7 @@
   margin-top: 0.12rem;
   border: 1.5px solid color-mix(in srgb, var(--captain-color-accent) 55%, var(--captain-color-line));
   border-radius: 0.28rem;
-  background: var(--captain-input-bg, var(--captain-color-surface));
+  background: var(--captain-input-bg);
   display: grid;
   place-items: center;
 }
@@ -62,7 +61,7 @@
   width: 0.28rem;
   height: 0.5rem;
   margin-top: -0.12rem;
-  border: solid var(--captain-color-on-accent, #fff);
+  border: solid var(--captain-color-on-accent);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
@@ -75,7 +74,7 @@
 }
 .roles-readonly-opt strong {
   display: block;
-  font-size: 0.92rem;
+  font-size: var(--captain-text-md);
   line-height: 1.25;
 }
 .roles-readonly-opt small {
@@ -91,7 +90,7 @@
 
 .roles-tenant-cell {
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
 }
 
 .roles-tenant-picker label {
@@ -101,14 +100,12 @@
   font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   max-width: 20rem;
 }
 
 .roles-tenant-picker select {
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   font-weight: 400;
   text-transform: none;
   letter-spacing: normal;
@@ -128,7 +125,7 @@
 
 .roles-custom__list {
   border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md, 0.5rem);
+  border-radius: var(--captain-radius-md);
   background: var(--captain-color-surface);
 }
 
@@ -188,7 +185,7 @@
 .roles-perm-picker > strong {
   display: block;
   margin-bottom: 0.35rem;
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
 }
 
 .roles-perm-modules {
@@ -214,7 +211,7 @@
   cursor: pointer;
   list-style: none;
   padding: 0.55rem 0.7rem;
-  font-size: 0.86rem;
+  font-size: var(--captain-text-sm);
   font-weight: 600;
   user-select: none;
 }
@@ -236,7 +233,7 @@
 }
 
 .roles-perm-module__meta {
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   font-weight: 500;
   color: var(--captain-color-muted);
   font-variant-numeric: tabular-nums;
@@ -280,7 +277,7 @@
   padding: 0.35rem 0.45rem;
   border-radius: 0.3rem;
   background: color-mix(in srgb, var(--captain-color-line) 45%, transparent);
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   cursor: pointer;
 }
 
@@ -290,7 +287,7 @@
 }
 
 .roles-perm-grid--check code {
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
 }
 
 .roles-perm-full {
@@ -308,10 +305,9 @@
   }
 }
 
-
 .roles-help {
   margin: 0 0 0.85rem;
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
   color: var(--captain-color-muted);
   line-height: 1.45;
   max-width: 48rem;
@@ -353,14 +349,12 @@
   font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .roles-toolbar input,
 .roles-toolbar select {
   font: inherit;
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
   font-weight: 400;
   text-transform: none;
   letter-spacing: normal;
@@ -378,7 +372,7 @@
 
 .roles-count {
   margin-left: auto;
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
   padding-bottom: 0.35rem;
 }
@@ -397,7 +391,7 @@
 
 .users-edit-ext {
   margin: 0.35rem 0 0;
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -420,13 +414,11 @@
   font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .users-team-filter select {
   font: inherit;
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
   font-weight: 400;
   text-transform: none;
   letter-spacing: normal;
@@ -440,7 +432,7 @@
 
 .users-toolbar-help {
   margin: -0.35rem 0 1rem;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
   opacity: 0.8;
   max-width: 42rem;
 }
@@ -478,7 +470,7 @@
 .roles-catalog__list,
 .roles-catalog__detail {
   border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md, 0.5rem);
+  border-radius: var(--captain-radius-md);
   background: var(--captain-color-surface);
   min-width: 0;
 }
@@ -494,7 +486,7 @@
 }
 
 .roles-catalog__list header span {
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -533,7 +525,7 @@
 .roles-catalog__list li button span {
   flex: 1 1 auto;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 .roles-catalog__list li button code {
@@ -551,11 +543,11 @@
 
 .roles-catalog__detail > header strong {
   display: block;
-  font-size: 1rem;
+  font-size: var(--captain-text-md);
 }
 
 .roles-catalog__detail > header code {
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -582,7 +574,7 @@
 }
 
 .roles-perm-grid code {
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
 }
 
 @media (max-width: 900px) {
@@ -598,10 +590,10 @@
 
 .users-edit-section {
   margin: 1rem 0 0.25rem;
-  font-size: 1rem;
+  font-size: var(--captain-text-md);
 }
 
 .users-row-sub {
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }

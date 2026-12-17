@@ -16,9 +16,7 @@
 
 .ops-kicker {
   margin: 0 0 0.25rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-accent);
   font-weight: 600;
 }
@@ -42,13 +40,12 @@
 .ops-overall span,
 .ops-overall small {
   color: var(--captain-color-muted);
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
 }
 
 .ops-overall strong {
-  font-size: 1.35rem;
-  letter-spacing: 0.04em;
-}
+  font-size: var(--captain-text-xl);
+  }
 
 .ops-overall.is-ok {
   border-color: color-mix(in srgb, var(--captain-color-accent) 55%, var(--captain-color-line));
@@ -82,7 +79,7 @@
 .ops-stats span,
 .ops-stats small {
   color: var(--captain-color-muted);
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
 }
 
 .ops-stats strong {
@@ -109,7 +106,7 @@
 
 .ops-card h2 {
   margin: 0 0 0.25rem;
-  font-size: 1.05rem;
+  font-size: var(--captain-text-lg);
   text-transform: none;
   letter-spacing: 0;
   color: var(--captain-color-text);
@@ -119,7 +116,7 @@
 .ops-empty {
   margin: 0 0 0.75rem;
   color: var(--captain-color-muted);
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
 }
 
 .ops-status-list,
@@ -144,14 +141,12 @@
 .ops-status-list small {
   grid-column: 1 / -1;
   color: var(--captain-color-muted);
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
 }
 
 .ops-status-list em {
   font-style: normal;
-  text-transform: uppercase;
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
+  font-size: var(--captain-text-xs);
 }
 
 .ops-status-list li.is-ok em {
@@ -177,7 +172,6 @@
   padding: 0.55rem 0.65rem;
   border-radius: var(--captain-radius-md);
   background: var(--captain-color-bg);
-  border-left: 3px solid var(--captain-color-line);
 }
 
 .ops-alert-list li.severity-warning {
@@ -190,7 +184,7 @@
 
 .ops-alert-list li span {
   color: var(--captain-color-muted);
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
 }
 
 @media (max-width: 800px) {

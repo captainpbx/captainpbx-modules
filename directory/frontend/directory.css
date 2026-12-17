@@ -32,7 +32,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .directory-page .dir-toolbar input,
@@ -40,7 +40,7 @@
   min-width: 12rem;
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md, 6px);
+  border-radius: var(--captain-radius-md);
   background: var(--captain-color-surface);
   color: var(--captain-color-text);
 }
@@ -53,7 +53,7 @@
   z-index: 3;
   min-height: 1.25rem;
   line-height: 1.25;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* Anchor help under the ?, like Field / Calling Policy - not the page top. */
@@ -98,7 +98,7 @@
 .directory-page .dir-seg {
   display: inline-flex;
   border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md, 6px);
+  border-radius: var(--captain-radius-md);
   overflow: hidden;
 }
 
@@ -124,7 +124,7 @@
   overflow: auto;
   max-height: min(70vh, 40rem);
   border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md, 6px);
+  border-radius: var(--captain-radius-md);
 }
 
 .directory-page .dir-table-wrap table {
@@ -150,7 +150,7 @@
   border-radius: 0;
   padding: 0;
   margin: 0;
-  color: var(--captain-color-accent, var(--captain-btn-bg));
+  color: var(--captain-color-accent);
   font: inherit;
   line-height: inherit;
   text-align: left;
@@ -170,25 +170,24 @@
 }
 
 .directory-page button.dir-link:focus-visible {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--captain-color-accent, #2563eb) 35%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--captain-color-accent) 35%, transparent);
   border-radius: 2px;
 }
 
 .directory-page .dir-sub {
   display: block;
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   opacity: 0.7;
   margin-top: 0.1rem;
 }
 
 .directory-page .dir-mono {
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
-}
+  }
 
 .directory-page .dir-loading {
   margin: 0.75rem 0;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
   opacity: 0.75;
 }
 
@@ -206,7 +205,7 @@
 
 .directory-page .dir-fav-panel {
   border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md, 6px);
+  border-radius: var(--captain-radius-md);
   padding: 0.75rem 1rem;
 }
 
@@ -236,17 +235,17 @@
 }
 
 .dir-limits {
-  border: 1px solid var(--captain-color-line, #d0d4dc);
+  border: 1px solid var(--captain-color-line);
   border-radius: 8px;
   padding: 0.65rem 0.85rem;
   margin: 0 0 1rem;
-  background: var(--captain-head-bg, rgba(0, 0, 0, 0.04));
+  background: var(--captain-head-bg);
   max-width: 48rem;
 }
 
 .dir-limits p {
   margin: 0.2rem 0;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.35;
   opacity: 0.92;
 }
@@ -258,7 +257,7 @@
 }
 
 .dir-limits.is-compact p {
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
 }
 
 .dir-limits .dir-fav-meta {
@@ -268,8 +267,8 @@
 
 .directory-page .dir-note {
   border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md, 6px);
-  background: var(--captain-head-bg, rgba(0, 0, 0, 0.03));
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-head-bg);
   padding: 0.75rem 1rem;
   margin: 0 0 1rem;
   max-width: 52rem;
@@ -277,13 +276,13 @@
 
 .directory-page .dir-note p {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.45;
 }
 
 .directory-page .dir-toolbar-help {
   margin: -0.35rem 0 1rem;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
   opacity: 0.8;
   max-width: 42rem;
 }
@@ -301,7 +300,7 @@
 
 .directory-page .dir-fav-count {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   opacity: 0.85;
   align-self: center;
 }
@@ -316,22 +315,22 @@
   width: 0.55rem;
   height: 0.55rem;
   border-radius: 50%;
-  background: #94a3b8;
+  background: var(--captain-color-muted);
 }
 
 .directory-page .dir-table-wrap .dir-blf-lamp.is-available {
-  background: #22c55e;
+  background: var(--captain-color-success);
 }
 
 .directory-page .dir-table-wrap .dir-blf-lamp.is-away,
 .directory-page .dir-table-wrap .dir-blf-lamp.is-dnd {
-  background: #eab308;
+  background: var(--captain-color-warning);
 }
 
 .directory-page .dir-table-wrap .dir-blf-lamp.is-inuse,
 .directory-page .dir-table-wrap .dir-blf-lamp.is-busy,
 .directory-page .dir-table-wrap .dir-blf-lamp.is-ringing {
-  background: #dc2626;
+  background: var(--captain-color-danger);
 }
 
 .directory-page .dir-table-wrap .dir-blf-lamp.is-ringing {
@@ -340,7 +339,7 @@
 
 .directory-page .dir-table-wrap .dir-blf-lamp.is-offline,
 .directory-page .dir-table-wrap .dir-blf-lamp.is-none {
-  background: #94a3b8;
+  background: var(--captain-color-muted);
   opacity: 0.45;
 }
 
@@ -362,7 +361,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .dir-fav-picker__toolbar input,
@@ -371,8 +370,8 @@
   font: inherit;
   padding: 0.4rem 0.55rem;
   border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md, 6px);
-  background: var(--captain-color-surface, #fff);
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-surface);
   color: inherit;
 }
 
@@ -393,7 +392,7 @@
 }
 
 .dir-fav-picker__meta {
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
   opacity: 0.8;
 }
 
@@ -419,13 +418,13 @@
   min-width: 0;
   min-height: 0;
   border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md, 6px);
+  border-radius: var(--captain-radius-md);
   padding: 0.55rem 0.65rem 0.65rem;
-  background: var(--captain-color-surface, #fff);
+  background: var(--captain-color-surface);
 }
 
 .dir-fav-picker__pane--list {
-  background: var(--captain-head-bg, rgba(0, 0, 0, 0.02));
+  background: var(--captain-head-bg);
 }
 
 .dir-fav-picker__pane-head {
@@ -433,7 +432,7 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 0.75rem;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 .dir-fav-picker__table-wrap {
@@ -442,8 +441,8 @@
   max-height: min(42vh, 20rem);
   overflow: auto;
   border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md, 6px);
-  background: var(--captain-color-surface, #fff);
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-surface);
 }
 
 .dir-fav-picker__table-wrap table {
@@ -455,7 +454,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--captain-color-surface, #fff);
+  background: var(--captain-color-surface);
 }
 
 .dir-fav-picker__table-wrap td,
@@ -473,14 +472,14 @@
 }
 
 .dir-fav-picker__badge {
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   opacity: 0.75;
 }
 
 .dir-fav-picker__hint {
   margin: 0 0 0.25rem;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.4;
   opacity: 0.85;
   max-width: 52rem;
@@ -501,8 +500,7 @@
 
 .dir-fav-picker .dir-mono {
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
-}
+  }
 
 .directory-page .dir-note.is-compact {
   padding: 0.5rem 0.75rem;
@@ -513,7 +511,6 @@
   display: inline-block;
   font-size: var(--captain-text-xs);
   font-weight: 600;
-  letter-spacing: 0.02em;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
   border: 1px solid var(--captain-color-line);
@@ -522,18 +519,18 @@
 }
 
 .directory-page .dir-kind.is-internal {
-  background: color-mix(in srgb, var(--captain-color-accent, #2563eb) 12%, transparent);
-  border-color: color-mix(in srgb, var(--captain-color-accent, #2563eb) 35%, var(--captain-color-line));
+  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--captain-color-accent) 35%, var(--captain-color-line));
 }
 
 .directory-page .dir-kind.is-external {
-  background: color-mix(in srgb, #0f766e 12%, transparent);
-  border-color: color-mix(in srgb, #0f766e 35%, var(--captain-color-line));
+  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--captain-color-accent) 35%, var(--captain-color-line));
 }
 
 .directory-page .dir-kind.is-private {
-  background: color-mix(in srgb, #7c3aed 12%, transparent);
-  border-color: color-mix(in srgb, #7c3aed 35%, var(--captain-color-line));
+  background: color-mix(in srgb, var(--captain-color-accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--captain-color-accent) 35%, var(--captain-color-line));
 }
 
 .directory-page .dir-kind-pick {
@@ -547,7 +544,7 @@
 }
 
 .directory-page .dir-kind-pick legend {
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
   font-weight: 600;
   padding: 0 0.25rem;
 }
@@ -565,13 +562,13 @@
 
 .directory-page .dir-kind-pick > label.is-active {
   border-color: var(--captain-color-line);
-  background: var(--captain-head-bg, rgba(0, 0, 0, 0.04));
+  background: var(--captain-head-bg);
 }
 
 .directory-page .dir-kind-pick small {
   display: block;
   margin-top: 0.2rem;
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   opacity: 0.8;
   font-weight: 400;
 }
@@ -582,7 +579,7 @@
 
 .directory-page .dir-fav-meta {
   margin: 0.5rem 0 1rem;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 .directory-page .dir-picker {
@@ -654,27 +651,27 @@
   width: 0.55rem;
   height: 0.55rem;
   border-radius: 50%;
-  background: #94a3b8;
+  background: var(--captain-color-muted);
 }
 
 .portal-dir-dial .dir-blf-lamp.is-available {
-  background: #22c55e;
+  background: var(--captain-color-success);
 }
 
 .portal-dir-dial .dir-blf-lamp.is-away,
 .portal-dir-dial .dir-blf-lamp.is-dnd {
-  background: #eab308;
+  background: var(--captain-color-warning);
 }
 
 .portal-dir-dial .dir-blf-lamp.is-inuse,
 .portal-dir-dial .dir-blf-lamp.is-busy {
-  background: #dc2626;
+  background: var(--captain-color-danger);
   animation: none !important;
   opacity: 1 !important;
 }
 
 .portal-dir-dial .dir-blf-lamp.is-ringing {
-  background: #dc2626;
+  background: var(--captain-color-danger);
   animation: dir-blf-ring 0.8s step-end infinite;
 }
 
@@ -685,7 +682,7 @@
 
 .portal-dir-dial .dir-blf-lamp.is-offline,
 .portal-dir-dial .dir-blf-lamp.is-none {
-  background: #94a3b8;
+  background: var(--captain-color-muted);
   opacity: 0.45;
 }
 
@@ -696,7 +693,7 @@
 .portal-dir-dial > span:not(.dir-blf-lamp) {
   grid-column: 2;
   opacity: 0.7;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 .dir-guide-toc {
@@ -711,7 +708,7 @@
 }
 
 .dir-guide-section h2 {
-  font-size: 1.15rem;
+  font-size: var(--captain-text-lg);
   margin: 0 0 0.5rem;
 }
 
@@ -725,7 +722,7 @@
   width: 100%;
   border-collapse: collapse;
   margin-top: 0.75rem;
-  font-size: 0.95rem;
+  font-size: var(--captain-text-md);
 }
 
 .dir-guide-table th,
@@ -737,9 +734,7 @@
 }
 
 .dir-guide-table th {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: var(--captain-text-xs);
   opacity: 0.75;
 }
 
@@ -772,7 +767,6 @@
 }
 
 .dir-guide-example {
-  border-left: 3px solid var(--captain-head-bar);
   padding: 0.75rem 0 0.75rem 1rem;
   max-width: 52rem;
   background: var(--captain-head-bg);

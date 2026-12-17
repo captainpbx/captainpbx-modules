@@ -68,16 +68,14 @@ html[data-theme='light'] .portal-wall {
 .portal-wall-hero span,
 .portal-wall-metrics span {
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--qd-muted);
 }
 
 .portal-qd-kpi-item strong {
   font-family: var(--qd-mono);
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-size: var(--captain-text-xl);
+  font-weight: 600;
   line-height: 1;
   color: var(--qd-fg);
 }
@@ -112,9 +110,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-qd-rail-head {
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--qd-muted);
   padding: 0 0.25rem 0.15rem;
 }
@@ -134,7 +130,7 @@ html[data-theme='light'] .portal-wall {
 .portal-qd-all {
   padding: 0.5rem 0.65rem;
   border-radius: 0.4rem;
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--qd-muted);
 }
@@ -171,8 +167,8 @@ html[data-theme='light'] .portal-wall {
 }
 
 .portal-qd-qcard strong {
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-size: var(--captain-text-xs);
+  font-weight: 600;
   margin-bottom: 0.1rem;
   padding-right: 0.75rem;
 }
@@ -203,8 +199,8 @@ html[data-theme='light'] .portal-wall {
 .portal-qd-qgrid b {
   display: block;
   font-family: var(--qd-mono);
-  font-size: 0.88rem;
-  font-weight: 700;
+  font-size: var(--captain-text-sm);
+  font-weight: 600;
 }
 
 .portal-qd-blink {
@@ -244,7 +240,7 @@ html[data-theme='light'] .portal-wall {
   top: 50%;
   transform: translateY(-50%);
   color: var(--qd-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .portal-qd-search input,
@@ -255,7 +251,7 @@ html[data-theme='light'] .portal-wall {
   background: var(--qd-card);
   color: var(--qd-fg);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   outline: none;
 }
 
@@ -288,7 +284,7 @@ html[data-theme='light'] .portal-wall {
   border-radius: 0.3rem;
   padding: 0.28rem 0.5rem;
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-qd-tools-end button.is-active {
@@ -308,8 +304,8 @@ html[data-theme='light'] .portal-wall {
 .portal-qd-pills strong {
   display: block;
   font-family: var(--qd-mono);
-  font-size: 0.95rem;
-  font-weight: 700;
+  font-size: var(--captain-text-md);
+  font-weight: 600;
 }
 
 .portal-qd-callers {
@@ -360,7 +356,7 @@ html[data-theme='light'] .portal-wall {
   border: 1px solid var(--qd-line);
   border-radius: 0.4rem;
   background: var(--qd-card);
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   font-family: var(--qd-mono);
   transition: border-color 0.12s ease, background-color 0.12s ease, opacity 0.12s ease;
 }
@@ -425,7 +421,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-qd-muted {
   color: var(--qd-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .portal-qdesk-modal {
@@ -434,28 +430,28 @@ html[data-theme='light'] .portal-wall {
   z-index: 40;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, #0b1220 55%, transparent);
+  background: color-mix(in srgb, var(--captain-color-text) 55%, transparent);
   padding: 1rem;
 }
 
 .portal-qdesk-modal-card {
   width: min(22rem, 100%);
   padding: 1rem 1.1rem;
-  border-radius: 0.55rem;
+  border-radius: var(--captain-radius-lg);
   border: 1px solid var(--qd-line);
   background: var(--qd-card);
-  box-shadow: 0 12px 40px color-mix(in srgb, #000 25%, transparent);
+  box-shadow: 0 12px 40px color-mix(in srgb, var(--captain-color-text) 25%, transparent);
 }
 
 .portal-qdesk-modal-card h2 {
   margin: 0 0 0.35rem;
-  font-size: 1rem;
+  font-size: var(--captain-text-md);
 }
 
 .portal-qdesk-modal-card p {
   margin: 0 0 0.75rem;
   color: var(--qd-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .portal-qd-assign-list {
@@ -501,7 +497,7 @@ html[data-theme='light'] .portal-wall {
 .portal-qd-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-qd-table th,
@@ -535,9 +531,7 @@ html[data-theme='light'] .portal-wall {
   gap: 0.4rem;
   font-family: var(--qd-mono);
   font-size: var(--captain-text-xs);
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 600;
 }
 
 .portal-qd-status.is-ready { color: var(--qd-good); }
@@ -545,7 +539,7 @@ html[data-theme='light'] .portal-wall {
 .portal-qd-status.is-talking { color: var(--qd-cyan); }
 .portal-qd-status.is-paused { color: var(--qd-paused); }
 .portal-qd-status.is-dnd,
-.portal-qd-status.is-unavailable { color: #eab308; }
+.portal-qd-status.is-unavailable { color: var(--captain-color-warning-text); }
 .portal-qd-status.is-out,
 .portal-qd-status.is-watch { color: var(--qd-muted); }
 
@@ -610,9 +604,7 @@ html[data-theme='light'] .portal-wall {
   border: 1px solid;
   font-family: var(--qd-mono);
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-weight: 600;
   cursor: pointer;
   background: transparent;
 }
@@ -684,11 +676,11 @@ html[data-theme='light'] .portal-wall {
 .portal-qd-grid li.is-talking { border-top-color: var(--qd-cyan); }
 .portal-qd-grid li.is-paused { border-top-color: var(--qd-paused); }
 .portal-qd-grid li.is-dnd,
-.portal-qd-grid li.is-unavailable { border-top-color: #eab308; }
+.portal-qd-grid li.is-unavailable { border-top-color: var(--captain-color-warning); }
 .portal-qd-grid li.is-out,
 .portal-qd-grid li.is-watch { border-top-color: var(--qd-muted); }
 
-.portal-qd-grid strong { font-size: 0.8rem; }
+.portal-qd-grid strong { font-size: var(--captain-text-xs); }
 .portal-qd-grid small,
 .portal-qd-grid em {
   font-size: var(--captain-text-xs);
@@ -723,18 +715,15 @@ html[data-theme='light'] .portal-wall {
   margin: 0;
   padding: 0;
   border: 0;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: var(--captain-text-xs);
+  font-weight: 600;
   color: var(--qd-muted);
 }
 
 .portal-wall-kicker small {
   color: var(--qd-good);
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 600;
 }
 
 .portal-wall-live-dot {
@@ -748,8 +737,7 @@ html[data-theme='light'] .portal-wall {
 .portal-wall-top time {
   font-family: var(--qd-mono);
   font-size: 2rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 600;
   line-height: 1;
   color: var(--qd-fg);
 }
@@ -760,7 +748,7 @@ html[data-theme='light'] .portal-wall {
   align-items: flex-end;
   gap: 0.25rem;
   font-family: var(--qd-mono);
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   color: var(--qd-muted);
 }
 
@@ -783,7 +771,7 @@ html[data-theme='light'] .portal-wall {
 .portal-wall-hero strong {
   font-family: var(--qd-mono);
   font-size: 2.4rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -799,7 +787,7 @@ html[data-theme='light'] .portal-wall {
 .portal-wall-card {
   padding: 1rem 1.15rem 1.05rem;
   border: 1px solid var(--qd-line);
-  border-radius: 0.65rem;
+  border-radius: var(--captain-radius-lg);
   background: var(--qd-card);
   transition: border-color 0.4s, background 0.4s;
 }
@@ -819,7 +807,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-wall-card > header strong {
   display: block;
-  font-size: 0.82rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-wall-card > header span,
@@ -833,9 +821,7 @@ html[data-theme='light'] .portal-wall {
 .portal-wall-card > header em {
   font-style: normal;
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--qd-hot);
   border: 1px solid color-mix(in srgb, var(--qd-hot) 35%, var(--qd-line));
   border-radius: 0.2rem;
@@ -851,8 +837,8 @@ html[data-theme='light'] .portal-wall {
 .portal-wall-metrics strong {
   display: block;
   font-family: var(--qd-mono);
-  font-size: 1.15rem;
-  font-weight: 700;
+  font-size: var(--captain-text-lg);
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -916,19 +902,19 @@ html[data-theme='light'] .portal-wall {
   width: min(26rem, 100%);
   padding: 1rem 1.1rem 1.1rem;
   border: 1px solid var(--captain-color-line);
-  border-radius: 0.7rem;
-  background: var(--captain-color-surface-raised, var(--captain-color-surface));
+  border-radius: var(--captain-radius-lg);
+  background: var(--captain-color-surface-raised);
 }
 
 .portal-qdesk-reason h2 {
   margin: 0 0 0.35rem;
-  font-size: 1.05rem;
+  font-size: var(--captain-text-lg);
 }
 
 .portal-qdesk-reason p {
   margin: 0 0 0.75rem;
   color: var(--captain-color-muted);
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
 }
 
 .portal-qdesk-reason-list {
@@ -1014,9 +1000,7 @@ html[data-theme='light'] .portal-wall {
   color: var(--qd-cyan, var(--captain-color-accent));
   font-family: var(--captain-font-mono);
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -1030,8 +1014,6 @@ html[data-theme='light'] .portal-wall {
 .portal-soon-panel strong {
   display: block;
   font-size: var(--captain-text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--captain-color-accent);
   margin-bottom: 0.3rem;
 }
@@ -1039,7 +1021,7 @@ html[data-theme='light'] .portal-wall {
 .portal-soon-panel p {
   margin: 0;
   color: var(--captain-color-muted);
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.45;
 }
 
@@ -1119,9 +1101,7 @@ html[data-theme='light'] .portal-wall {
   align-items: center;
   gap: 0.4rem;
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--captain-color-muted);
 }
 
@@ -1159,9 +1139,7 @@ html[data-theme='light'] .portal-wall {
 .portal-agent h2 {
   margin: 0 0 0.5rem;
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--captain-color-muted);
 }
 
@@ -1182,9 +1160,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-agent-global > small {
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--captain-color-muted);
 }
 
@@ -1195,14 +1171,14 @@ html[data-theme='light'] .portal-wall {
   height: 2.5rem;
   border-radius: 50%;
   border: 2px solid var(--captain-color-muted);
-  font-weight: 700;
-  font-size: 0.8rem;
+  font-weight: 600;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-agent-avatar.is-ready { border-color: var(--captain-color-success); color: var(--captain-color-success); }
-.portal-agent-avatar.is-ringing { border-color: #d97706; color: #d97706; }
+.portal-agent-avatar.is-ringing { border-color: var(--captain-color-warning); color: var(--captain-color-warning-text); }
 .portal-agent-avatar.is-talking { border-color: var(--captain-color-accent); color: var(--captain-color-accent); }
-.portal-agent-avatar.is-paused { border-color: #fb923c; color: #fb923c; }
+.portal-agent-avatar.is-paused { border-color: var(--captain-color-warning); color: var(--captain-color-warning-text); }
 
 .portal-agent-id strong,
 .portal-agent-id small {
@@ -1232,8 +1208,6 @@ html[data-theme='light'] .portal-wall {
 .portal-agent-livecall span {
   display: block;
   font-size: var(--captain-text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--captain-color-muted);
 }
 
@@ -1302,7 +1276,7 @@ html[data-theme='light'] .portal-wall {
 
 .portal-agent-head strong {
   display: block;
-  font-size: 1.05rem;
+  font-size: var(--captain-text-lg);
 }
 
 .portal-agent-head small,
@@ -1328,7 +1302,7 @@ html[data-theme='light'] .portal-wall {
   padding: 0.35rem 0.7rem;
   cursor: pointer;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
 }
 
 .portal-agent-ctrl.is-on {
@@ -1359,14 +1333,14 @@ html[data-theme='light'] .portal-wall {
   padding: 0.55rem 1.1rem;
   cursor: pointer;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   border-bottom: 2px solid transparent;
 }
 
 .portal-agent-tabs button.is-active {
   color: var(--captain-color-accent);
   border-bottom-color: var(--captain-color-accent);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .portal-agent-tab {
@@ -1397,14 +1371,12 @@ html[data-theme='light'] .portal-wall {
 .portal-agent-qstats span {
   display: block;
   font-size: var(--captain-text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--captain-color-muted);
 }
 
 .portal-agent-qstats b {
   font-family: var(--captain-font-mono);
-  font-size: 1.2rem;
+  font-size: var(--captain-text-xl);
 }
 
 .portal-agent-side .is-coach {
@@ -1412,8 +1384,8 @@ html[data-theme='light'] .portal-wall {
 }
 
 html[data-theme='light'] .portal-agent-avatar.is-paused {
-  border-color: #c2410c;
-  color: #c2410c;
+  border-color: var(--captain-color-danger);
+  color: var(--captain-color-danger-text);
 }
 
 @media (max-width: 1100px) {

@@ -11,7 +11,7 @@
 
 .prompts-muted {
   color: var(--captain-color-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .prompts-row-actions {
@@ -29,6 +29,6 @@
 
 .prompts-file-ready {
   margin: 0.25rem 0 0;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   color: var(--captain-color-muted);
 }

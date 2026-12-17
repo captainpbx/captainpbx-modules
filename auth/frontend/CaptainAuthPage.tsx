@@ -419,8 +419,6 @@ export function CaptainAuthPage() {
                       <Toggle
                         checked={row.mfa_enabled}
                         disabled={busy || !row.mfa_enabled}
-                        onLabel={t('mfa.admin.enable')}
-                        offLabel={t('mfa.admin.disable')}
                         onChange={(next) => onMfaToggle(row, next)}
                       />
                     </td>

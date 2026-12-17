@@ -38,7 +38,7 @@ test('the transcription overview shows its own minutes and opens the calls behin
   expect(document.querySelector('.cai-allow')?.textContent).toContain('96 of 100');
   expect(calls.some((u) => u.includes('speech') || u.includes('voice_agent') || u.includes('/usage'))).toBe(false);
 
-  const negative = [...document.querySelectorAll<HTMLButtonElement>('.cai-shares button')].find((b) => b.textContent?.includes('Negative'));
+  const negative = [...document.querySelectorAll<HTMLButtonElement>('.ax-shares button')].find((b) => b.textContent?.includes('Negative'));
   fireEvent.click(negative as HTMLButtonElement);
   await waitFor(() => expect(calls.some((u) => u.includes('/tenant/transcripts?') && u.includes('mood=negative'))).toBe(true));
 });
@@ -51,7 +51,7 @@ test('the list of transcripts is a table with a button for the details, and filt
       </ToastProvider>
     </I18nProvider>,
   );
-  await waitFor(() => expect(document.querySelector('.cai-shares button')).toBeTruthy());
+  await waitFor(() => expect(document.querySelector('.ax-shares button')).toBeTruthy());
   fireEvent.click(document.getElementById('ax-tab-transcripts') as HTMLElement);
   await waitFor(() => expect(document.querySelector('.cai-list-foot')).toBeTruthy());
   calls.length = 0;

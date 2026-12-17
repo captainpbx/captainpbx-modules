@@ -660,6 +660,7 @@ export function CallingPolicyPage() {
                   <Field name="outside_allow" label={t('label.outside_calls')} help={t('help.outside_calls')}>
                     <Toggle
                       checked={form.outside !== 'none'}
+                      choice
                       onLabel={t('toggle.allow')}
                       offLabel={t('toggle.block')}
                       onChange={(allow) => {
@@ -679,6 +680,7 @@ export function CallingPolicyPage() {
                     <Field name="outside_all" label={t('label.outside_lines')} help={t('help.outside_lines')}>
                       <Toggle
                         checked={form.outside === 'all'}
+                        choice
                         onLabel={t('toggle.all_lines')}
                         offLabel={t('toggle.selected_lines')}
                         onChange={(all) => {
@@ -704,6 +706,7 @@ export function CallingPolicyPage() {
                                 <span className="cp-route-row__name">{r.name}</span>
                                 <Toggle
                                   checked={on}
+                                  choice
                                   onLabel={t('toggle.allow')}
                                   offLabel={t('toggle.block')}
                                   onChange={(next) => {

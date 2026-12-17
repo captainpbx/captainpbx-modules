@@ -20,7 +20,7 @@
 
 .conf-live-idle {
   margin: 0.35rem 0 0.75rem;
-  color: var(--captain-color-muted, inherit);
+  color: var(--captain-color-muted);
 }
 
 .conf-member {
@@ -56,7 +56,7 @@
 .conf-acl__empty {
   margin: 0;
   color: var(--captain-color-muted);
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 .conf-acl__row {
@@ -80,9 +80,9 @@
 
 .ca-templates button {
   text-align: left;
-  border: 1px solid var(--captain-color-line, #d7dde5);
-  border-radius: 0.6rem;
-  background: var(--captain-color-surface, #fff);
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-lg);
+  background: var(--captain-color-surface);
   padding: 0.7rem 0.8rem;
   cursor: pointer;
   color: inherit;
@@ -101,7 +101,7 @@
 
 .ca-templates span {
   margin-top: 0.2rem;
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -117,7 +117,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -133,13 +133,13 @@
 }
 
 .ca-presets button {
-  border: 1px solid var(--captain-color-line, #d7dde5);
+  border: 1px solid var(--captain-color-line);
   background: transparent;
   color: inherit;
   border-radius: 999px;
   padding: 0.2rem 0.65rem;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   cursor: pointer;
 }
 
@@ -156,7 +156,7 @@
 
 .ca-pending {
   margin: -0.35rem 0 0.85rem;
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -181,7 +181,7 @@
   align-items: flex-start;
   justify-content: center;
   padding-top: 3.5rem;
-  background: color-mix(in srgb, var(--captain-color-bg, #f4f6f8) 78%, transparent);
+  background: color-mix(in srgb, var(--captain-color-bg) 78%, transparent);
 }
 
 .ca-kpis {
@@ -192,10 +192,10 @@
 }
 
 .ca-kpis > div {
-  border: 1px solid var(--captain-color-line, #d7dde5);
-  border-radius: 0.6rem;
+  border: 1px solid var(--captain-color-line);
+  border-radius: var(--captain-radius-lg);
   padding: 0.75rem 0.85rem;
-  background: var(--captain-color-surface, #fff);
+  background: var(--captain-color-surface);
 }
 
 .ca-kpi-label {
@@ -208,6 +208,6 @@
 
 .ca-kpis strong {
   display: block;
-  font-size: 1.35rem;
+  font-size: var(--captain-text-xl);
   margin: 0.2rem 0 0.15rem;
 }

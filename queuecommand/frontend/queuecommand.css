@@ -11,8 +11,8 @@
 }
 
 .qcc-tile {
-  border: 1px solid var(--ax-line, #d7dde5);
-  border-radius: 0.6rem;
+  border: 1px solid var(--ax-line, var(--captain-color-muted));
+  border-radius: var(--captain-radius-lg);
   padding: 0.75rem 0.9rem;
 }
 

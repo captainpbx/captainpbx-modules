@@ -1,7 +1,7 @@
 .sounds-root {
   margin: 0 0 1rem;
   color: var(--captain-color-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .sounds-form {
@@ -10,7 +10,7 @@
 
 .sounds-heading {
   margin: 0 0 0.75rem;
-  font-size: 1rem;
+  font-size: var(--captain-text-md);
 }
 
 .sounds-list {

@@ -290,6 +290,7 @@ export function AnswerGreetingsPanel({ reloadToken = 0 }: Props) {
                 <Toggle
                   checked={form.audience === 'all'}
                   onChange={(all) => setForm({ ...form, audience: all ? 'all' : 'teams' })}
+                  choice
                   onLabel={t('greeting.who_everyone')}
                   offLabel={t('greeting.who_teams')}
                 />

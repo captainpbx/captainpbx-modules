@@ -13,28 +13,26 @@
 
 .captain-auth-kpi {
   padding: 0.9rem 1rem;
-  border-radius: var(--captain-radius-md, 0.65rem);
+  border-radius: var(--captain-radius-md);
   border: 1px solid var(--captain-color-line);
-  background: var(--captain-color-surface-raised, var(--captain-color-surface));
+  background: var(--captain-color-surface-raised);
   color: var(--captain-color-text);
 }
 
 .captain-auth-kpi[data-tone='ok'] {
   border-color: color-mix(in srgb, var(--captain-color-success) 45%, var(--captain-color-line));
-  background: color-mix(in srgb, var(--captain-color-success) 12%, var(--captain-color-surface-raised, var(--captain-color-surface)));
+  background: color-mix(in srgb, var(--captain-color-success) 12%, var(--captain-color-surface-raised));
 }
 
 .captain-auth-kpi[data-tone='warn'] {
   border-color: color-mix(in srgb, var(--captain-color-warning) 45%, var(--captain-color-line));
-  background: color-mix(in srgb, var(--captain-color-warning) 12%, var(--captain-color-surface-raised, var(--captain-color-surface)));
+  background: color-mix(in srgb, var(--captain-color-warning) 12%, var(--captain-color-surface-raised));
 }
 
 .captain-auth-kpi-label {
   display: block;
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--captain-color-muted);
 }
 
@@ -42,7 +40,7 @@
   display: block;
   margin-top: 0.25rem;
   font-size: 1.5rem;
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--captain-color-text);
 }
@@ -57,7 +55,7 @@
 
 .captain-auth-muted {
   color: var(--captain-color-muted);
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
   margin: 0 0 0.75rem;
 }
 
@@ -86,8 +84,7 @@
 
 .captain-auth-tabs .ax-tab__label {
   white-space: nowrap;
-  letter-spacing: 0.02em;
-}
+  }
 
 .captain-auth-bulk {
   display: flex;
@@ -95,7 +92,7 @@
   align-items: center;
   gap: 0.65rem 1rem;
   margin: 0.65rem 0 0.85rem;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 .captain-auth-bulk-hint {
@@ -129,16 +126,16 @@
 .captain-auth-gate-card {
   width: min(28rem, 100%);
   padding: 1.5rem;
-  border-radius: var(--captain-radius-lg, 1rem);
+  border-radius: var(--captain-radius-lg);
   border: 1px solid var(--captain-color-line);
-  background: var(--captain-color-surface-raised, var(--captain-color-surface));
+  background: var(--captain-color-surface-raised);
   color: var(--captain-color-text);
   box-shadow: var(--captain-shadow);
 }
 
 .captain-auth-gate-card h1 {
   margin: 0 0 0.5rem;
-  font-size: 1.35rem;
+  font-size: var(--captain-text-xl);
 }
 
 .captain-auth-qr {
@@ -146,7 +143,7 @@
   place-items: center;
   margin: 1rem 0;
   padding: 0.75rem;
-  background: #fff;
+  background: var(--captain-color-surface);
   border-radius: 8px;
 }
 
@@ -159,12 +156,12 @@
   display: block;
   margin: 0.5rem 0 1rem;
   padding: 0.55rem 0.7rem;
-  border-radius: var(--captain-radius-sm, 0.45rem);
+  border-radius: var(--captain-radius-sm);
   border: 1px solid var(--captain-color-line);
   background: var(--captain-color-surface);
   color: var(--captain-color-text);
   word-break: break-all;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 .captain-auth-actions {
@@ -188,7 +185,7 @@
   gap: 0.5rem;
   align-items: flex-start;
   margin-top: 1rem;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 @media (max-width: 720px) {

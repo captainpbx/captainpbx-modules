@@ -1,6 +1,6 @@
 .fc-section {
   margin: 1.5rem 0 0.5rem;
-  font-size: 1.05rem;
+  font-size: var(--captain-text-lg);
 }
 
 .fc-feature {
@@ -11,8 +11,8 @@
 }
 
 .fc-id {
-  font-size: 0.8rem;
-  color: var(--text-muted, #64748b);
+  font-size: var(--captain-text-xs);
+  color: var(--text-muted, var(--captain-color-muted));
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 

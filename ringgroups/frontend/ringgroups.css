@@ -30,7 +30,7 @@
   min-height: 16rem;
   max-height: 22rem;
   overflow: hidden;
-  background: color-mix(in srgb, var(--captain-color-surface, #fff) 92%, transparent);
+  background: color-mix(in srgb, var(--captain-color-surface) 92%, transparent);
 }
 
 .rg-picker-head {
@@ -38,7 +38,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.45rem 0.65rem;
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   border-bottom: 1px solid var(--captain-color-border);
 }
@@ -68,7 +68,7 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.88rem;
+  font-size: var(--captain-text-sm);
   border-radius: 4px;
   padding: 0.2rem 0.3rem;
 }
@@ -79,7 +79,7 @@
 
 .rg-picker-empty {
   color: var(--captain-color-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
   padding: 0.75rem 0.5rem !important;
 }
 
@@ -116,7 +116,7 @@
 
 .rg-picker-ext span {
   color: var(--captain-color-muted);
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -124,7 +124,7 @@
 
 .rg-picker-action {
   flex-shrink: 0;
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-accent);
   font-weight: 600;
 }
@@ -132,7 +132,7 @@
 .rg-picker-hint {
   margin: 0;
   padding: 0.35rem 0.65rem 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
   border-top: 1px solid var(--captain-color-border);
 }
@@ -174,7 +174,7 @@
   border: 1px solid var(--captain-color-border);
   border-radius: 6px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--captain-color-surface, #fff) 92%, transparent);
+  background: color-mix(in srgb, var(--captain-color-surface) 92%, transparent);
 }
 
 .rg-choice-list {

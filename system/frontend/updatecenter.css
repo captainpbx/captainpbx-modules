@@ -10,13 +10,11 @@
   border: 1px solid var(--captain-color-line);
   background: var(--captain-color-surface);
   box-shadow: var(--captain-shadow-sm);
-  border-top: 3px solid var(--captain-color-accent);
   padding: 1.05rem 1.15rem 1.2rem;
 }
 
 .updatecenter-shell .ax-panel-title {
-  font-size: 0.98rem;
-  letter-spacing: 0.01em;
+  font-size: var(--captain-text-md);
   padding-bottom: 0.55rem;
   margin-bottom: 0.85rem;
   border-bottom: 1px solid var(--captain-color-line);
@@ -31,9 +29,7 @@
 .updatecenter-cat-title {
   margin: 0 0 0.45rem;
   font-size: var(--captain-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--captain-color-muted);
 }
 
@@ -55,7 +51,7 @@
 }
 
 .updatecenter-row-id {
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -63,7 +59,7 @@
 .updatecenter-row-desc {
   margin: 0 0 0.45rem;
   color: var(--captain-color-muted);
-  font-size: 0.86rem;
+  font-size: var(--captain-text-sm);
   line-height: 1.45;
 }
 
@@ -74,7 +70,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -136,19 +132,19 @@
 
 .updatecenter-progress-copy strong {
   display: block;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
 
 .updatecenter-progress-log {
   margin: 0.4rem 0 0;
   padding: 0 0 0 1.1rem;
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.45;
   color: var(--captain-color-muted);
 }
 
 .updatecenter-progress-row[data-state='fail'] .updatecenter-progress-log li:last-child {
-  color: var(--captain-color-danger, #b42318);
+  color: var(--captain-color-danger);
   font-weight: 600;
 }
 
@@ -184,7 +180,7 @@
 
 .updatecenter-os-busy p {
   margin: 0;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--captain-color-text);
 }
 
@@ -205,7 +201,7 @@
   padding: 0.75rem 0.9rem;
   cursor: pointer;
   list-style: none;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .updatecenter-os-held > summary::-webkit-details-marker {
@@ -233,7 +229,7 @@
 }
 
 .updatecenter-os-held-count {
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   font-weight: 600;
   color: var(--captain-color-muted);
 }
@@ -260,8 +256,8 @@
   padding: 0.55rem 0.75rem;
   cursor: pointer;
   list-style: none;
-  font-size: 0.88rem;
-  font-weight: 650;
+  font-size: var(--captain-text-sm);
+  font-weight: 600;
 }
 
 .updatecenter-os-held-family > summary::-webkit-details-marker {
@@ -273,7 +269,7 @@
   padding: 0 0.75rem 0.65rem 1.35rem;
   columns: 2;
   column-gap: 1.25rem;
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   line-height: 1.45;
   color: var(--captain-color-muted);
 }
@@ -281,7 +277,7 @@
 .updatecenter-os-held-list code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--captain-color-text);
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
 }
 
 @media (max-width: 640px) {
@@ -314,20 +310,18 @@
 
 .updatecenter-os-tile-family {
   font-size: var(--captain-text-xs);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--captain-color-muted);
 }
 
 .updatecenter-os-tile-name {
-  font-size: 0.88rem;
-  font-weight: 650;
+  font-size: var(--captain-text-sm);
+  font-weight: 600;
   word-break: break-word;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .updatecenter-os-tile-meta {
-  font-size: 0.78rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
@@ -357,13 +351,13 @@
 }
 
 .updatecenter-new-meta {
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
   color: var(--captain-color-muted);
 }
 
 .updatecenter-new-blocked {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
   color: var(--captain-color-warning);
 }
 

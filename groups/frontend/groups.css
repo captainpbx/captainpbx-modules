@@ -10,7 +10,7 @@
   padding: 0;
   font: inherit;
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
+  font-weight: 600;
   color: inherit;
   cursor: pointer;
   text-decoration: underline;
@@ -62,5 +62,5 @@
 
 .teams-on-team {
   margin: 1rem 0 0.35rem;
-  font-size: 0.95rem;
+  font-size: var(--captain-text-md);
 }

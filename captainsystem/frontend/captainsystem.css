@@ -1,6 +1,4 @@
-.captainsystem-shell .ax-panel {
-  border-top: 3px solid var(--captain-color-accent);
-}
+.captainsystem-shell .ax-panel {}
 
 .captainsystem-nic-list {
   display: flex;
@@ -33,7 +31,7 @@
 
 .captainsystem-nic-meta {
   color: var(--captain-color-muted);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .captainsystem-warning {
@@ -49,7 +47,7 @@
 
 .captainsystem-update-status dt {
   color: var(--captain-color-muted);
-  font-size: 0.8rem;
+  font-size: var(--captain-text-xs);
 }
 
 .captainsystem-update-status dd {
@@ -59,7 +57,7 @@
 
 .captainsystem-update-heading {
   margin: 1.25rem 0 0.4rem;
-  font-size: 1rem;
+  font-size: var(--captain-text-md);
 }
 
 .captainsystem-pkg-list {
@@ -74,7 +72,7 @@
   gap: 1rem;
   padding: 0.4rem 0;
   border-bottom: 1px solid var(--captain-color-line);
-  font-size: 0.85rem;
+  font-size: var(--captain-text-sm);
 }
 
 .captainsystem-held {
@@ -86,5 +84,5 @@
   align-items: flex-start;
   gap: 0.55rem;
   margin: 0.75rem 0 1rem;
-  font-size: 0.9rem;
+  font-size: var(--captain-text-sm);
 }
