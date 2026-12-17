@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, formatApiError } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
+import { IconBeacon } from '@captaincore/icons';
 import { Alert, Button, Field, Fields, Modal } from '@captaincore/ui';
 import { duration, type IncidentRow } from './codeTypes';
 import './captaincode.css';
@@ -158,7 +159,8 @@ export function PortalBanner() {
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="cc-inline cc-portal__bar">
         {state.can_call.length ? (
-          <Button type="button" variant="danger" onClick={() => setCalling(true)}>
+          <Button type="button" variant="danger" className="cc-emergency" onClick={() => setCalling(true)}>
+            <IconBeacon />
             {t('portal.emergency')}
           </Button>
         ) : null}

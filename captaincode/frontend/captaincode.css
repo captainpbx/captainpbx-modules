@@ -104,7 +104,8 @@ html:not([data-theme]) {
 .cc-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .cc-file { cursor: pointer; }
 
-.cc-portal { display: grid; gap: 0.5rem; margin-bottom: 1rem; }
+.cc-portal { display: grid; gap: var(--captain-space-3); padding: var(--captain-space-4) 1.25rem 0; }
+@media (max-width: 800px) { .cc-portal { padding: var(--captain-space-3) var(--captain-space-3) 0; } }
 .cc-portal__item { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.7rem 1rem; border: 2px solid var(--captain-color-danger); border-left: 0.5rem solid var(--cc-c, var(--captain-color-danger)); border-radius: var(--captain-radius-md); background: var(--captain-color-surface); }
 
 @media print {
@@ -186,3 +187,25 @@ button.cc-hold {
 /* Reports: same layout as the other Insights reports */
 
 .cc-bar { display: flex; justify-content: flex-end; margin-bottom: var(--captain-space-3); }
+
+/* Solid, unlike other danger buttons: it has to be found at a glance. */
+.cc-portal .cc-portal__bar button.ax-btn.cc-emergency {
+  min-height: 2.75rem;
+  padding: 0 var(--captain-space-5, 1.25rem);
+  gap: var(--captain-space-2);
+  border-color: transparent;
+  background: var(--captain-color-danger-solid);
+  color: var(--captain-color-on-accent);
+  font-size: var(--captain-text-md);
+  font-weight: 600;
+}
+
+.cc-portal .cc-portal__bar button.ax-btn.cc-emergency:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--captain-color-danger-solid) 86%, var(--captain-color-text));
+  color: var(--captain-color-on-accent);
+}
+
+.cc-emergency svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
