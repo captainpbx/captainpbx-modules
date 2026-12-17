@@ -95,9 +95,7 @@ export function PortalLoginPage({ onLoggedIn }: Props) {
 
   return (
     <div className="login-page portal-login">
-      <div className="login-bg" aria-hidden="true">
-        <img src="/brand/login-bg.jpg" alt="" />
-      </div>
+      <div className="login-bg" aria-hidden="true" />
       <div className="login-stage">
         <main className="login-card">
           <div className="login-brand" aria-label={title}>

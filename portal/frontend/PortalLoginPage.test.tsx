@@ -35,7 +35,8 @@ describe('Portal login', () => {
     expect(document.querySelectorAll('.login-field-box').length).toBe(3);
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     expect(document.querySelector('.brand-lockup-img')).toBeInTheDocument();
-    expect(document.querySelector('.login-bg img')).toHaveAttribute('src', '/brand/login-bg.png');
+    expect(document.querySelector('.login-bg img')).toBeNull();
+    expect(document.querySelector('.login-bg')).not.toBeNull();
     expect(document.querySelector('.login-floats')).toBeNull();
     vi.unstubAllGlobals();
   });

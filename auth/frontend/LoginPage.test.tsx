@@ -37,7 +37,8 @@ describe('Auth login page', () => {
     expect(screen.queryByLabelText('Color theme')).not.toBeInTheDocument();
     expect(screen.getAllByLabelText('CaptainPBX').length).toBeGreaterThan(0);
     expect(document.querySelector('.brand-lockup-img')).toBeInTheDocument();
-    expect(document.querySelector('.login-bg img')).toHaveAttribute('src', '/brand/login-bg.png');
+    expect(document.querySelector('.login-bg img')).toBeNull();
+    expect(document.querySelector('.login-bg')).not.toBeNull();
     expect(document.querySelector('.login-floats')).toBeNull();
     vi.unstubAllGlobals();
   });

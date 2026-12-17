@@ -9,6 +9,8 @@
   "page.settings": "Settings",
   "nav.home": "Home",
   "nav.more": "More",
+  "nav.expand": "Show menu",
+  "nav.collapse": "Hide menu",
   "nav.phone": "Phone",
   "nav.directory": "People",
   "nav.calls": "Calls",

@@ -86,7 +86,7 @@ describe('Portal shell', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Hello, Alice' })).toBeInTheDocument();
     expect(screen.getAllByText('Alice | 1001').length).toBeGreaterThan(0);
-    expect(screen.getByText('Acme')).toBeInTheDocument();
+    expect(document.querySelector('.portal-who')?.textContent).toBe('Alice · 1001');
     expect(screen.getByRole('button', { name: 'Presence: Offline' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Web phone: Offline' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Call handling' })).toBeInTheDocument();
