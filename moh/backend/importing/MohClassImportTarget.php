@@ -98,22 +98,40 @@ final class MohClassImportTarget implements ImportTarget, ImportMediaTarget
                 'class_key' => $key,
                 'sort' => (string) ($record['sort'] ?? 'alpha'),
                 'mode' => 'files',
-                'is_default' => !empty($record['is_default']),
+                'is_default' => false,
                 'enabled' => !isset($record['enabled']) || !empty($record['enabled']),
             ]);
             $id = (string) $created['id'];
-            foreach ((array) ($record['files'] ?? []) as $file) {
-                if (!is_array($file)) {
-                    continue;
-                }
-                $path = trim((string) ($file['path'] ?? ''));
-                if ($path !== '' && is_file($path)) {
-                    $this->store($tenant, ['id' => $id, 'name' => (string) ($file['name'] ?? 'track.wav')], $path, $refs);
-                }
+            try {
+                $this->storeAll($tenant, $id, $record, $refs);
+            } catch (\Throwable $e) {
+                // A half filled class would look finished on the next try, so take it out again.
+                $this->moh->delete($id);
+                throw $e;
+            }
+            // Only now, so a failed class never takes the default away from the one in use.
+            if (!empty($record['is_default'])) {
+                $this->moh->update($id, ['is_default' => true]);
             }
 
             return new ImportOutcome(ImportOutcome::CREATED, $id);
         });
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     */
+    private function storeAll(TenantContext $tenant, string $classId, array $record, ImportRefs $refs): void
+    {
+        foreach ((array) ($record['files'] ?? []) as $file) {
+            if (!is_array($file)) {
+                continue;
+            }
+            $path = trim((string) ($file['path'] ?? ''));
+            if ($path !== '' && is_file($path)) {
+                $this->store($tenant, ['id' => $classId, 'name' => (string) ($file['name'] ?? 'track.wav')], $path, $refs);
+            }
+        }
     }
 
     public function snapshot(TenantContext $tenant, string $id): array

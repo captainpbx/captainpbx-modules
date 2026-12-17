@@ -194,6 +194,15 @@ final class Block7MapperTest extends TestCase
         self::assertSame([], $classes['default']['payload']['files']);
         self::assertCount(1, $classes['lobby']['payload']['files']);
 
+        $moh = static fn (string $base, string $ext): array => [
+            'kind' => 'moh', 'base' => $base, 'ext' => $ext, 'class' => 'Lobby', 'rel' => 'moh/Lobby/' . $base . '.' . $ext,
+            'stock' => false, 'skip' => false, 'local' => '/media/' . $base . '.' . $ext,
+        ];
+        $many = (new SoundsMapper())->map([], [], [], [
+            $moh('welcome', 'ulaw'), $moh('welcome', 'sln16'), $moh('welcome', 'gsm'), $moh('closing', 'alaw'),
+        ]);
+        self::assertSame(['/media/welcome.sln16', '/media/closing.alaw'], array_column($many[0]['payload']['files'], 'path'));
+
         $absent = (new SoundsMapper())->map(
             [['id' => '9', 'displayname' => 'Gone', 'filename' => 'custom/gone', 'missing' => '0']],
             [],

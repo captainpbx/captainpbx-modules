@@ -6,6 +6,9 @@ namespace CaptainPbx\Modules\CaptainImport\Map;
 
 final class SoundsMapper
 {
+    /** One recording often comes in several formats. Best sound first. */
+    private const FORMATS = ['wav16', 'sln16', 'wav', 'g722', 'sln', 'ulaw', 'alaw', 'mp3', 'gsm'];
+
     public function __construct(
         private readonly ?DestinationTranslator $destinations = null,
     ) {
@@ -210,7 +213,7 @@ final class SoundsMapper
         if ($hits === []) {
             return null;
         }
-        usort($hits, static function (array $a, array $b) use ($prefer): int {
+        usort($hits, function (array $a, array $b) use ($prefer): int {
             $la = strtolower((string) ($a['language'] ?? ''));
             $lb = strtolower((string) ($b['language'] ?? ''));
             $pa = array_search($la, $prefer, true);
@@ -218,7 +221,7 @@ final class SoundsMapper
             $pa = $pa === false ? 99 : $pa;
             $pb = $pb === false ? 99 : $pb;
 
-            return $pa <=> $pb;
+            return [$pa, $this->formatRank($a)] <=> [$pb, $this->formatRank($b)];
         });
 
         return $hits[0];
@@ -249,13 +252,29 @@ final class SoundsMapper
             } elseif ($slug !== $classKey) {
                 continue;
             }
-            $out[] = [
+            $track = strtolower(dirname((string) ($entry['rel'] ?? '')) . '/' . (string) ($entry['base'] ?? 'track'));
+            $rank = $this->formatRank($entry);
+            if (isset($out[$track]) && $out[$track]['rank'] <= $rank) {
+                continue;
+            }
+            $out[$track] = [
                 'path' => $local,
                 'name' => (string) ($entry['base'] ?? 'track') . '.wav',
+                'rank' => $rank,
             ];
         }
 
-        return $out;
+        return array_map(static fn (array $file): array => ['path' => $file['path'], 'name' => $file['name']], array_values($out));
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     */
+    private function formatRank(array $entry): int
+    {
+        $rank = array_search(strtolower((string) ($entry['ext'] ?? '')), self::FORMATS, true);
+
+        return $rank === false ? count(self::FORMATS) : (int) $rank;
     }
 
     /**
