@@ -740,6 +740,13 @@ final class HandlingMapper
         }
         $first = $rows[0];
         $dest = $this->destinations->translate((string) ($first['dest'] ?? $first['comeback'] ?? ''), $context);
+        if ($this->truthy($first['comebacktoorigin'] ?? false)) {
+            // Calls go back to whoever parked them, so no destination is normal here.
+            $dest['issues'] = array_values(array_filter(
+                $dest['issues'],
+                static fn (array $i): bool => ($i['code'] ?? '') !== 'dest_empty',
+            ));
+        }
         $start = (int) ($first['parkpos'] ?? $first['slot_start'] ?? 71);
         $count = (int) ($first['numslots'] ?? $first['slot_count'] ?? 8);
         if ($count < 1) {

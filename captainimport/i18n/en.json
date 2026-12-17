@@ -264,6 +264,7 @@
   "issue.waiting_on_person": "Waiting on person {{person}}.",
   "issue.follow_me_outside": "Follow me rings local extensions only, so these numbers are left out: {{numbers}}.",
   "issue.follow_me_unknown": "The backup does not say if follow me was on. The list comes in switched off.",
+  "issue.dest_empty": "The old system has no destination here, so the call hangs up. Pick one after the import if callers should go somewhere.",
   "issue.dest_unmapped": "This destination ({{source}}) has no match. Pick where the call should go.",
   "issue.dest_unresolved": "The destination is not in this import. Pick where the call should go.",
   "issue.passthrough_lost": "A pass-through step is not copied ({{lost}}). Pick the final destination.",

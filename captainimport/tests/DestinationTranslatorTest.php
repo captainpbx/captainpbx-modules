@@ -102,6 +102,7 @@ final class DestinationTranslatorTest extends TestCase
     public static function rows(): array
     {
         return [
+            ['', 'hangup', '', '', false, false, 'dest_empty'],
             ['from-did-direct,1001,1', 'extension', 'number:1001', '', true, false, ''],
             ['ext-local,1001,1', 'extension', 'number:1001', '', true, false, ''],
             ['ext-local,vmb1001,1', 'voicemail', 'number:1001', 'busy', true, false, 'vm_variant'],

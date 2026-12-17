@@ -86,10 +86,10 @@ final class SoundsMapper
                 'prompt_ref' => $recording !== '' ? 'prompt:' . $recording : '',
                 'allow_skip' => $this->truthy($row['allowskip'] ?? $row['allow_skip'] ?? false),
             ];
+            $issues = array_merge($issues, $translated['issues']);
             if ($rawDest !== '') {
                 $payload = array_merge($payload, ($this->destinations ?? new DestinationTranslator())->fields($translated));
                 $payload['dest_source'] = $rawDest;
-                $issues = array_merge($issues, $translated['issues']);
             }
             $items[] = $this->item('announcement', 'announcement:' . $id, $payload, $status, $issues);
         }

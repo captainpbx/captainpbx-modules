@@ -26,7 +26,11 @@ final class DestinationTranslator
     {
         $raw = trim($raw);
         if ($raw === '') {
-            return $this->builtin('hangup', []);
+            return $this->builtin('hangup', [[
+                'severity' => 'warning',
+                'code' => 'dest_empty',
+                'field' => 'destination',
+            ]]);
         }
         $parts = array_map('trim', explode(',', $raw));
         $contextName = strtolower($parts[0] ?? '');
