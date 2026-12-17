@@ -7,6 +7,8 @@ import {
   DestinationPicker,
   Field,
   Fields,
+  FormSection,
+  RecordForm,
   Toggle,
   type DestinationValue,
 } from '@captaincore/ui';
@@ -18,33 +20,25 @@ const DIGIT_CHOICES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '*', '#
 type Props = {
   graph: IvrGraph;
   onChange: (graph: IvrGraph) => void;
-  onSave: () => void;
-  onPublish: () => void;
-  busy?: boolean;
-  status?: string;
 };
 
 type MediaOption = { id: string; name: string };
-
-function destSummary(destination: DestinationValue): string {
-  const type = destination.type || 'not set';
-  return type.replace(/_/g, ' ');
-}
 
 function PromptSelect({
   value,
   options,
   onChange,
-  emptyLabel = 'None / silence',
+  emptyLabel,
 }: {
   value: string;
   options: MediaOption[];
   onChange: (id: string) => void;
   emptyLabel?: string;
 }) {
+  const t = useT('ivr');
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{emptyLabel}</option>
+      <option value="">{emptyLabel ?? t('form.silence')}</option>
       {options.map((p) => (
         <option key={p.id} value={p.id}>
           {p.name}
@@ -56,7 +50,6 @@ function PromptSelect({
 
 function DestBlock({
   title,
-  help,
   badge,
   label,
   destination,
@@ -71,7 +64,6 @@ function DestBlock({
   onRemove,
 }: {
   title: string;
-  help: string;
   badge?: string;
   label: string;
   destination: DestinationValue;
@@ -87,54 +79,43 @@ function DestBlock({
 }) {
   const t = useT('ivr');
   return (
-    <section className="ivr-form__dest">
-      <header className="ivr-form__dest-head">
-        {badge ? <span className="ivr-form__dest-badge">{badge}</span> : null}
-        <div>
-          <h4>{title}</h4>
-          <p className="ivr-form__help">{help}</p>
-        </div>
-      </header>
-      {ai ? (
-        <p className="ivr-props-note">{t('help.talk_with_ai_set_on_canvas')}</p>
-      ) : (
-        <Fields>
-          <Field name="dest_picker" label="Send the caller to">
-            <DestinationPicker value={destination} onChange={onDest} />
-          </Field>
-        </Fields>
-      )}
-      <details className="ivr-more">
-        <summary>Name, return, and music</summary>
-        <Fields>
-          <Field name="dest_label" label="Name on canvas">
-            <input value={label} onChange={(e) => onLabel(e.target.value)} />
-          </Field>
-          <Field name="return_ivr" label="Return to this IVR after">
-            <Toggle checked={returnToIvr} onChange={onReturn} />
-          </Field>
-          <Field name="dest_moh" label="Music on Hold (optional)">
-            <select value={mohClassId} onChange={(e) => onMoh(e.target.value)}>
-              <option value="">Tenant default</option>
-              {mohOptions.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </Fields>
-      </details>
+    <div className="ivr-route">
+      <div className="ivr-route__key">{badge ? <kbd title={title}>{badge}</kbd> : <strong>{title}</strong>}</div>
+      <div className="ivr-route__to">
+        {ai ? <p className="ax-page-note">{t('help.talk_with_ai_set_on_canvas')}</p> : <DestinationPicker value={destination} onChange={onDest} />}
+        <details className="ivr-more">
+          <summary>{t('form.more')}</summary>
+          <Fields>
+            <Field name="dest_label" label={t('form.label')} help={t('help.form.label')}>
+              <input value={label} onChange={(e) => onLabel(e.target.value)} />
+            </Field>
+            <Field name="dest_moh" label={t('form.moh')} help={t('help.form.moh')}>
+              <select value={mohClassId} onChange={(e) => onMoh(e.target.value)}>
+                <option value="">{t('form.moh_default')}</option>
+                {mohOptions.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field name="return_ivr" label={t('form.return')} help={t('help.form.return')}>
+              <Toggle checked={returnToIvr} onChange={onReturn} />
+            </Field>
+          </Fields>
+        </details>
+      </div>
       {onRemove ? (
-        <button type="button" className="ivr-form__link-btn" onClick={onRemove}>
-          Remove this key
-        </button>
+        <Button variant="danger" onClick={onRemove}>
+          {t('form.remove')}
+        </Button>
       ) : null}
-    </section>
+    </div>
   );
 }
 
-export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status }: Props) {
+export function IvrFormEditor({ graph, onChange }: Props) {
+  const t = useT('ivr');
   const [form, setForm] = useState<IvrFormState>(() => graphToForm(graph));
   const graphRef = useRef(graph);
   const [promptOptions, setPromptOptions] = useState<MediaOption[]>([]);
@@ -174,15 +155,18 @@ export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status
     commit({ ...form, digits: form.digits.filter((_, i) => i !== index) });
   }
 
+  const unusedDigits = DIGIT_CHOICES.filter((d) => !form.digits.some((row) => row.digit === d));
+  const nextDigit = unusedDigits.find((d) => d === addDigit) ?? unusedDigits[0] ?? '';
+
   function addDigitRow(): void {
-    if (form.digits.some((d) => d.digit === addDigit)) return;
+    if (nextDigit === '') return;
     commit({
       ...form,
       digits: [
         ...form.digits,
         {
-          digit: addDigit,
-          label: `Press ${addDigit}`,
+          digit: nextDigit,
+          label: `Press ${nextDigit}`,
           destination: { type: 'hangup', id: null, arg: null },
           return_to_ivr: false,
           moh_class_id: '',
@@ -191,93 +175,27 @@ export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status
     });
   }
 
-  const unusedDigits = DIGIT_CHOICES.filter((d) => !form.digits.some((row) => row.digit === d));
-
   return (
-    <div className="ivr-form">
-      <div className="ivr-form__toolbar">
-        <p className="ivr-form__lede" style={{ margin: 0, flex: 1 }}>
-          Three steps: what callers hear, which keys to offer, where each key sends the call. Same draft as Canvas.
-        </p>
-        <div className="ivr-form__toolbar-actions">
-          <Button variant="secondary" disabled={busy} onClick={onSave}>
-            Save draft
-          </Button>
-          <Button variant="primary" disabled={busy} onClick={onPublish}>
-            Publish
-          </Button>
-        </div>
-      </div>
-
-      {form.complex ? (
-        <Alert tone="warning">
-          This flow has multiple menus. Form edits the primary Welcome → Menu path. Extra canvas steps stay when you
-          switch back.
-        </Alert>
-      ) : null}
-
-      <div className="ivr-form__preview" aria-label="Flow preview">
-        <span className="ivr-form__preview-step">{form.welcome_prompt_id ? 'Welcome' : 'No welcome'}</span>
-        <span aria-hidden>→</span>
-        <span className="ivr-form__preview-step">Menu</span>
-        {form.digits.map((row) => (
-          <span key={row.digit} className="ivr-form__preview-key">
-            {row.digit} {row.ai ? 'AI' : destSummary(row.destination)}
-          </span>
-        ))}
-        <span className="ivr-form__preview-key">no key {form.timeout.ai ? 'AI' : destSummary(form.timeout.destination)}</span>
-        <span className="ivr-form__preview-key">wrong {form.invalid.ai ? 'AI' : destSummary(form.invalid.destination)}</span>
-      </div>
-
-      <section className="ivr-form__section">
-        <header className="ivr-form__section-head">
-          <span className="ivr-form__num">1</span>
-          <div>
-            <h3>What callers hear</h3>
-            <p className="ivr-form__help">Welcome plays once. The menu prompt repeats while waiting for a key.</p>
-          </div>
-        </header>
-        <Fields>
-          <Field name="welcome" label="Welcome message">
+    <>
+      {form.complex ? <Alert tone="warning">{t('form.complex')}</Alert> : null}
+      <RecordForm>
+        <FormSection title={t('form.hear')} note={t('form.hear_note')}>
+          <Field name="welcome" label={t('form.welcome')} help={t('help.form.welcome')}>
             <PromptSelect
               value={form.welcome_prompt_id}
               options={promptOptions}
               onChange={(id) => commit({ ...form, welcome_prompt_id: id })}
-              emptyLabel="None (skip / silence)"
+              emptyLabel={t('form.no_welcome')}
             />
           </Field>
-          <Field name="menu_prompt" label="Menu prompt">
+          <Field name="menu_prompt" label={t('form.menu_prompt')} help={t('help.form.menu_prompt')}>
             <PromptSelect
               value={form.menu_prompt_id}
               options={promptOptions}
               onChange={(id) => commit({ ...form, menu_prompt_id: id })}
             />
           </Field>
-        </Fields>
-      </section>
-
-      <section className="ivr-form__section">
-        <header className="ivr-form__section-head">
-          <span className="ivr-form__num">2</span>
-          <div>
-            <h3>Menu keys</h3>
-            <p className="ivr-form__help">Turn keys on for this menu. Then tell each key where to send the caller.</p>
-          </div>
-          <div className="ivr-form__add-digit">
-            <select value={addDigit} onChange={(e) => setAddDigit(e.target.value)} disabled={unusedDigits.length === 0}>
-              {(unusedDigits.length > 0 ? unusedDigits : DIGIT_CHOICES).map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-            <Button variant="secondary" disabled={unusedDigits.length === 0} onClick={addDigitRow}>
-              Add a key
-            </Button>
-          </div>
-        </header>
-        <Fields>
-          <Field name="timeout_seconds" label="Wait for a key (seconds)">
+          <Field name="timeout_seconds" label={t('form.timeout_seconds')} help={t('help.form.timeout_seconds')}>
             <input
               type="number"
               min={1}
@@ -286,26 +204,17 @@ export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status
               onChange={(e) => commit({ ...form, timeout_seconds: Number(e.target.value) || 10 })}
             />
           </Field>
-        </Fields>
-      </section>
-
-      <section className="ivr-form__section">
-        <header className="ivr-form__section-head">
-          <span className="ivr-form__num">3</span>
-          <div>
-            <h3>Where each key goes</h3>
-            <p className="ivr-form__help">Pick an extension, queue, hangup, or another IVR — no wiring required.</p>
-          </div>
-        </header>
-        {form.digits.map((row, index) => (
+        </FormSection>
+        <FormSection title={t('form.keys')} note={t('form.keys_note')}>
+          <div className="ivr-routes">
+            {form.digits.map((row, index) => (
           <DestBlock
             key={row.digit}
             badge={row.digit}
-            title={`If caller presses ${row.digit}`}
-            help={`Send the call when ${row.digit} is pressed.`}
+            title={t('form.key', { key: row.digit })}
             label={row.label}
             destination={row.destination}
-          ai={row.ai}
+            ai={row.ai}
             returnToIvr={row.return_to_ivr}
             mohClassId={row.moh_class_id}
             mohOptions={mohOptions}
@@ -315,20 +224,25 @@ export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status
             onMoh={(v) => patchDigit(index, { moh_class_id: v })}
             onRemove={form.digits.length > 1 ? () => removeDigit(index) : undefined}
           />
-        ))}
-      </section>
-
-      <section className="ivr-form__section">
-        <header className="ivr-form__section-head">
-          <span className="ivr-form__num">?</span>
-          <div>
-            <h3>If they don’t press a valid key</h3>
-            <p className="ivr-form__help">No key = timeout. Wrong key = invalid. Used after retries run out.</p>
+            ))}
+            {unusedDigits.length > 0 ? (
+              <div className="ivr-route__add">
+                <select aria-label={t('form.add_key')} value={nextDigit} onChange={(e) => setAddDigit(e.target.value)}>
+                  {unusedDigits.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+                <Button onClick={addDigitRow}>{t('form.add_key')}</Button>
+              </div>
+            ) : null}
           </div>
-        </header>
+        </FormSection>
+        <FormSection title={t('form.else')} note={t('form.else_note')}>
+          <div className="ivr-routes">
         <DestBlock
-          title="No key pressed"
-          help="After the wait time and retries."
+          title={t('form.no_key')}
           label={form.timeout.label}
           destination={form.timeout.destination}
           ai={form.timeout.ai}
@@ -341,8 +255,7 @@ export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status
           onMoh={(v) => commit({ ...form, timeout: { ...form.timeout, moh_class_id: v } })}
         />
         <DestBlock
-          title="Wrong key"
-          help="After a key that is not on this menu, and retries."
+          title={t('form.wrong_key')}
           label={form.invalid.label}
           destination={form.invalid.destination}
           ai={form.invalid.ai}
@@ -354,28 +267,10 @@ export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status
           onReturn={(v) => commit({ ...form, invalid: { ...form.invalid, return_to_ivr: v } })}
           onMoh={(v) => commit({ ...form, invalid: { ...form.invalid, moh_class_id: v } })}
         />
-      </section>
-
-      <details className="ivr-more">
-        <summary>Advanced (retries, recording, caller display)</summary>
-        <Fields>
-          <Field name="timeout_prompt" label="Timeout retry message">
-            <PromptSelect
-              value={form.timeout_prompt_id}
-              options={promptOptions}
-              onChange={(id) => commit({ ...form, timeout_prompt_id: id })}
-              emptyLabel="None (replay menu prompt)"
-            />
-          </Field>
-          <Field name="invalid_prompt" label="Wrong-key retry message">
-            <PromptSelect
-              value={form.invalid_prompt_id}
-              options={promptOptions}
-              onChange={(id) => commit({ ...form, invalid_prompt_id: id })}
-              emptyLabel="None (replay menu prompt)"
-            />
-          </Field>
-          <Field name="timeout_retries" label="Replay if no key (times)">
+          </div>
+        </FormSection>
+        <FormSection advanced title={t('form.advanced')} note={t('form.advanced_note')}>
+          <Field name="timeout_retries" label={t('form.timeout_retries')} help={t('help.form.timeout_retries')}>
             <input
               type="number"
               min={0}
@@ -384,7 +279,15 @@ export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status
               onChange={(e) => commit({ ...form, timeout_retries: Number(e.target.value) || 0 })}
             />
           </Field>
-          <Field name="invalid_retries" label="Replay if wrong key (times)">
+          <Field name="timeout_prompt" label={t('form.timeout_prompt')} help={t('help.form.timeout_prompt')}>
+            <PromptSelect
+              value={form.timeout_prompt_id}
+              options={promptOptions}
+              onChange={(id) => commit({ ...form, timeout_prompt_id: id })}
+              emptyLabel={t('form.replay')}
+            />
+          </Field>
+          <Field name="invalid_retries" label={t('form.invalid_retries')} help={t('help.form.invalid_retries')}>
             <input
               type="number"
               min={0}
@@ -393,45 +296,39 @@ export function IvrFormEditor({ graph, onChange, onSave, onPublish, busy, status
               onChange={(e) => commit({ ...form, invalid_retries: Number(e.target.value) || 0 })}
             />
           </Field>
-          <Field name="direct_dial" label="Allow dialing an extension">
-            <Toggle checked={form.direct_dial} onChange={(v) => commit({ ...form, direct_dial: v })} />
+          <Field name="invalid_prompt" label={t('form.invalid_prompt')} help={t('help.form.invalid_prompt')}>
+            <PromptSelect
+              value={form.invalid_prompt_id}
+              options={promptOptions}
+              onChange={(id) => commit({ ...form, invalid_prompt_id: id })}
+              emptyLabel={t('form.replay')}
+            />
           </Field>
-          <Field name="record" label="Call recording">
+          <Field name="record" label={t('form.record')} help={t('help.form.record')}>
             <select value={form.record} onChange={(e) => commit({ ...form, record: e.target.value })}>
-              <option value="inherit">Same as inbound</option>
-              <option value="yes">Always record</option>
-              <option value="no">Never record</option>
-              <option value="ondemand">On demand</option>
+              <option value="inherit">{t('form.record.inherit')}</option>
+              <option value="yes">{t('form.record.yes')}</option>
+              <option value="no">{t('form.record.no')}</option>
+              <option value="ondemand">{t('form.record.ondemand')}</option>
             </select>
           </Field>
-          <Field name="cid_prefix" label="Caller name prefix">
+          <Field name="cid_prefix" label={t('form.cid_prefix')} help={t('help.form.cid_prefix')}>
             <input
               value={form.cid_prefix}
-              placeholder="Optional"
               onChange={(e) => commit({ ...form, cid_prefix: e.target.value })}
             />
           </Field>
-          <Field name="alert_info" label="Distinctive ring (Alert-Info)">
+          <Field name="alert_info" label={t('form.alert_info')} help={t('help.form.alert_info')}>
             <input
               value={form.alert_info}
-              placeholder="Optional"
               onChange={(e) => commit({ ...form, alert_info: e.target.value })}
             />
           </Field>
-        </Fields>
-      </details>
-
-      <div className="ivr-form__footer">
-        <span className="ivr-form__status">{status ?? 'Draft'}</span>
-        <div className="ivr-form__toolbar-actions">
-          <Button variant="secondary" disabled={busy} onClick={onSave}>
-            Save draft
-          </Button>
-          <Button variant="primary" disabled={busy} onClick={onPublish}>
-            Publish
-          </Button>
-        </div>
-      </div>
-    </div>
+          <Field name="direct_dial" label={t('form.direct_dial')} help={t('help.form.direct_dial')}>
+            <Toggle checked={form.direct_dial} onChange={(v) => commit({ ...form, direct_dial: v })} />
+          </Field>
+        </FormSection>
+      </RecordForm>
+    </>
   );
 }

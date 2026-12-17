@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '@captaincore/api';
 import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 import { useT } from '@captaincore/i18n';
-import { askFirst, Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, Modal, Page, Table, useToast, usePageLoading, useViewOnly } from '@captaincore/ui';
+import { askFirst, Alert, Button, CellSub, DataTable, EmptyState, Field, Fields, Modal, Page, useToast, usePageLoading, useViewOnly } from '@captaincore/ui';
 import { IvrBuilder, type IvrGraph } from './IvrBuilder';
 import { IvrFormEditor } from './IvrFormEditor';
 import type { IvrEditorMode } from './ivrFormModel';
@@ -28,6 +28,15 @@ type FlowDetail = FlowRow & {
 
 export const routePath = '/ivr';
 
+/** Two drafts with the same steps and paths give the same text. */
+function graphKey(graph: IvrGraph): string {
+  return JSON.stringify([
+    graph.entry_node_id,
+    graph.nodes.map((n) => [n.id, n.kind, n.label, Object.entries(n.config).sort(), Math.round(n.canvas_x), Math.round(n.canvas_y)]).sort(),
+    graph.edges.map((e) => [e.from_node_id, e.match_key || 'next', e.to_node_id]).sort(),
+  ]);
+}
+
 export function IvrPage() {
   const t = useT('ivr');
   const toast = useToast();
@@ -39,6 +48,8 @@ export function IvrPage() {
   const [template, setTemplate] = useState('classic_menu');
   const [editing, setEditing] = useState<FlowDetail | null>(null);
   const [graph, setGraph] = useState<IvrGraph | null>(null);
+  /** The steps and paths as last loaded or saved. */
+  const [savedKey, setSavedKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [editorMode, setEditorMode] = useState<IvrEditorMode>('canvas');
 
@@ -48,7 +59,7 @@ export function IvrPage() {
     try {
     const res = await api('GET', '/api/v1/ivr/flows');
     if (!res.ok) {
-      setError('Unable to load IVR flows');
+      setError(t('error.load'));
       return;
     }
     setRows(Array.isArray(res.data.flows) ? (res.data.flows as FlowRow[]) : []);
@@ -71,24 +82,29 @@ export function IvrPage() {
     });
   }, []);
 
-  async function setMode(next: IvrEditorMode): Promise<void> {
+  async function setMode(mode: IvrEditorMode): Promise<void> {
     if (graph) {
       // Round-trip through form model so Form and Canvas share the same skeleton fields.
-      setGraph(formToGraph(graphToForm(graph), graph));
+      const next = formToGraph(graphToForm(graph), graph);
+      if (graphKey(graph) === savedKey) {
+        setSavedKey(graphKey(next));
+      }
+      setGraph(next);
     }
-    setEditorMode(next);
-    void api('PUT', '/api/v1/auth/preferences', { ivr_editor_mode: next });
+    setEditorMode(mode);
+    void api('PUT', '/api/v1/auth/preferences', { ivr_editor_mode: mode });
   }
 
   async function openEditor(id: string): Promise<void> {
     const res = await api('GET', `/api/v1/ivr/flows/${id}`);
     if (!res.ok) {
-      setError('Unable to open flow');
+      setError(t('error.open'));
       return;
     }
     const flow = res.data.flow as FlowDetail;
     setEditing(flow);
     setGraph(flow.graph);
+    setSavedKey(graphKey(flow.graph));
   }
 
   async function create(event: FormEvent): Promise<void> {
@@ -97,7 +113,7 @@ export function IvrPage() {
     const res = await api('POST', '/api/v1/ivr/flows', { name, template });
     setBusy(false);
     if (!res.ok) {
-      setError('Unable to create flow');
+      setError(t('error.create'));
       return;
     }
     toast.success(t('toast.ivr_flow_created'));
@@ -108,6 +124,7 @@ export function IvrPage() {
     const flow = res.data.flow as FlowDetail;
     setEditing(flow);
     setGraph(flow.graph);
+    setSavedKey(graphKey(flow.graph));
   }
 
   async function saveGraph(): Promise<void> {
@@ -116,7 +133,7 @@ export function IvrPage() {
     const res = await api('PUT', `/api/v1/ivr/flows/${editing.id}/graph`, graph);
     setBusy(false);
     if (!res.ok) {
-      setError(res.status === 422 ? 'Graph invalid — check nodes and wires.' : 'Unable to save draft');
+      setError(res.status === 422 ? t('error.invalid') : t('error.save'));
       return;
     }
     toast.success(t('toast.draft_saved'));
@@ -124,6 +141,7 @@ export function IvrPage() {
     const flow = res.data.flow as FlowDetail;
     setEditing(flow);
     setGraph(flow.graph);
+    setSavedKey(graphKey(flow.graph));
     await reload();
   }
 
@@ -133,13 +151,13 @@ export function IvrPage() {
     const save = await api('PUT', `/api/v1/ivr/flows/${editing.id}/graph`, graph);
     if (!save.ok) {
       setBusy(false);
-      setError('Save failed before publish');
+      setError(t('error.save'));
       return;
     }
     const res = await api('POST', `/api/v1/ivr/flows/${editing.id}/publish`, {});
     setBusy(false);
     if (!res.ok) {
-      setError(res.status === 422 ? 'Publish blocked — every menu key, no-key, and wrong-key path must be set.' : 'Unable to publish');
+      setError(res.status === 422 ? t('error.blocked') : t('error.publish'));
       return;
     }
     toast.success(t('toast.ivr_published_sync_apply_to_push_dialplan'));
@@ -147,11 +165,12 @@ export function IvrPage() {
     const flow = res.data.flow as FlowDetail;
     setEditing(flow);
     setGraph(flow.graph);
+    setSavedKey(graphKey(flow.graph));
     await reload();
   }
 
   async function remove(row: FlowRow): Promise<void> {
-    if (!(await askFirst(`Delete IVR “${row.name}”?`))) return;
+    if (!(await askFirst(t('confirm.delete', { name: row.name })))) return;
     if ((await api('DELETE', `/api/v1/ivr/flows/${row.id}`, {})).ok) {
       toast.success(t('toast.ivr_deleted'));
       notifyApplyStateChanged();
@@ -163,81 +182,49 @@ export function IvrPage() {
     }
   }
 
-  const statusText = editing
-    ? editing.has_published
-      ? editing.dirty
-        ? 'Unpublished changes — publish to update live dialplan.'
-        : `Published ${editing.published_at ?? ''}`
-      : 'Never published'
-    : undefined;
+  function status(row: FlowRow): ReactNode {
+    const [tone, key] = !row.enabled ? ['off', 'off'] : !row.has_published ? ['off', 'draft'] : row.dirty ? ['warn', 'changes'] : ['ok', 'published'];
+    return <span className={`ax-status is-${tone}`}>{t(`status.${key}`)}</span>;
+  }
+
+  function close(): void {
+    setEditing(null);
+    setGraph(null);
+    setError('');
+    void reload();
+  }
 
   if (editing && graph) {
+    const dirty = graphKey(graph) !== savedKey;
     return (
       <Page
         title={editing.name}
-        lede={
-          editorMode === 'form'
-            ? 'Form editor. Same draft as Canvas — switch anytime. Publish when paths are ready.'
-            : 'Click a step → set where each key goes on the right → publish. Switch to Form if you prefer a classic layout.'
-        }
+        back={{ label: t('page.title_3'), onClick: close, dirty }}
+        meta={<span className="ivr-state">{dirty ? <span className="ax-status is-warn">{t('status.unsaved')}</span> : status(editing)}</span>}
         actions={
           <>
-            <div className="ivr-mode-toggle" role="group" aria-label={t('aria-label.editor_mode')}>
-              <button
-                type="button"
-                className={`ivr-mode-toggle__btn ax-view-ok${editorMode === 'form' ? ' is-active' : ''}`}
-                onClick={() => void setMode('form')}
-                title="Classic form editor"
-              >
-                Form
-              </button>
-              <button
-                type="button"
-                className={`ivr-mode-toggle__btn ax-view-ok${editorMode === 'canvas' ? ' is-active' : ''}`}
-                onClick={() => void setMode('canvas')}
-                title="Visual canvas builder"
-              >
-                Canvas
-              </button>
+            <div className="ax-seg" role="group" aria-label={t('aria-label.editor_mode')}>
+              {(['form', 'canvas'] as const).map((mode) => (
+                <button key={mode} type="button" className="ax-view-ok" aria-pressed={editorMode === mode} title={t(`mode.${mode}.help`)} onClick={() => void setMode(mode)}>
+                  {t(`mode.${mode}`)}
+                </button>
+              ))}
             </div>
-            <Button
-              variant="secondary"
-              viewOk
-              onClick={() => {
-                setEditing(null);
-                setGraph(null);
-                void reload();
-              }}
-            >
-              Back to list
+            <Button disabled={busy} onClick={() => void saveGraph()}>
+              {t('action.save_draft')}
+            </Button>
+            <Button variant="primary" disabled={busy} onClick={() => void publish()}>
+              {t('action.publish')}
             </Button>
           </>
         }
       >
         {error ? <Alert tone="danger">{error}</Alert> : null}
-        <div className="ivr-layout">
-          {editorMode === 'form' ? (
-            <IvrFormEditor
-              key={`form-${editing.id}`}
-              graph={graph}
-              onChange={setGraph}
-              onSave={() => void saveGraph()}
-              onPublish={() => void publish()}
-              busy={busy}
-              status={statusText}
-            />
-          ) : (
-            <IvrBuilder
-              key={`canvas-${editing.id}`}
-              graph={graph}
-              onChange={setGraph}
-              onSave={() => void saveGraph()}
-              onPublish={() => void publish()}
-              busy={busy}
-              status={statusText}
-            />
-          )}
-        </div>
+        {editorMode === 'form' ? (
+          <IvrFormEditor key={`form-${editing.id}`} graph={graph} onChange={setGraph} />
+        ) : (
+          <IvrBuilder key={`canvas-${editing.id}`} graph={graph} onChange={setGraph} />
+        )}
       </Page>
     );
   }
@@ -248,81 +235,70 @@ export function IvrPage() {
       lede={t('page.lede')}
       loading={loading}
       actions={
-        <>
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            New IVR
-          </Button>
-        </>
+        <Button variant="primary" onClick={() => setCreating(true)}>
+          {t('page.title_5')}
+        </Button>
       }
     >
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      {rows.length === 0 ? (
-        <EmptyState
-          title={t('page.title_4')}
-          action={
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              New IVR
-            </Button>
-          }
-        >
-          Create a classic menu template, set destinations in Form or Canvas, and publish.
-        </EmptyState>
-      ) : (
-        <Table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Status</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>
-                  <CellTitle>{row.name}</CellTitle>
-                  {row.description ? <CellSub>{row.description}</CellSub> : null}
-                </td>
-                <td>
-                  {!row.enabled ? <Badge tone="muted">Disabled</Badge> : null}
-                  {row.has_published ? (
-                    row.dirty ? <Badge tone="warn">Draft changes</Badge> : <Badge tone="ok">Published</Badge>
-                  ) : (
-                    <Badge tone="muted">Draft</Badge>
-                  )}
-                </td>
-                <td className="is-end">
-                  <Button variant="secondary" viewOk onClick={() => void openEditor(row.id)}>
-                    Edit
-                  </Button>
-                  <Button variant="danger" onClick={() => void remove(row)}>
-                    Delete
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      )}
+      <DataTable
+        label={t('page.title_3')}
+        rows={rows}
+        rowKey={(row) => row.id}
+        onRow={(row) => void openEditor(row.id)}
+        empty={<EmptyState title={t('page.title_4')}>{t('empty.body')}</EmptyState>}
+        columns={[
+          {
+            key: 'name',
+            label: t('label.name'),
+            render: (row) => (
+              <>
+                <button type="button" className="ax-linkbtn ax-view-ok" onClick={() => void openEditor(row.id)}>
+                  {row.name}
+                </button>
+                {row.description ? <CellSub>{row.description}</CellSub> : null}
+              </>
+            ),
+          },
+          { key: 'status', label: t('label.status'), help: t('help.status'), render: status },
+          { key: 'published', label: t('label.published'), render: (row) => (row.published_at ? new Date(row.published_at).toLocaleString() : '—') },
+          {
+            key: 'actions',
+            label: t('label.actions'),
+            hideLabel: true,
+            align: 'end',
+            render: (row) => (
+              <div className="ax-row-actions">
+                <Button variant="ghost" viewOk onClick={() => void openEditor(row.id)}>
+                  {t('action.edit')}
+                </Button>
+                <Button variant="danger" onClick={() => void remove(row)}>
+                  {t('action.delete')}
+                </Button>
+              </div>
+            ),
+          },
+        ]}
+      />
 
       {creating ? (
         <Modal title={t('page.title_5')} onClose={() => setCreating(false)}>
           <form onSubmit={(event) => void create(event)}>
             <Fields>
-              <Field name="name" label={t('label.name')}>
+              <Field name="name" label={t('label.name')} help={t('help.name')}>
                 <input value={name} onChange={(event) => setName(event.target.value)} required autoFocus />
               </Field>
-              <Field name="template" label={t('label.template')}>
+              <Field name="template" label={t('label.template')} help={t('help.template')}>
                 <select value={template} onChange={(event) => setTemplate(event.target.value)}>
-                  <option value="classic_menu">Classic menu (welcome → menu → digits)</option>
-                  <option value="greeting_dest">Greeting then destination</option>
-                  <option value="blank">Blank canvas</option>
+                  <option value="classic_menu">{t('template.classic')}</option>
+                  <option value="greeting_dest">{t('template.greeting')}</option>
+                  <option value="blank">{t('template.blank')}</option>
                 </select>
               </Field>
             </Fields>
             <div className="ax-form-foot">
               <Button type="button" variant="secondary" onClick={() => setCreating(false)}>
-                Cancel
+                {t('action.cancel')}
               </Button>
               <Button type="submit" variant="primary" disabled={busy || name.trim() === ''}>{t('action.create')}</Button>
             </div>

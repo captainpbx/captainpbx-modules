@@ -250,7 +250,7 @@ function pathTitle(match: string): string {
 function pathShort(match: string): string {
   if (match === 'next') return 'next';
   if (match === 'timeout') return 'no key';
-  if (match === 'invalid') return 'wrong';
+  if (match === 'invalid') return 'wrong key';
   return match;
 }
 
@@ -261,7 +261,7 @@ function makeEdge(source: string, target: string, match: string): Edge {
     target,
     sourceHandle: match,
     targetHandle: 'in',
-    label: portLabel(match),
+    label: match === 'next' ? undefined : portLabel(match),
     type: 'smoothstep',
     pathOptions: { offset: 20, border: 8 },
     style: { ...EDGE_STYLE },
@@ -422,10 +422,6 @@ const nodeTypes = { ivr: IvrFlowNode };
 type Props = {
   graph: IvrGraph;
   onChange: (graph: IvrGraph) => void;
-  onSave: () => void;
-  onPublish: () => void;
-  busy?: boolean;
-  status?: string;
 };
 
 function toFlowEdges(graphEdges: IvrGraphEdge[]): Edge[] {
@@ -456,7 +452,8 @@ function toFlowNodes(graph: IvrGraph): Node<FlowNodeData>[] {
   }));
 }
 
-function CanvasPanels({ empty }: { empty: boolean }) {
+function CanvasPanels({ empty, onTidy }: { empty: boolean; onTidy: () => void }) {
+  const t = useT('ivr');
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   return (
     <>
@@ -480,6 +477,11 @@ function CanvasPanels({ empty }: { empty: boolean }) {
         <button type="button" className="ivr-zoom__btn ax-view-ok" onClick={() => fitView({ padding: 0.2, duration: 200 })} title="Fit">
           Fit
         </button>
+        {empty ? null : (
+          <button type="button" className="ivr-zoom__btn" onClick={onTidy} title={t('action.tidy_help')}>
+            {t('action.tidy')}
+          </button>
+        )}
       </Panel>
       <Panel position="bottom-right" className="ivr-minimap-wrap">
         <MiniMap
@@ -577,10 +579,10 @@ function firstOpenPort(node: Node<FlowNodeData> | undefined, wired: string[]): s
   return null;
 }
 
-function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Props) {
+function BuilderInner({ graph, onChange }: Props) {
   const viewOnly = useViewOnly();
   const t = useT('ivr');
-  const [selectedId, setSelectedId] = useState<string | null>(graph.entry_node_id);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [promptOptions, setPromptOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [announcementOptions, setAnnouncementOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [mohOptions, setMohOptions] = useState<Array<{ id: string; name: string }>>([]);
@@ -631,6 +633,15 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
       }
     });
   }, []);
+
+  // Names make the steps wider, so fit the board again once they are known.
+  useEffect(() => {
+    if (destCatalog.length > 0) {
+      const timer = window.setTimeout(() => void fitView({ padding: 0.12, maxZoom: 1 }), 120);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [destCatalog, fitView]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent): void {
@@ -1074,38 +1085,7 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
     <BuilderChromeContext.Provider
       value={{ linking, addMenu, setLinking, setAddMenu, pickAddKind, catalog: destCatalog }}
     >
-    <div className={`ivr-builder${linking ? ' is-connecting' : ''}`}>
-      <div className="ivr-builder__toolbar">
-        <Button variant="secondary" disabled={busy} onClick={onSave}>
-          Save draft
-        </Button>
-        <Button variant="primary" disabled={busy} onClick={onPublish}>
-          Publish
-        </Button>
-        <Button variant="secondary" disabled={nodes.length === 0} onClick={() => autoArrange()}>
-          Tidy layout
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={!selectedId}
-          onClick={() => selectedId && onChange({ ...graph, entry_node_id: selectedId })}
-        >
-          Set as start
-        </Button>
-        <Button
-          variant="danger"
-          disabled={!selectedId}
-          onClick={() => {
-            if (!selectedId) return;
-            setNodes((prev) => prev.filter((node) => node.id !== selectedId));
-            setEdges((prev) => prev.filter((edge) => edge.source !== selectedId && edge.target !== selectedId));
-            setSelectedId(null);
-          }}
-        >
-          Delete
-        </Button>
-      </div>
-
+    <div className={`ivr-builder${linking ? ' is-connecting' : ''}${selected ? ' has-step' : ''}`}>
       <aside className="ivr-builder__palette">
         <h3>Start</h3>
         <button
@@ -1116,7 +1096,7 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
           onClick={() => onPaletteClick(() => addMainMenu())}
         >
           <span className="ivr-palette-item__name">Main menu</span>
-          <span className="ivr-palette-item__hint">Drag onto the board, or click</span>
+          <span className="ivr-palette-item__hint">The first thing callers hear</span>
         </button>
         <h3>Send the call</h3>
         {DEST_PRESETS.map((item) => (
@@ -1171,8 +1151,7 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
           </button>
         ))}
         <p className="ivr-palette-hint">
-          Select a step, then tap + on a path — or drag a step from here onto the board. It connects for you. Use Tidy
-          layout to line steps left to right.
+          Click a step to add it after the selected one, or drag it onto the board.
         </p>
       </aside>
 
@@ -1211,7 +1190,7 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
           connectionLineStyle={{ stroke: 'var(--captain-color-accent)', strokeWidth: 2.5 }}
           connectionLineType={ConnectionLineType.SmoothStep}
           fitView
-          fitViewOptions={{ padding: 0.25 }}
+          fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
           minZoom={0.25}
           maxZoom={1.75}
           nodesDraggable={!viewOnly}
@@ -1228,28 +1207,12 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
               Click a step to connect <strong>{pathTitle(linking.match)}</strong>. Esc to cancel.
             </Panel>
           ) : null}
-          <CanvasPanels empty={nodes.length === 0} />
+          <CanvasPanels empty={nodes.length === 0} onTidy={autoArrange} />
         </ReactFlow>
       </div>
 
       <aside className="ivr-builder__props">
-        {!selected ? (
-          <div className="ivr-props-empty">
-            <h3>Edit step</h3>
-            <p>Tap a step on the board, or drag one from the left. For a menu, work top to bottom:</p>
-            <ol className="ivr-props-empty__steps">
-              <li>
-                <strong>Prompt</strong> — what callers hear
-              </li>
-              <li>
-                <strong>Keys</strong> — which digits to offer
-              </li>
-              <li>
-                <strong>Routes</strong> — where each digit goes
-              </li>
-            </ol>
-          </div>
-        ) : (
+        {selected ? (
           <>
             <div className={`ivr-props-hero ivr-props-hero--${selected.data.kind}`}>
               <div className="ivr-props-hero__kind">
@@ -1258,6 +1221,21 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
               </div>
               <h3>{selected.data.label}</h3>
               <p className="ivr-props-hero__hint">{KIND_HINT[selected.data.kind]}</p>
+              <div className="ax-row-actions">
+                <Button variant="ghost" disabled={selected.data.isEntry} onClick={() => onChange({ ...graph, entry_node_id: selected.id })}>
+                  {t('action.set_start')}
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    setNodes((prev) => prev.filter((node) => node.id !== selected.id));
+                    setEdges((prev) => prev.filter((edge) => edge.source !== selected.id && edge.target !== selected.id));
+                    setSelectedId(null);
+                  }}
+                >
+                  {t('action.delete_step')}
+                </Button>
+              </div>
             </div>
 
             {selected.data.kind === 'menu' ? (
@@ -1653,10 +1631,9 @@ function BuilderInner({ graph, onChange, onSave, onPublish, busy, status }: Prop
               <p className="ivr-props-note">This step ends the call. No further paths.</p>
             ) : null}
           </>
-        )}
+        ) : null}
       </aside>
 
-      <div className="ivr-builder__status">{status ?? 'Draft — publish when the path is ready.'}</div>
     </div>
     </BuilderChromeContext.Provider>
   );
