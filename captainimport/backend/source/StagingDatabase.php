@@ -20,6 +20,7 @@ final class StagingDatabase
         'devices',
         'sip',
         'findmefollow',
+        'fmstatus',
         'userman_users',
         'userman_users_settings',
         'userman_groups',

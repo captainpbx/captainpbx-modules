@@ -15,6 +15,7 @@ final class DesksMapper
      * @param list<array<string, mixed>> $findme
      * @param list<array<string, mixed>> $callforward
      * @param list<array<string, mixed>> $dndRows
+     * @param list<array<string, mixed>> $followStatus
      * @return list<array{kind: string, natural_key: string, payload: array<string, mixed>, status: string, issues: list<array<string, mixed>>}>
      */
     public function map(
@@ -29,6 +30,7 @@ final class DesksMapper
         array $dndRows = [],
         bool $callforwardPresent = false,
         bool $dndPresent = false,
+        array $followStatus = [],
     ): array {
         $out = [];
         $sip = $this->sipById($sipRows);
@@ -59,6 +61,16 @@ final class DesksMapper
             if ($ext !== '') {
                 $fmByExt[$ext] = $row;
             }
+        }
+        foreach ($followStatus as $row) {
+            $ext = (string) ($row['grpnum'] ?? '');
+            if ($ext !== '' && array_key_exists('ddial', $row) && isset($fmByExt[$ext])) {
+                $fmByExt[$ext]['ddial'] = $row['ddial'];
+            }
+        }
+        $numbers = [];
+        foreach ($users as $user) {
+            $numbers[trim((string) ($user['extension'] ?? $user['id'] ?? ''))] = true;
         }
         $cfById = [];
         foreach ($callforward as $row) {
@@ -126,6 +138,7 @@ final class DesksMapper
             $vm = $vmByExt[$number] ?? null;
             $ast = $astByExt[$number] ?? [];
             $fm = $fmByExt[$number] ?? [];
+            $follow = $this->followMe($fm, $ast, $number, $numbers, $issues);
             $payload = [
                 'number' => $number,
                 'display_name' => $name !== '' ? $name : 'Extension ' . $number,
@@ -138,9 +151,9 @@ final class DesksMapper
                 'pickup_group' => (string) ($firstSip['pickupgroup'] ?? $firstSip['namedpickupgroup'] ?? ''),
                 'account_code' => (string) ($firstSip['accountcode'] ?? ''),
                 'vm_enabled' => $vm !== null,
-                'fmfm_enabled' => $this->fmEnabled($fm),
-                'fmfm_strategy' => (string) ($fm['strategy'] ?? 'hunt'),
-                'fmfm_list' => (string) ($fm['grplist'] ?? ''),
+                'fmfm_enabled' => $follow['enabled'],
+                'fmfm_strategy' => $follow['strategy'],
+                'fmfm_list' => $follow['list'],
                 'create_device' => false,
                 'create_user' => false,
             ];
@@ -525,16 +538,74 @@ final class DesksMapper
     }
 
     /**
+     * The old list is "1001-1002-5550100#": numbers joined with a dash, outside numbers marked with a hash.
+     * Follow me here rings local extensions only, after the person's own phone.
+     *
      * @param array<string, mixed> $fm
+     * @param array<string, string> $ast
+     * @param array<array-key, true> $numbers
+     * @param list<array<string, mixed>> $issues
+     * @return array{enabled: bool, strategy: string, list: string}
      */
-    private function fmEnabled(array $fm): bool
+    private function followMe(array $fm, array $ast, string $number, array $numbers, array &$issues): array
+    {
+        $keep = [];
+        $lost = [];
+        foreach (preg_split('/[\s,;-]+/', (string) ($fm['grplist'] ?? '')) ?: [] as $part) {
+            if ($part === '' || rtrim($part, '#') === $number) {
+                continue;
+            }
+            if (isset($numbers[$part]) && preg_match('/^[0-9]{3,8}$/', $part) === 1) {
+                $keep[$part] = $part;
+            } else {
+                $lost[$part] = rtrim($part, '#');
+            }
+        }
+        $off = $this->followMeOff($fm, $ast);
+        if ($lost !== []) {
+            $issues[] = [
+                'severity' => $off === true ? 'info' : 'warning',
+                'code' => 'follow_me_outside',
+                'field' => 'fmfm_list',
+                'message_params' => ['numbers' => implode(', ', $lost)],
+            ];
+        }
+        if ($off === null && $keep !== []) {
+            $issues[] = ['severity' => 'warning', 'code' => 'follow_me_unknown', 'field' => 'fmfm_enabled'];
+        }
+
+        return [
+            // A list with only the person's own number rings nobody else, so it is the same as off.
+            'enabled' => $off === false && $keep !== [],
+            'strategy' => str_starts_with(strtolower(trim((string) ($fm['strategy'] ?? ''))), 'ringall') ? 'ringall' : 'hunt',
+            'list' => implode(',', $keep),
+        ];
+    }
+
+    /**
+     * The old flag says "ring the extension directly", so true means follow me is off. Null when the backup does not say.
+     *
+     * @param array<string, mixed> $fm
+     * @param array<string, string> $ast
+     */
+    private function followMeOff(array $fm, array $ast): ?bool
     {
         if ($fm === []) {
+            return true;
+        }
+        $raw = $fm['ddial'] ?? $ast['followme/ddial'] ?? null;
+        if (is_bool($raw)) {
+            return $raw;
+        }
+        $flag = strtolower(trim((string) $raw));
+        if (in_array($flag, ['extension', 'checked', 'true', 'yes', '1'], true)) {
+            return true;
+        }
+        if (in_array($flag, ['direct', 'false', 'no', '0'], true) || ($raw !== null && $flag === '')) {
             return false;
         }
-        $ddial = strtolower((string) ($fm['ddial'] ?? ''));
 
-        return $ddial === '' || $ddial === 'no' || $ddial === 'disabled';
+        return null;
     }
 
     private function suggestNumber(string $raw): string

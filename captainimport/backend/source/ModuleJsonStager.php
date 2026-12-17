@@ -50,6 +50,7 @@ final class ModuleJsonStager
         ],
         'findmefollow' => [
             'findmefollow' => 'findmefollow',
+            'fmstatus' => 'fmstatus',
         ],
         'contactmanager' => [
             'contactmanager_groups' => 'contactmanager_groups',

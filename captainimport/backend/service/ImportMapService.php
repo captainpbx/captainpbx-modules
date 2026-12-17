@@ -367,6 +367,7 @@ final class ImportMapService
             $this->staging->all($pdo, 'dnd_astdb'),
             isset($present['callforward']),
             isset($present['donotdisturb']),
+            $this->staging->all($pdo, 'fmstatus'),
         );
         $linked = $this->links->links($people, $desks, $teams, $memberships);
         if ($stepKey === 'teams') {
