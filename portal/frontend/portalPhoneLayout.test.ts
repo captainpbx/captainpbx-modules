@@ -79,7 +79,7 @@ describe('portalPhoneLayout', () => {
     expect(next).toEqual(defaultPhoneLayout());
   });
 
-  it('restores parked and voicemail into the default slots when a partial board matches the new pad', () => {
+  it('restores parked and voicemail into the default slots when an untouched older board has tiles missing', () => {
     const next = mergePhoneLayout([
       { id: 'pad', x: 0, y: 0, w: 4, h: 9 },
       { id: 'favorites', x: 4, y: 0, w: 3, h: 4 },
@@ -107,7 +107,7 @@ describe('portalPhoneLayout', () => {
     expect(next.find((row) => row.id === 'parked')).toMatchObject({
       id: 'parked',
       x: 0,
-      y: 17,
+      y: 12 + PHONE_VM_H,
       w: 12,
       h: PHONE_LIST_H,
     });

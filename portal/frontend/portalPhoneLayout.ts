@@ -21,7 +21,7 @@ export const PHONE_PARK_W = 5;
 export const PHONE_LIST_W = PHONE_GRID_COLS - PHONE_PAD_W;
 export const PHONE_LIST_H = 4;
 export const PHONE_TOP_H = 4;
-export const PHONE_VM_H = 5;
+export const PHONE_VM_H = 3;
 export const PHONE_PAD_H = PHONE_TOP_H + PHONE_VM_H;
 export const PHONE_FIT_H = PHONE_LIST_H;
 export const PHONE_FIT_ROWS = PHONE_PAD_H;
@@ -129,6 +129,26 @@ function isStackedRightBoard(byId: Map<PhoneTileId, PhoneTileLayout>): boolean {
   return stacked && parkedOk;
 }
 
+/** The default board before the dial pad got smaller. */
+const TALL_PAD_BOARD: PhoneTileLayout[] = [
+  { id: 'pad', x: 0, y: 0, w: 4, h: 9 },
+  { id: 'favorites', x: 4, y: 0, w: 3, h: 4 },
+  { id: 'parked', x: 7, y: 0, w: 5, h: 4 },
+  { id: 'voicemail', x: 4, y: 4, w: 8, h: 5 },
+  { id: 'recents', x: 0, y: 9, w: 12, h: 4 },
+];
+
+function isTallPadBoard(byId: Map<PhoneTileId, PhoneTileLayout>): boolean {
+  return (
+    byId.has('pad') &&
+    [...byId.values()].every((tile) =>
+      TALL_PAD_BOARD.some(
+        (old) => old.id === tile.id && old.x === tile.x && old.y === tile.y && old.w === tile.w && old.h === tile.h,
+      ),
+    )
+  );
+}
+
 export function mergePhoneLayout(raw: unknown): PhoneTileLayout[] {
   const byId = new Map<PhoneTileId, PhoneTileLayout>();
   if (Array.isArray(raw)) {
@@ -151,7 +171,13 @@ export function mergePhoneLayout(raw: unknown): PhoneTileLayout[] {
       });
     }
   }
-  if (byId.size === 0 || isLegacyStockBoard(byId) || isEqualSplitBoard(byId) || isStackedRightBoard(byId)) {
+  if (
+    byId.size === 0 ||
+    isLegacyStockBoard(byId) ||
+    isEqualSplitBoard(byId) ||
+    isStackedRightBoard(byId) ||
+    isTallPadBoard(byId)
+  ) {
     return defaultPhoneLayout();
   }
   const stock = defaultPhoneLayout();

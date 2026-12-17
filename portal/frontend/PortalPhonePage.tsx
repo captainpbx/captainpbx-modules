@@ -1,16 +1,16 @@
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, AudioPlayer, Badge, Button, EmptyState, Field, Page, useToast, useViewOnly } from '@captaincore/ui';
+import { Alert, AudioPlayer, Badge, Button, EmptyState, Page, useToast } from '@captaincore/ui';
 import { IconHeadset } from '@captaincore/icons';
 import { LimitsHelp, capsFromApi, DEFAULT_DIR_CAPS, fillLimits, type DirCaps } from '@modules/directory/frontend/LimitsHelp';
 import '@modules/directory/frontend/directory.css';
 import { formatWhen } from './format';
 import { PortalCallTable } from './PortalCallTable';
 import { PortalAudioTest } from './PortalAudioTest';
+import { PortalDialPad, type FavItem } from './PortalDialPad';
 import { usePortalPhone } from './PortalPhone';
 import { useAnnouncements } from './useAnnouncements';
-import { formatAnnounceDuration, type PhoneAnnounce } from './portalGreet';
 import { pickupParkedCall } from './pickupParked';
 import { notifyVoicemailChanged, VOICEMAIL_CHANGED } from './voicemailEvents';
 import { ParkedCallsPanel } from '@modules/parking/frontend/ParkedCallsPanel';
@@ -33,28 +33,6 @@ import type { PortalHome, PortalVm } from './types';
 import { TileResizeHandles, type TileResizeAxis } from './TileResizeHandles';
 import { blfLamp, blfLampTitle, mergeBlfPresence, type PresenceSnap } from './usePortalPresence';
 
-const KEYS = [
-  { d: '1', l: '' },
-  { d: '2', l: 'ABC' },
-  { d: '3', l: 'DEF' },
-  { d: '4', l: 'GHI' },
-  { d: '5', l: 'JKL' },
-  { d: '6', l: 'MNO' },
-  { d: '7', l: 'PQRS' },
-  { d: '8', l: 'TUV' },
-  { d: '9', l: 'WXYZ' },
-  { d: '*', l: '' },
-  { d: '0', l: '+' },
-  { d: '#', l: '' },
-] as const;
-
-type FavItem = {
-  ref: string;
-  blf_eligible?: boolean;
-  contact: { name?: string; number?: string; extension_id?: string } | null;
-  presence?: { extension_id?: string; state?: string; talk?: string | null; custom_label?: string | null } | null;
-};
-
 type Props = {
   home: PortalHome;
   prefill?: string;
@@ -75,6 +53,7 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
   const announces = useAnnouncements();
   const [pickupBusy, setPickupBusy] = useState(false);
   const [digits, setDigits] = useState(prefill);
+  const [lastDialed, setLastDialed] = useState('');
   const [testing, setTesting] = useState(false);
   const [favorites, setFavorites] = useState<FavItem[]>([]);
   const [favCaps, setFavCaps] = useState<DirCaps>(DEFAULT_DIR_CAPS);
@@ -251,7 +230,6 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
 
   const live = phone.status === 'registered' || phone.status === 'reconnecting';
   const inCall = phone.call !== null;
-  const display = digits;
   const statusLabel =
     phone.status === 'reconnecting'
       ? t('status.reconnecting')
@@ -262,6 +240,7 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
           : t('status.offline');
 
   function callOut(num: string): void {
+    setLastDialed(num);
     void phone.dial(num, announces.pick ? { greetId: announces.pick.id, greetLabel: announces.pick.name } : undefined);
   }
 
@@ -287,11 +266,15 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
     }
   }
 
+  // The field shows the keys sent on a call, so it starts and ends each call empty.
+  const callStart = phone.call && !phone.call.dialing ? phone.call.startedAt : null;
   useEffect(() => {
-    if (phone.call && !phone.call.dialing) {
-      setDigits('');
+    if (callStart === null) {
+      return;
     }
-  }, [phone.call]);
+    setDigits('');
+    return () => setDigits('');
+  }, [callStart]);
 
   return (
     <div className="ax-page portal-phone-page">
@@ -355,26 +338,32 @@ export function PortalPhonePage({ home, prefill = '', presenceByExt = {}, onGoVo
             }}
           >
             {tile.id === 'pad' ? (
-              <PadTile
-                display={display}
-                digits={digits}
-                favorites={favorites}
-                inCall={inCall}
-                connected={Boolean(phone.call && !phone.call.dialing)}
-                peer={phone.call?.peer ?? ''}
-                live={live}
-                onDigits={setDigits}
-                onDtmf={(tone) => void phone.sendDtmf(tone)}
-                onDial={callOut}
-                onHangup={() => void phone.hangup()}
-                onHold={() => void phone.setHeld(!phone.call?.held)}
-                held={Boolean(phone.call?.held)}
-                announces={announces.items}
-                greet={announces.pick}
-                onGreet={(id) => announces.setPickId(id)}
-                onPreview={() => announces.preview()}
-                onMove={(e) => onMovePointerDown(e, tile.id)}
-              />
+              <>
+                <PhoneTileHead title={t('phone.pad')} onMove={(e) => onMovePointerDown(e, tile.id)} />
+                <PortalDialPad
+                  digits={digits}
+                  favorites={favorites}
+                  presenceByExt={presenceByExt}
+                  myNumber={ext.number}
+                  echoCode={home.echo_code}
+                  lastDialed={lastDialed}
+                  inCall={inCall}
+                  connected={Boolean(phone.call && !phone.call.dialing)}
+                  peer={phone.call?.peer ?? ''}
+                  startedAt={phone.call?.startedAt ?? 0}
+                  live={live}
+                  held={Boolean(phone.call?.held)}
+                  announces={announces.items}
+                  greet={announces.pick}
+                  onDigits={setDigits}
+                  onDtmf={(tone) => void phone.sendDtmf(tone)}
+                  onDial={callOut}
+                  onHangup={() => void phone.hangup()}
+                  onHold={() => void phone.setHeld(!phone.call?.held)}
+                  onGreet={(id) => announces.setPickId(id)}
+                  onPreview={() => announces.preview()}
+                />
+              </>
             ) : null}
             {tile.id === 'favorites' ? (
               <FavoritesTile
@@ -467,394 +456,6 @@ function ParkedTile({
       />
       <div className="portal-tile-body">
         <ParkedCallsPanel variant="tile" slots={slots} calls={calls} pickupBusy={pickupBusy} onPickup={onPickup} />
-      </div>
-    </>
-  );
-}
-
-function sanitizeDial(value: string): string {
-  return value.replace(/[^\d*#＋+A-Da-d]/g, '').replace(/＋/g, '+');
-}
-
-function dialableNumber(raw: string): string {
-  return raw.replace(/[^\d*#+A-Da-d]/g, '');
-}
-
-function matchQuery(name: string, number: string, q: string): boolean {
-  if (q === '') {
-    return true;
-  }
-  const needle = q.toLowerCase();
-  return name.toLowerCase().includes(needle) || number.toLowerCase().includes(needle);
-}
-
-type PadHit = { key: string; name: string; number: string; source: 'fav' | 'dir' };
-
-type PadDirContact = { ref?: string; name?: string; number?: string; primary_number?: string };
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  const tag = target.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
-    return true;
-  }
-  return target.isContentEditable;
-}
-
-function PadTile({
-  display,
-  digits,
-  favorites,
-  inCall,
-  connected,
-  peer,
-  live,
-  held,
-  onDigits,
-  onDtmf,
-  onDial,
-  onHangup,
-  onHold,
-  onMove,
-  announces = [],
-  greet = null,
-  onGreet,
-  onPreview,
-}: {
-  display: string;
-  digits: string;
-  favorites: FavItem[];
-  inCall: boolean;
-  connected: boolean;
-  peer: string;
-  live: boolean;
-  held: boolean;
-  onDigits: (value: string | ((prev: string) => string)) => void;
-  onDtmf: (tone: string) => void;
-  onDial: (number: string) => void;
-  onHangup: () => void;
-  onHold: () => void;
-  onMove: (e: ReactPointerEvent<HTMLElement>) => void;
-  announces?: PhoneAnnounce[];
-  greet?: PhoneAnnounce | null;
-  onGreet?: (id: string | null) => void;
-  onPreview?: () => void;
-}) {
-  const t = useT('portal');
-  const viewOnly = useViewOnly();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [dirHits, setDirHits] = useState<PadDirContact[]>([]);
-  const idle = !inCall && !connected;
-
-  useEffect(() => {
-    if (!idle) {
-      setDirHits([]);
-      return;
-    }
-    const q = digits.trim();
-    if (q.length < 1) {
-      setDirHits([]);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      const params = new URLSearchParams({ limit: '8', q });
-      void api('GET', '/api/v1/directory/contacts?' + params.toString()).then((res) => {
-        if (!res.ok) {
-          setDirHits([]);
-          return;
-        }
-        setDirHits(Array.isArray(res.data.items) ? (res.data.items as PadDirContact[]) : []);
-      });
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [digits, idle]);
-
-  const hits = useMemo((): PadHit[] => {
-    if (!idle) {
-      return [];
-    }
-    const q = digits.trim();
-    if (q === '') {
-      return [];
-    }
-    const seen = new Set<string>();
-    const out: PadHit[] = [];
-    for (const row of favorites) {
-      const number = String(row.contact?.number || '').trim();
-      const name = String(row.contact?.name ?? '').trim();
-      if (number === '' || seen.has(number) || !matchQuery(name, number, q)) {
-        continue;
-      }
-      seen.add(number);
-      out.push({ key: 'fav:' + row.ref, name, number, source: 'fav' });
-    }
-    for (const row of dirHits) {
-      const number = String(row.number || row.primary_number || '').trim();
-      const name = String(row.name ?? '').trim();
-      if (number === '' || seen.has(number) || !matchQuery(name, number, q)) {
-        continue;
-      }
-      seen.add(number);
-      out.push({ key: 'dir:' + (row.ref || number), name, number, source: 'dir' });
-    }
-    return out.slice(0, 8);
-  }, [digits, dirHits, favorites, idle]);
-
-  function resolveDialNumber(): string {
-    const q = digits.trim();
-    const typed = dialableNumber(q);
-    const qCompact = q.replace(/\s+/g, '');
-    if (typed !== '' && typed === qCompact) {
-      return typed;
-    }
-    const exact = hits.find(
-      (h) => h.number === q || h.name.toLowerCase() === q.toLowerCase(),
-    );
-    if (exact) {
-      return exact.number;
-    }
-    if (hits.length === 1) {
-      return hits[0]!.number;
-    }
-    return typed;
-  }
-
-  function pressTone(tone: string): void {
-    if (connected) {
-      onDtmf(tone);
-      onDigits((d) => d + tone);
-      return;
-    }
-    if (inCall) {
-      return;
-    }
-    onDigits((d) => d + tone);
-  }
-
-  function dialNow(): void {
-    const num = resolveDialNumber();
-    if (num === '' || !live) {
-      return;
-    }
-    onDigits(num);
-    onDial(num);
-  }
-
-  function pickHit(hit: PadHit): void {
-    onDigits(hit.number);
-    if (live) {
-      onDial(hit.number);
-    }
-  }
-
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent): void {
-      if (e.ctrlKey || e.metaKey || e.altKey) {
-        return;
-      }
-      const inOurInput = inputRef.current !== null && document.activeElement === inputRef.current;
-      if (connected && !inOurInput) {
-        return;
-      }
-      if (isEditableTarget(e.target) && !inOurInput) {
-        return;
-      }
-      if (e.key === 'Backspace') {
-        if (inOurInput) {
-          return;
-        }
-        e.preventDefault();
-        if (!inCall) {
-          onDigits((d) => d.slice(0, -1));
-        }
-        return;
-      }
-      if (e.key === 'Escape') {
-        if (!inCall) {
-          onDigits('');
-        }
-        return;
-      }
-      if (e.key === 'Enter' && idle && live) {
-        e.preventDefault();
-        dialNow();
-        return;
-      }
-      if (inOurInput && !/^[0-9*#+]$/.test(e.key) && e.key !== '+') {
-        return;
-      }
-      let tone = '';
-      if (/^[0-9*#]$/.test(e.key)) {
-        tone = e.key;
-      } else if (e.key === '+' && !inCall) {
-        tone = '+';
-      }
-      if (tone === '') {
-        return;
-      }
-      e.preventDefault();
-      pressTone(tone);
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [digits, inCall, connected, live, idle, hits, onDial, onDigits, onDtmf]);
-
-  const canCall = live && !viewOnly && resolveDialNumber() !== '';
-
-  return (
-    <>
-      <PhoneTileHead title={t('phone.pad')} onMove={onMove} />
-      <div className="portal-tile-body portal-phone-pad-wrap">
-        <div className="portal-phone-display">
-          <input
-            ref={inputRef}
-            value={display}
-            onChange={(e) => {
-              if (connected) {
-                const next = sanitizeDial(e.target.value);
-                if (next.length > digits.length) {
-                  const added = next.slice(digits.length);
-                  for (const ch of added) {
-                    if (/^[0-9*#A-Da-d]$/.test(ch)) {
-                      onDtmf(ch);
-                    }
-                  }
-                }
-                onDigits(next.replace(/[^\d*#A-Da-d]/g, ''));
-                return;
-              }
-              if (inCall) {
-                return;
-              }
-              onDigits(e.target.value);
-            }}
-            inputMode={idle ? 'search' : 'tel'}
-            autoComplete="off"
-            aria-label={connected ? t('phone.dtmf') : inCall ? t('phone.dialing') : t('phone.search_or_dial')}
-            placeholder={
-              connected ? peer || t('phone.dtmf') : inCall ? t('phone.dialing') : t('phone.search_or_dial')
-            }
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                if (idle && live) {
-                  dialNow();
-                }
-                return;
-              }
-              if (connected && (e.key === 'Backspace' || /^[0-9*#+]$/.test(e.key))) {
-                e.preventDefault();
-              }
-            }}
-          />
-          <button
-            type="button"
-            className="portal-phone-back"
-            disabled={digits === ''}
-            aria-label={t('phone.backspace')}
-            onClick={() => onDigits((d) => d.slice(0, -1))}
-          >
-            ⌫
-          </button>
-        </div>
-        {idle && hits.length > 0 ? (
-          <ul className="portal-phone-hits" role="listbox" aria-label={t('phone.search_results')}>
-            {hits.map((hit) => (
-              <li key={hit.key}>
-                <button type="button" role="option" className="portal-phone-hit" onClick={() => pickHit(hit)}>
-                  <strong>{hit.name || hit.number}</strong>
-                  {hit.name ? <span className="portal-phone-hit-num">{hit.number}</span> : null}
-                  <span className="portal-phone-hit-src">
-                    {hit.source === 'fav' ? t('phone.xfer_source_fav') : t('phone.xfer_source_dir')}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <div className="portal-pad">
-          <div className="portal-pad-grid">
-            {KEYS.map((key) => (
-              <button
-                key={key.d}
-                type="button"
-                className="portal-pad-key"
-                onClick={() => pressTone(key.d)}
-                onContextMenu={(e) => {
-                  if (key.d === '0' && !inCall) {
-                    e.preventDefault();
-                    pressTone('+');
-                  }
-                }}
-              >
-                <span>{key.d}</span>
-                <small>{key.l || '\u00a0'}</small>
-              </button>
-            ))}
-          </div>
-        </div>
-        {announces.length > 0 && idle ? (
-          <div className="portal-phone-greet">
-            <Field name="play_before" label={t('phone.play_before')} help={t('phone.play_help')}>
-              <div className="portal-phone-greet-row">
-                <select
-                  value={greet?.id ?? ''}
-                  aria-label={t('phone.play_before')}
-                  onChange={(e) => onGreet?.(e.target.value === '' ? null : e.target.value)}
-                >
-                  <option value="">{t('phone.play_none')}</option>
-                  {announces.map((row) => (
-                    <option key={row.id} value={row.id}>
-                      {row.name} ({formatAnnounceDuration(row.duration_ms)})
-                    </option>
-                  ))}
-                </select>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={!greet}
-                  aria-label={t('phone.preview')}
-                  onClick={() => onPreview?.()}
-                >
-                  ▶
-                </Button>
-              </div>
-            </Field>
-            {greet ? (
-              <div className="portal-phone-greet-chip">
-                <Badge>{t('phone.plays_chip', { name: greet.name })}</Badge>
-                <Button type="button" variant="ghost" aria-label={t('phone.play_none')} onClick={() => onGreet?.(null)}>
-                  ×
-                </Button>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-        <div className="portal-phone-cta">
-          {connected ? (
-            <>
-              <button type="button" className={`portal-phone-hold${held ? ' is-on' : ''}`} onClick={onHold}>
-                {held ? t('phone.resume') : t('phone.hold')}
-              </button>
-              <button type="button" className="portal-phone-hang" onClick={onHangup}>
-                {t('phone.hangup')}
-              </button>
-            </>
-          ) : inCall ? (
-            <button type="button" className="portal-phone-hang" onClick={onHangup}>
-              {t('phone.hangup')}
-            </button>
-          ) : (
-            <button type="button" className="portal-phone-call" disabled={!canCall || viewOnly} onClick={() => dialNow()}>
-              {greet ? t('phone.call_play') : t('phone.call')}
-            </button>
-          )}
-          <Button variant="ghost" disabled={digits === '' || inCall} onClick={() => onDigits('')}>
-            {t('phone.clear')}
-          </Button>
-        </div>
       </div>
     </>
   );
