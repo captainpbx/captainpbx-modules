@@ -91,6 +91,34 @@ final class UserHttpTest extends ApiTestCase
         self::assertSame('alice-alpha', $scoped['users'][0]['username']);
     }
 
+    public function testAllOrganizationsListShowsExtensionNumbers(): void
+    {
+        $csrf = $this->asAdminInNewTenant('num-one', 'Num One');
+        $user = $this->api('POST', '/api/v1/users', [
+            'username' => 'num-alice',
+            'password' => 'alice-password',
+            'role' => 'tenant_user',
+        ], [], $csrf);
+        $ext = $this->api('POST', '/api/v1/extensions', [
+            'number' => '1001',
+            'display_name' => 'Alice',
+        ], [], (string) $user['csrf']);
+        $linked = $this->api('POST', '/api/v1/users/' . $user['user']['id'] . '/extensions', [
+            'extension_id' => $ext['extension']['id'],
+            'relation' => 'owner',
+        ], [], (string) $ext['csrf']);
+        self::assertResponseIsSuccessful();
+
+        // Back to the platform view, where no organization is selected.
+        $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => null], [], (string) $linked['csrf']);
+        self::assertResponseIsSuccessful();
+
+        $all = $this->api('GET', '/api/v1/users?all=1&q=num-alice');
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, $all['total']);
+        self::assertSame('1001', $all['users'][0]['extensions'][0]['number']);
+    }
+
     public function testAllOrganizationsListDeniedForOfficeAdmin(): void
     {
         $csrf = $this->asAdminInNewTenant('office-all', 'Office All');

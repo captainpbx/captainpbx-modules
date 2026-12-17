@@ -892,16 +892,12 @@ final class UserService implements UserLookup
 
         $extensions = [];
         foreach ($this->factory->tenant('users_user_extensions', $ctx)->where(['user_id' => $accountId]) as $link) {
-            $found = $this->extensions->findInCurrentTenant((string) $link['extension_id']);
-            // When listing under an explicit SYSTEM tenant_id, current context may be SYSTEM.
-            if ($found === null && $ctx->isTenant()) {
-                // ExtensionLookup is current-tenant scoped; skip number enrich when mismatched.
-                $found = null;
-            }
+            $extensionId = (string) $link['extension_id'];
+            $found = $this->extensions->findInCurrentTenant($extensionId);
             $extensions[] = [
                 'extension_id' => $link['extension_id'],
                 'relation' => $link['relation'],
-                'number' => is_array($found) ? ($found['number'] ?? null) : null,
+                'number' => $found['number'] ?? $this->extensionNumberIn($extensionId, $ctx),
             ];
         }
 
@@ -915,6 +911,23 @@ final class UserService implements UserLookup
         $row['memberships'] = $headerTenant ? [] : $this->membershipsFor($accountId);
 
         return $row;
+    }
+
+    /**
+     * Number of an extension in the listed organization, which may not be the selected one.
+     */
+    private function extensionNumberIn(string $extensionId, TenantContext $ctx): ?string
+    {
+        if (!$ctx->isTenant()) {
+            return null;
+        }
+        $row = $this->connection->selectOne(
+            'SELECT ' . $this->qi('number') . ' FROM ' . $this->qi('extensions_extensions')
+            . ' WHERE ' . $this->qi('id') . ' = ? AND ' . $this->qi('tenant_id') . ' = ?',
+            [$extensionId, $ctx->tenantId()],
+        );
+
+        return $row === null ? null : (string) $row['number'];
     }
 
     /**
