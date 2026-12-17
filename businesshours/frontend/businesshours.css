@@ -1,90 +1,9 @@
-.bh-flow {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
-  gap: 0.65rem;
-  margin: 0 0 0.95rem;
-  padding: 0;
-  list-style: none;
-  counter-reset: bh-step;
-}
-
-.bh-flow li {
-  counter-increment: bh-step;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  margin: 0;
-  padding: 0.7rem 0.8rem 0.75rem 2.35rem;
-  position: relative;
-  border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-lg);
-  background: var(--captain-color-surface);
-}
-
-.bh-flow li::before {
-  content: counter(bh-step);
-  position: absolute;
-  left: 0.7rem;
-  top: 0.75rem;
-  width: 1.25rem;
-  height: 1.25rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--captain-color-sunken);
-  color: var(--captain-brand-primary);
-  font-size: var(--captain-text-xs);
-  font-weight: 600;
-}
-
-.bh-flow strong {
-  font-size: var(--captain-text-sm);
-}
-
-.bh-flow span {
-  color: var(--captain-color-muted);
-  font-size: var(--captain-text-xs);
-  line-height: 1.4;
-}
-
-.bh-tab-lede {
-  margin: 0.35rem 0 0.85rem;
-  color: var(--captain-color-muted);
-  font-size: var(--captain-text-sm);
-  line-height: 1.45;
-}
-
-.bh-clock {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem 1rem;
-  align-items: center;
-  margin: 0 0 0.85rem;
-  padding: 0.7rem 0.85rem;
-  border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-lg);
-  background: var(--captain-color-sunken);
-  color: var(--captain-color-text);
-  font-size: var(--captain-text-sm);
-}
-
-.bh-clock-hint {
-  color: var(--captain-color-muted);
-  font-size: var(--captain-text-xs);
-}
-
-.bh-actions,
 .bh-section-head,
 .bh-interval-head,
 .bh-next {
   display: flex;
   gap: 0.4rem;
   align-items: center;
-}
-
-.bh-actions {
-  justify-content: flex-end;
 }
 
 .bh-section {
@@ -162,9 +81,7 @@
 }
 
 @media (max-width: 900px) {
-  .bh-flow {
-    grid-template-columns: 1fr;
-  }
+  
 
   .bh-section-head {
     flex-direction: column;

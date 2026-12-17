@@ -123,14 +123,6 @@
   font-weight: 600;
 }
 
-.pg-picker-hint {
-  margin: 0;
-  padding: 0.35rem 0.65rem 0.5rem;
-  font-size: var(--captain-text-xs);
-  color: var(--captain-color-muted);
-  border-top: 1px solid var(--captain-color-border);
-}
-
 .pg-picker-selected li {
   justify-content: flex-start;
 }

@@ -10,12 +10,6 @@
   gap: 0.35rem 0.5rem;
 }
 
-.fc-id {
-  font-size: var(--captain-text-xs);
-  color: var(--text-muted, var(--captain-color-muted));
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-
 .fc-digits {
   display: flex;
   align-items: center;

@@ -62,22 +62,6 @@
   line-height: 1.45;
 }
 
-.updatecenter-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.85rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--captain-text-xs);
-  color: var(--captain-color-muted);
-}
-
-.updatecenter-meta strong {
-  color: var(--captain-color-text);
-  font-weight: 600;
-}
-
 .updatecenter-toolbar {
   margin-bottom: 0.85rem;
 }

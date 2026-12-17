@@ -170,17 +170,6 @@
   margin-top: 1.15rem;
 }
 
-.onboarding-ip {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.onboarding-ip code {
-  font-size: var(--captain-text-lg);
-  font-weight: 600;
-}
-
 .onboarding-ip-hint {
   margin: 0 0 0.55rem;
   font-size: var(--captain-text-sm);
@@ -470,14 +459,6 @@
   border-color: var(--captain-color-accent);
   background: var(--captain-color-accent-fill);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--captain-color-accent) 35%, transparent);
-}
-
-.onboarding-check {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: var(--captain-text-md);
-  cursor: pointer;
 }
 
 .onboarding-range-preview {

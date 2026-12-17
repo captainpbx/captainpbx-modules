@@ -80,11 +80,6 @@
   font-size: var(--captain-text-xs);
 }
 
-.certs-warn {
-  color: var(--captain-color-warning);
-  font-weight: 600;
-}
-
 .certs-inventory-head h3 {
   margin: 0 0 0.35rem;
   font-size: var(--captain-text-md);

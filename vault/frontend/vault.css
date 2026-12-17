@@ -317,11 +317,6 @@
   align-items: center;
 }
 
-.vault-pack-select {
-  min-width: min(100%, 22rem);
-  min-height: 11rem;
-}
-
 .vault-schedule-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));

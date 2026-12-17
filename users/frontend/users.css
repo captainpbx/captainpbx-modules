@@ -383,62 +383,11 @@
   color: var(--captain-color-muted);
 }
 
-.users-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  align-items: flex-end;
-}
-
-.users-toolbar .ax-toolbar {
-  margin: 0;
-  flex: 1 1 16rem;
-}
-
-.users-team-filter {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: var(--captain-text-xs);
-  font-weight: 600;
-  color: var(--captain-color-muted);
-}
-
-.users-team-filter select {
-  font: inherit;
-  font-size: var(--captain-text-sm);
-  font-weight: 400;
-  text-transform: none;
-  letter-spacing: normal;
-  min-width: 12rem;
-  padding: 0.4rem 0.55rem;
-  border: 1px solid var(--captain-color-line);
-  border-radius: 0.35rem;
-  background: var(--captain-color-surface);
-  color: inherit;
-}
-
 .users-toolbar-help {
   margin: -0.35rem 0 1rem;
   font-size: var(--captain-text-sm);
   opacity: 0.8;
   max-width: 42rem;
-}
-
-.users-bulk {
-  align-items: flex-end;
-}
-
-.users-team-cell {
-  appearance: none;
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
 }
 
 .roles-pager {

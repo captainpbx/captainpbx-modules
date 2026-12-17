@@ -35,12 +35,6 @@
   margin: 0;
 }
 
-.captainshield-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-}
-
 .captainshield-action-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -109,13 +103,6 @@
   align-items: center;
 }
 
-.captainshield-page-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  justify-content: flex-end;
-}
-
 .captainshield-status-row {
   display: flex;
   flex-wrap: wrap;
@@ -159,13 +146,6 @@
 
 .captainshield-inline-form .ax-field {
   margin: 0;
-}
-
-.captainshield-mode-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0 0 0.85rem;
 }
 
 .captainshield-exposure-list {
@@ -351,10 +331,6 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
-}
-
-.captainshield-managed-list .ax-toolbar {
-  margin-bottom: 0.65rem;
 }
 
 .captainshield-managed-list .ax-pagination {

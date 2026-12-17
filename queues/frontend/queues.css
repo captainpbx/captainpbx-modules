@@ -45,32 +45,13 @@
   max-width: 52rem;
 }
 
-.queues-page .queue-link {
-  display: inline;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--captain-color-accent);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-}
-
-.queues-page .queue-link:hover {
-  text-decoration: underline;
-}
-
 .queues-page .queue-col-num,
 .queues-page .queue-col-count,
-.queues-page .queue-col-status,
-.queues-page .queue-col-actions {
+.queues-page .queue-col-status {
   width: 1%;
   white-space: nowrap;
 }
 
-.queues-page .queue-col-actions,
 .queues-page .ax-table th:last-child,
 .queues-page .ax-table td:last-child {
   text-align: right;
@@ -438,28 +419,6 @@
 
 .queues-page .queue-agent-more td {
   background: var(--captain-color-sunken);
-}
-
-.queues-page .page-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: auto;
-  padding-top: 0.35rem;
-  flex-shrink: 0;
-}
-
-.queues-page .queue-agents-savebar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  margin-top: 0.25rem;
-  padding: 0.85rem 0 0.2rem;
-  background: var(--captain-color-bg);
-  border-top: 1px solid var(--captain-color-line);
 }
 
 .queues-page .queue-agents-pager {

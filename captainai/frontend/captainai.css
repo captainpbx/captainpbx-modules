@@ -2,33 +2,6 @@
   color: var(--captain-color-text);
 }
 
-.cai-page .cai-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.cai-kpi {
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md);
-  background: var(--captain-color-surface);
-}
-
-.cai-kpi__label {
-  font-size: var(--captain-text-xs);
-  color: var(--captain-color-muted);
-  margin-bottom: 0.25rem;
-}
-
-.cai-kpi__value {
-  font-size: var(--captain-text-xl);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--captain-color-text);
-}
-
 .cai-list-tools {
   display: flex;
   justify-content: flex-end;

@@ -5,12 +5,7 @@
   background: var(--captain-color-surface);
   padding: 1.1rem 1.15rem 1.2rem;
 }
-.trunks-card {
-  overflow: hidden;
-  border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-lg);
-  background: var(--captain-color-surface);
-}
+
 .trunks-lede {
   margin: 0.35rem 0 0.9rem;
   color: var(--captain-color-muted);
@@ -18,37 +13,6 @@
   line-height: 1.45;
 }
 
-.trunks-usage {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.1rem;
-  align-items: baseline;
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--captain-color-line);
-}
-.trunks-usage span {
-  display: block;
-  font-size: var(--captain-text-xs);
-  color: var(--captain-color-muted);
-}
-.trunks-usage strong { font-size: var(--captain-text-xl); }
-.trunks-usage-link {
-  margin-left: auto;
-  color: var(--captain-color-accent);
-  font-weight: 600;
-  text-underline-offset: 2px;
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-}
-.trunks-usage-cell {
-  color: var(--captain-color-muted);
-  font-size: var(--captain-text-xs);
-  white-space: nowrap;
-}
 .trunks-form .ax-tabs { overflow-x: auto; flex-wrap: nowrap; margin-bottom: 0.85rem; }
 .trunks-secret { display: grid; grid-template-columns: 1fr auto auto; gap: .35rem; }
 .trunks-foot {

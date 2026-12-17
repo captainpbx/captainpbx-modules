@@ -13,9 +13,3 @@
   color: var(--captain-color-muted);
   font-size: var(--captain-text-sm);
 }
-
-.prompts-file-ready {
-  margin: 0.25rem 0 0;
-  font-size: var(--captain-text-sm);
-  color: var(--captain-color-muted);
-}

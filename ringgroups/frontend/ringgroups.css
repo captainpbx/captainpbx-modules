@@ -1,9 +1,5 @@
 /* Ring groups - module-owned styles */
 
-.rg-toolbar {
-  margin: 0.75rem 0 1rem;
-}
-
 .rg-picker {
   display: grid;
   grid-template-columns: 1fr 1fr;
