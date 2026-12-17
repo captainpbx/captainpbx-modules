@@ -56,5 +56,14 @@ final class PortalReadonlyHttpTest extends ApiTestCase
         $adminMe = $this->api('GET', '/api/v1/auth/me');
         self::assertResponseIsSuccessful();
         self::assertFalse($adminMe['user']['portal_readonly'] ?? null);
+
+        // The portal sign-in stays view-only on the admin side too.
+        $this->api('POST', '/api/v1/auth/logout', [], [], $this->csrfToken());
+        $user = $this->login('5101@democo', $pass);
+        self::assertResponseIsSuccessful();
+        $this->api('PUT', '/api/v1/auth/preferences', ['theme' => 'dark'], [], (string) $user['csrf']);
+        self::assertResponseStatusCodeSame(403);
+        $this->api('POST', '/api/v1/auth/password', [], [], (string) $user['csrf']);
+        self::assertResponseStatusCodeSame(403);
     }
 }
