@@ -2,16 +2,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import {
-  askFirst,
   Alert,
+  askFirst,
   Badge,
   Button,
+  CellSub,
+  CellTitle,
+  DataTable,
   EmptyState,
   Field,
   Fields,
   Modal,
   Page,
-  Table,
   Toggle,
   usePageLoading,
   useToast,
@@ -484,16 +486,17 @@ export function CallingPolicyPage() {
   return (
     <Page
       title={t('page.title')}
+      lede={t('page.lede')}
       loading={loading}
       actions={
-        <Button type="button" variant="secondary" onClick={() => openCreate('outside')}>
+        <Button type="button" variant="primary" onClick={() => openCreate('outside')}>
           {t('action.custom_policy')}
         </Button>
       }
     >
-      <p className="cp-lede">{t('page.lede')}</p>
       {error ? <Alert tone="danger">{error}</Alert> : null}
 
+      {homeStarters.length > 0 ? (
       <section className="cp-starters" aria-label={t('starters.aria')}>
         <h2 className="cp-section-title">{t('starters.title')}</h2>
         <p className="cp-hint">{t('starters.hint')}</p>
@@ -519,47 +522,51 @@ export function CallingPolicyPage() {
           </details>
         ) : null}
       </section>
+      ) : null}
 
-      {rows.length === 0 ? (
-        <EmptyState title={t('empty.title')}>{t('empty.body')}</EmptyState>
-      ) : (
-        <>
-          <h2 className="cp-section-title">{t('overview.title')}</h2>
-          <p className="cp-hint">{t('overview.hint')}</p>
-          <Table>
-            <thead>
-              <tr>
-                <th>{t('col.name')}</th>
-                <th>{t('col.slot')}</th>
-                <th>{t('col.rule')}</th>
-                <th>{t('col.members')}</th>
-                <th>{t('col.status')}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <strong>{row.name}</strong>
-                    {row.description ? <div className="cp-hint">{row.description}</div> : null}
-                  </td>
-                  <td>{row.kind === 'internal' ? t('slot.inside') : t('slot.outside')}</td>
-                  <td>{row.summary || '—'}</td>
-                  <td>{memberLabel(row, t('assign.none'))}</td>
-                  <td>
-                    <Badge tone={row.enabled ? 'ok' : 'muted'}>{row.enabled ? t('status.on') : t('status.off')}</Badge>
-                  </td>
-                  <td className="is-end">
-                    <Button type="button" variant="ghost" onClick={() => openEdit(row)}>{t('action.edit')}</Button>
-                    <Button type="button" variant="ghost" onClick={() => void remove(row.id)}>{t('action.delete')}</Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        </>
-      )}
+      <DataTable
+        title={t('overview.title')}
+        label={t('overview.title')}
+        rows={rows}
+        rowKey={(row) => row.id}
+        empty={<EmptyState title={t('empty.title')}>{t('empty.body')}</EmptyState>}
+        columns={[
+          {
+            key: 'name',
+            label: t('col.name'),
+            render: (row) => (
+              <>
+                <CellTitle>{row.name}</CellTitle>
+                {row.description ? <CellSub>{row.description}</CellSub> : null}
+              </>
+            ),
+          },
+          { key: 'slot', label: t('col.slot'), help: t('overview.hint'), render: (row) => (row.kind === 'internal' ? t('slot.inside') : t('slot.outside')) },
+          { key: 'rule', label: t('col.rule'), render: (row) => row.summary || '—' },
+          { key: 'members', label: t('col.members'), render: (row) => memberLabel(row, t('assign.none')) },
+          {
+            key: 'status',
+            label: t('col.status'),
+            render: (row) => <Badge tone={row.enabled ? 'ok' : 'muted'}>{row.enabled ? t('status.on') : t('status.off')}</Badge>,
+          },
+          {
+            key: 'actions',
+            label: t('action.edit'),
+            hideLabel: true,
+            align: 'end',
+            render: (row) => (
+              <>
+                <Button variant="ghost" onClick={() => openEdit(row)}>
+                  {t('action.edit')}
+                </Button>
+                <Button variant="danger" onClick={() => void remove(row.id)}>
+                  {t('action.delete')}
+                </Button>
+              </>
+            ),
+          },
+        ]}
+      />
 
       {starterOpen ? (
         <Modal

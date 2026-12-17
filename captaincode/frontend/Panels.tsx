@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { axFetch } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, Badge, Button, Confirm, EmptyState, Field, Fields, Modal, Panel, Table } from '@captaincore/ui';
+import { Alert, Badge, Button, Confirm, EmptyState, Field, FilterBar, SearchBox, Fields, Modal, Panel, Table } from '@captaincore/ui';
 import { CodeChip } from './Incidents';
 import { blankDraft, call, fromTemplate, when, type Code, type Draft, type Location, type Options, type Settings } from './codeTypes';
 
@@ -38,14 +38,14 @@ export function CodesPanel({ options, codes, onEdit, onChanged, onIncidents }: {
     <div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {can ? (
-        <div className="cc-inline cc-gap">
-          <Button type="button" onClick={() => setPicking(true)}>
+        <div className="cc-bar">
+          <Button variant="primary" type="button" onClick={() => setPicking(true)}>
             {t('action.new_code')}
           </Button>
         </div>
       ) : null}
       {codes.length === 0 ? (
-        <EmptyState title={t('codes.empty_title')} action={can ? <Button type="button" onClick={() => setPicking(true)}>{t('action.new_code')}</Button> : undefined}>
+        <EmptyState title={t('codes.empty_title')} action={can ? <Button variant="primary" type="button" onClick={() => setPicking(true)}>{t('action.new_code')}</Button> : undefined}>
           {t('codes.empty_body')}
         </EmptyState>
       ) : (
@@ -91,8 +91,8 @@ export function CodesPanel({ options, codes, onEdit, onChanged, onIncidents }: {
                 </span>
               ),
               actions: (
-                <span className="cc-inline">
-                  <Button type="button" variant="secondary" viewOk onClick={() => onEdit({ ...c })}>
+                <span className="ax-row-actions">
+                  <Button type="button" variant="ghost" viewOk onClick={() => onEdit({ ...c })}>
                     {can ? t('action.edit') : t('action.view')}
                   </Button>
                   {can ? (
@@ -120,7 +120,7 @@ export function CodesPanel({ options, codes, onEdit, onChanged, onIncidents }: {
               <Button type="button" variant="secondary" onClick={() => setPicking(false)}>
                 {t('action.cancel')}
               </Button>
-              <Button type="button" onClick={() => { setPicking(false); onEdit(blankDraft(options)); }}>
+              <Button variant="primary" type="button" onClick={() => { setPicking(false); onEdit(blankDraft(options)); }}>
                 {t('templates.blank')}
               </Button>
             </>
@@ -251,9 +251,11 @@ export function LocationsPanel({ options, locations, onChanged }: { options: Opt
     <div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <p className="cc-muted">{t('locations.lede')}</p>
-      <div className="cc-inline cc-gap">
+      <FilterBar
+        action={
+          <>
         {can ? (
-          <Button type="button" onClick={() => setEditing({ number: '', name: '', department: '', building: '', floor: '', enabled: true })}>
+          <Button variant="primary" type="button" onClick={() => setEditing({ number: '', name: '', department: '', building: '', floor: '', enabled: true })}>
             {t('action.add_location')}
           </Button>
         ) : null}
@@ -280,8 +282,11 @@ export function LocationsPanel({ options, locations, onChanged }: { options: Opt
         <Button type="button" variant="secondary" viewOk onClick={() => void exportCsv()}>
           {t('action.export_csv')}
         </Button>
-        <input value={q} placeholder={t('placeholder.search')} aria-label={t('placeholder.search')} onChange={(e) => setQ(e.target.value)} />
-      </div>
+          </>
+        }
+      >
+        <SearchBox live label={t('placeholder.search')} placeholder={t('placeholder.search')} value={q} onSearch={setQ} />
+      </FilterBar>
       {importResult ? (
         <Alert tone={importResult.errors.length ? 'warning' : 'success'}>
           {pending ? t('locations.check_result', { created: importResult.created, updated: importResult.updated, errors: importResult.errors.length }) : t('locations.import_result', { created: importResult.created, updated: importResult.updated })}
@@ -290,7 +295,7 @@ export function LocationsPanel({ options, locations, onChanged }: { options: Opt
           ))}
           {pending && importResult.created + importResult.updated > 0 ? (
             <div className="cc-gap">
-              <Button type="button" onClick={() => void runImport(pending, false)}>
+              <Button variant="primary" type="button" onClick={() => void runImport(pending, false)}>
                 {t('action.import_now', { n: importResult.created + importResult.updated })}
               </Button>
             </div>
@@ -317,7 +322,7 @@ export function LocationsPanel({ options, locations, onChanged }: { options: Opt
               <Button type="button" variant="secondary" onClick={() => setEditing({ ...l })}>
                 {t('action.edit')}
               </Button>
-              <Button type="button" variant="ghost" onClick={() => setDeleting(l)}>
+              <Button type="button" variant="danger" onClick={() => setDeleting(l)}>
                 {t('action.delete')}
               </Button>
             </span>
@@ -334,7 +339,7 @@ export function LocationsPanel({ options, locations, onChanged }: { options: Opt
               <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
                 {t('action.cancel')}
               </Button>
-              <Button type="button" onClick={() => void save()}>
+              <Button variant="primary" type="button" onClick={() => void save()}>
                 {t('action.save')}
               </Button>
             </>
@@ -438,7 +443,7 @@ export function SettingsPanel({ options, onSaved }: { options: Options; onSaved:
         </Panel>
       </fieldset>
       {readOnly ? null : (
-        <Button type="button" busy={busy} onClick={() => void save()}>
+        <Button variant="primary" type="button" busy={busy} onClick={() => void save()}>
           {t('action.save_settings')}
         </Button>
       )}

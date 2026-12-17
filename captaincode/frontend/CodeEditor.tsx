@@ -84,15 +84,15 @@ export function CodeEditor({ options, initial, onClose, onSaved, onDeleted }: Pr
         </Button>
       ) : null}
       {readOnly ? null : isNew && step < 4 ? (
-        <Button type="button" onClick={() => setSection(SECTIONS[step + 1])}>
+        <Button variant="primary" type="button" onClick={() => setSection(SECTIONS[step + 1])}>
           {t('action.next')}
         </Button>
       ) : isNew && step === 4 ? (
-        <Button type="button" busy={busy} onClick={() => void save('test')}>
+        <Button variant="primary" type="button" busy={busy} onClick={() => void save('test')}>
           {t('action.save_and_test')}
         </Button>
       ) : section !== 'test' ? (
-        <Button type="button" busy={busy} onClick={() => void save()}>
+        <Button variant="primary" type="button" busy={busy} onClick={() => void save()}>
           {t('action.save')}
         </Button>
       ) : null}
@@ -159,7 +159,7 @@ function Basics({ draft, set, options, err }: SectionProps) {
         </Field>
         {err('name')}
         <Field name="short_name" label={t('field.short_name')} help={t('help.short_name')}>
-          <input value={draft.short_name} maxLength={32} placeholder="CODE BLUE" onChange={(e) => set({ short_name: e.target.value.toUpperCase() })} />
+          <input value={draft.short_name} maxLength={32} placeholder={t('placeholder.code_blue')} onChange={(e) => set({ short_name: e.target.value.toUpperCase() })} />
         </Field>
         <Field name="dial_number" label={t('field.dial_number')} help={t('help.dial_number')}>
           <input value={draft.dial_number} inputMode="numeric" maxLength={8} placeholder="5555" onChange={(e) => set({ dial_number: e.target.value.replace(/\D/g, '') })} />
@@ -584,7 +584,7 @@ function TestPanel({ code, options, onChanged }: { code: Code; options: Options;
             {t('action.back_to_testing')}
           </Button>
         ) : (
-          <Button type="button" busy={busy === 'live'} disabled={!options.can.write || !ready?.ready} onClick={() => setConfirmLive(true)}>
+          <Button variant="primary" type="button" busy={busy === 'live'} disabled={!options.can.write || !ready?.ready} onClick={() => setConfirmLive(true)}>
             {t('action.go_live')}
           </Button>
         )}

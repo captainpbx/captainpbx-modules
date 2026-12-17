@@ -1,16 +1,5 @@
 /* Parking - module-owned styles */
 
-.pk-toolbar {
-  margin: 0.75rem 0 1rem;
-}
-
-.pk-hint {
-  font-size: var(--captain-text-sm);
-  color: var(--captain-color-muted);
-  line-height: 1.4;
-  margin: 0 0 0.75rem;
-}
-
 .pk-live {
   display: grid;
   gap: 0.85rem;

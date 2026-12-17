@@ -112,7 +112,7 @@ function AppsPanel({ options, apps, onChanged }: { options: Options; apps: App[]
         </EmptyState>
       ) : (
         <>
-          <div className="cx-inline cx-gap">{newButton}</div>
+          <div className="cx-bar">{newButton}</div>
           <Table
             columns={[
               { key: 'name', header: t('col.app') },
@@ -139,8 +139,7 @@ function AppsPanel({ options, apps, onChanged }: { options: Options; apps: App[]
               ),
               webhook: a.webhook_url ? (
                 <span>
-                  <code className="cx-url">{a.webhook_url}</code>
-                  <br />
+                  <code className="cx-url" title={a.webhook_url}>{a.webhook_url}</code>
                   <span className="cx-muted">{a.last_success_at ? t('apps.last_ok', { at: when(a.last_success_at) }) : t('apps.no_delivery')}</span>
                   {a.last_error ? <div className="cx-bad">{a.last_error}</div> : null}
                 </span>
@@ -149,8 +148,8 @@ function AppsPanel({ options, apps, onChanged }: { options: Options; apps: App[]
               ),
               status: appStatus(a, t),
               actions: (
-                <span className="cx-inline">
-                  <Button type="button" variant="secondary" viewOk onClick={() => setWizard(draftOf(a))}>
+                <span className="ax-row-actions">
+                  <Button type="button" variant="ghost" viewOk onClick={() => setWizard(draftOf(a))}>
                     {can ? t('action.edit') : t('action.view')}
                   </Button>
                   {can ? (
@@ -164,7 +163,7 @@ function AppsPanel({ options, apps, onChanged }: { options: Options; apps: App[]
                       <Button type="button" variant="ghost" onClick={() => setConfirm({ kind: 'secret', app: a })}>
                         {t('action.new_secret')}
                       </Button>
-                      <Button type="button" variant="ghost" onClick={() => setConfirm({ kind: 'delete', app: a })}>
+                      <Button type="button" variant="danger" onClick={() => setConfirm({ kind: 'delete', app: a })}>
                         {t('action.delete')}
                       </Button>
                     </>

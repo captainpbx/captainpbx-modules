@@ -178,7 +178,7 @@ export function AnswerGreetingsPanel({ reloadToken = 0 }: Props) {
         <Button type="button" variant="ghost" onClick={() => openCreate({ name: t('greeting.template_name'), tts: t('greeting.template_tts') })}>
           {t('action.recording_notice')}
         </Button>
-        <Button type="button" onClick={() => openCreate()}>
+        <Button type="button" variant="primary" onClick={() => openCreate()}>
           {t('action.add_greeting')}
         </Button>
       </div>
@@ -227,7 +227,7 @@ export function AnswerGreetingsPanel({ reloadToken = 0 }: Props) {
                 <Button type="button" variant="ghost" onClick={() => openEdit(r)}>
                   {t('action.edit')}
                 </Button>
-                <Button type="button" variant="ghost" onClick={() => setConfirmDelete(r)}>
+                <Button type="button" variant="danger" onClick={() => setConfirmDelete(r)}>
                   {t('action.delete')}
                 </Button>
               </div>
@@ -337,7 +337,7 @@ export function AnswerGreetingsPanel({ reloadToken = 0 }: Props) {
               <Button type="button" variant="ghost" onClick={() => setEdit(undefined)}>
                 {t('action.cancel')}
               </Button>
-              <Button type="submit">{t('action.save_greeting')}</Button>
+              <Button variant="primary" type="submit">{t('action.save_greeting')}</Button>
             </div>
           </form>
         </Modal>

@@ -1,32 +1,27 @@
 import { useEffect, useState } from 'react';
 import { useT } from '@captaincore/i18n';
-import { Alert, Button, Confirm, Field, Fields, Modal, Spinner } from '@captaincore/ui';
+import { Alert, Badge, Button, Confirm, Field, Fields, Modal, Spinner } from '@captaincore/ui';
 import { call, fmtLocal, resultLabel, type Reminder } from './remindTypes';
 
 /** One chip that says where a reminder stands. */
 export function StatusChip({ r }: { r: Reminder }) {
   const t = useT('captainremind');
   if (r.outcome) {
-    return <span className={`rm-chip ${r.outcome_success ? 'rm-chip--ok' : 'rm-chip--warn'}`}>{r.outcome_label || r.outcome}</span>;
+    return <Badge tone={r.outcome_success ? 'ok' : 'warn'}>{r.outcome_label || r.outcome}</Badge>;
   }
   if (r.attention) {
-    return <span className="rm-chip rm-chip--bad">{t(`attention.${r.attention}`)}</span>;
+    return <Badge tone="bad">{t(`attention.${r.attention}`)}</Badge>;
   }
   if (r.response) {
     const known = ['no_response', 'message_left', 'unreachable', 'wrong_person', 'opted_out'].includes(r.response);
-    const tone = r.response_positive ? 'rm-chip--ok' : r.response === 'unreachable' ? 'rm-chip--warn' : 'rm-chip--accent';
-    return <span className={`rm-chip ${tone}`}>{known ? resultLabel(t, r.response) : r.response_label}</span>;
+    const tone = r.response_positive ? 'ok' : r.response === 'unreachable' ? 'warn' : 'muted';
+    return <Badge tone={tone}>{known ? resultLabel(t, r.response) : r.response_label}</Badge>;
   }
-  return <span className={`rm-chip ${r.status === 'outcome_needed' ? 'rm-chip--warn' : ''}`}>{t(`status.${r.status}`)}</span>;
+  return <Badge tone={r.status === 'outcome_needed' ? 'warn' : 'muted'}>{t(`status.${r.status}`)}</Badge>;
 }
 
 export function TypeLabel({ r }: { r: Reminder }) {
-  return (
-    <span className="rm-inline">
-      <span className="rm-dot" aria-hidden="true" />
-      {r.type_name}
-    </span>
-  );
+  return <>{r.type_name}</>;
 }
 
 /** Buttons for the final outcome; one click records it. */

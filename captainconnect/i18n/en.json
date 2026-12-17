@@ -237,5 +237,7 @@
   "wizard.test_after_create": "After you create the app you can send a test event from its Edit screen.",
   "wizard.test_failed": "It did not work: {{error}}",
   "wizard.test_ok": "It worked: the app answered HTTP {{code}} in {{ms}} ms.",
-  "wizard.title": "Connect an app"
+  "wizard.title": "Connect an app",
+  "text.curl_s_api_v1_connect_me_h_authorization_bea": "curl -s {{baseUrl}}/api/v1/connect/me \\\n  -H \"Authorization: Bearer {{n}}…\"",
+  "text.curl_s_x_post_api_v1_connect_calls_h_authori": "curl -s -X POST {{b}}/api/v1/connect/calls \\\n  -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" \\\n  -d '{\"from\":\"1001\",\"to\":\"07700900123\"}'"
 }

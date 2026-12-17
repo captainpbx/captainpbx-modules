@@ -157,7 +157,7 @@ export function AnnouncementsPanel({ onAddPrompt, reloadToken = 0 }: Props) {
             {t('action.add_prompt')}
           </Button>
         ) : (
-          <Button type="button" onClick={openCreate}>
+          <Button type="button" variant="primary" onClick={openCreate}>
             {t('action.add_announcement')}
           </Button>
         )}
@@ -169,10 +169,10 @@ export function AnnouncementsPanel({ onAddPrompt, reloadToken = 0 }: Props) {
       ) : (
         <Table
           columns={[
-            { key: 'name', header: 'Name' },
-            { key: 'prompt', header: 'Prompt' },
-            { key: 'dest', header: 'Then' },
-            { key: 'flags', header: 'Options' },
+            { key: 'name', header: t('label.name') },
+            { key: 'prompt', header: t('label.prompt') },
+            { key: 'dest', header: t('header.then') },
+            { key: 'flags', header: t('header.options') },
             { key: 'actions', header: '' },
           ]}
           rows={rows.map((r) => ({
@@ -180,24 +180,24 @@ export function AnnouncementsPanel({ onAddPrompt, reloadToken = 0 }: Props) {
             name: (
               <>
                 <CellTitle>{r.name}</CellTitle>
-                {!r.enabled ? <CellSub>Disabled</CellSub> : null}
+                {!r.enabled ? <CellSub>{t('badge.disabled')}</CellSub> : null}
               </>
             ),
             prompt: r.prompt_name ?? r.prompt_id,
             dest: r.destination_label ?? r.destination_type,
             flags: (
               <span className="ann-flags">
-                {r.allow_skip ? <Badge>Skip</Badge> : null}
-                {r.return_to_ivr ? <Badge>Return IVR</Badge> : null}
-                {r.no_answer ? <Badge>No answer</Badge> : null}
+                {r.allow_skip ? <Badge>{t('text.skip')}</Badge> : null}
+                {r.return_to_ivr ? <Badge>{t('text.return_ivr')}</Badge> : null}
+                {r.no_answer ? <Badge>{t('text.no_answer')}</Badge> : null}
               </span>
             ),
             actions: (
               <div className="ax-row-actions">
                 <Button type="button" variant="ghost" onClick={() => openEdit(r)}>
-                  Edit
+                  {t('action.edit')}
                 </Button>
-                <Button type="button" variant="ghost" onClick={() => setConfirmDelete(r)}>
+                <Button type="button" variant="danger" onClick={() => setConfirmDelete(r)}>
                   {t('action.delete')}
                 </Button>
               </div>
@@ -261,9 +261,9 @@ export function AnnouncementsPanel({ onAddPrompt, reloadToken = 0 }: Props) {
             </Fields>
             <div className="ax-form-foot">
               <Button type="button" variant="ghost" onClick={() => setEdit(undefined)}>
-                Cancel
+                {t('action.cancel')}
               </Button>
-              <Button type="submit">{t('action.save_announcement')}</Button>
+              <Button variant="primary" type="submit">{t('action.save_announcement')}</Button>
             </div>
           </form>
         </Modal>

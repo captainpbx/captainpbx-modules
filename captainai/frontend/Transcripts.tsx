@@ -40,7 +40,7 @@ export function useTranscriptRow(): (x: Transcript) => CallRow {
     text: x.error ? `${t('transcripts.why')} ${x.error}` : x.text || t('empty.transcript'),
     badges: (
       <>
-        <Badge tone="muted">{t(`kind.${x.kind}`)}</Badge>
+        <Badge>{t(`kind.${x.kind}`)}</Badge>
         {x.status === 'failed' || x.status === 'capped' ? <Badge tone="warn">{t(`transcripts.${x.status}`)}</Badge> : <MoodBadge mood={x.mood} />}
       </>
     ),

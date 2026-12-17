@@ -4,11 +4,6 @@
   margin: 0 0 0.85rem;
 }
 
-.prompts-audio {
-  max-width: 14rem;
-  height: 2rem;
-}
-
 .prompts-muted {
   color: var(--captain-color-muted);
   font-size: var(--captain-text-sm);

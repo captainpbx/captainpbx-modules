@@ -160,7 +160,7 @@ export function AgentsPanel({ onCalls }: { onCalls: (agent: string) => void }) {
                     <Button variant="ghost" viewOk onClick={() => onCalls(a.id ?? '')}>
                       {t('agent.see_calls')}
                     </Button>
-                    <Button variant="ghost" onClick={() => setDeleting(a)}>
+                    <Button variant="danger" onClick={() => setDeleting(a)}>
                       {t('agent.delete')}
                     </Button>
                   </footer>

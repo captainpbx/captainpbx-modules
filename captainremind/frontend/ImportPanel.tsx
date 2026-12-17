@@ -195,7 +195,7 @@ export function ImportPanel({ options, types, onImported }: { options: Options; 
             <Button type="button" variant="secondary" busy={busy === 'check'} disabled={missing.length > 0 || !options.can.write} onClick={() => void run(true)}>
               {t('import.check')}
             </Button>
-            <Button type="button" busy={busy === 'import'} disabled={missing.length > 0 || !options.can.write} onClick={() => void run(false)}>
+            <Button variant="primary" type="button" busy={busy === 'import'} disabled={missing.length > 0 || !options.can.write} onClick={() => void run(false)}>
               {t('import.run', { rows: rows.length })}
             </Button>
           </div>

@@ -17,6 +17,8 @@
 .cx-card.is-on strong::after { content: ' ✓'; }
 .cx-chips { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; }
 .cx-url { word-break: break-all; font-size: 0.85em; }
+.ax-table .cx-url { display: block; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-bar { display: flex; justify-content: flex-end; margin-bottom: var(--captain-space-3); }
 .cx-disclose { background: none; border: 0; padding: 0.25rem 0; color: var(--captain-color-accent); cursor: pointer; text-align: left; }
 .cx-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.75rem; }
 .cx-checks fieldset { border: 1px solid var(--captain-color-line); border-radius: var(--captain-radius-md); padding: 0.5rem 0.75rem; margin: 0; }

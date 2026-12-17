@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '@captaincore/i18n';
-import { Alert, Button, EmptyState, Page, Pagination, Panel, Spinner, Table, Tabs, useToast } from '@captaincore/ui';
+import { Alert, Badge, Button, EmptyState, FilterBar, FilterSelect, Metric, Page, Pagination, Panel, SearchBox, Spinner, Table, Tabs, useToast } from '@captaincore/ui';
 import { ImportPanel } from './ImportPanel';
 import { OutcomeButtons, ReminderDetail, StatusChip, TypeLabel } from './ReminderDetail';
 import { ReminderForm } from './ReminderForm';
@@ -132,7 +132,7 @@ export function CaptainRemindPage() {
         </Button>
       ) : null}
       {options.can.write && !noTypes ? (
-        <Button type="button" onClick={() => setForm({ reminder: null })}>
+        <Button variant="primary" type="button" onClick={() => setForm({ reminder: null })}>
           {t('action.add_reminder')}
         </Button>
       ) : null}
@@ -180,7 +180,7 @@ export function CaptainRemindPage() {
             title={t('empty.no_types')}
             action={
               options.can.admin ? (
-                <Button type="button" onClick={() => setWizard(true)}>
+                <Button variant="primary" type="button" onClick={() => setWizard(true)}>
                   {t('action.new_type')}
                 </Button>
               ) : undefined
@@ -192,16 +192,12 @@ export function CaptainRemindPage() {
           <Spinner block />
         ) : (
           <div>
-            <div className="rm-tiles">
+            <div className="ax-metrics">
               {(['due_today', 'confirmed_today', 'attention', 'outcome_needed', 'calls_today', 'queued'] as const).map((k) => (
-                <div key={k} className={`rm-tile${(k === 'attention' || k === 'outcome_needed') && overview.counters[k] > 0 ? ' rm-tile--warn' : ''}`}>
-                  <span className="rm-tile__label">{t(`counter.${k}`)}</span>
-                  <span className="rm-tile__value">{overview.counters[k]}</span>
-                  <span className="rm-tile__sub">{t(`counter.${k}.help`)}</span>
-                </div>
+                <Metric key={k} label={t(`counter.${k}`)} help={t(`counter.${k}.help`)} value={overview.counters[k]} tone={(k === 'attention' || k === 'outcome_needed') && overview.counters[k] > 0 ? 'warning' : 'neutral'} />
               ))}
             </div>
-            <div className="rm-grid-2">
+            <div className="rm-grid-2 rm-panel-gap">
               <Panel title={t('today.attention')}>
                 {overview.attention.length === 0 ? (
                   <p className="rm-muted">{t('today.attention_empty')}</p>
@@ -272,11 +268,11 @@ export function CaptainRemindPage() {
                   ]}
                   rows={overview.upcoming.map((r) => ({
                     key: r.id,
-                    when: fmtLocal(r.due_at, r.timezone || tz),
+                    when: <span className="rm-when">{fmtLocal(r.due_at, r.timezone || tz)}</span>,
                     who: (
-                      <Button type="button" variant="ghost" viewOk onClick={() => setDetail(r.id)}>
-                        {r.contact_name}
-                      </Button>
+                      <button type="button" className="ax-linkbtn ax-view-ok" onClick={() => setDetail(r.id)}>
+                      {r.contact_name}
+                    </button>
                     ),
                     type: <TypeLabel r={r} />,
                     status: <StatusChip r={r} />,
@@ -293,7 +289,7 @@ export function CaptainRemindPage() {
                   ]}
                   rows={overview.next_calls.map((c, i) => ({
                     key: `${c.reminder_id}-${i}`,
-                    at: fmtLocal(c.at, tz),
+                    at: <span className="rm-when">{fmtLocal(c.at, tz)}</span>,
                     who: c.contact_name,
                     type: c.type_name,
                   }))}
@@ -306,51 +302,41 @@ export function CaptainRemindPage() {
 
       {tab === 'reminders' ? (
         <div>
-          <div className="rm-toolbar">
-            <label className="rm-toolbar__grow">
-              {t('filter.search')}
-              <input value={filters.q} placeholder={t('filter.search_hint')} onChange={(e) => setFilters({ ...filters, q: e.target.value, page: 1 })} />
-            </label>
-            <label>
-              {t('filter.type')}
-              <select value={filters.type_id} onChange={(e) => setFilters({ ...filters, type_id: e.target.value, page: 1 })}>
-                <option value="">{t('filter.all')}</option>
-                {types.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('filter.status')}
-              <select value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}>
-                <option value="">{t('filter.all')}</option>
-                {['cancelled', 'change_requested', 'needs_help', 'unreachable', 'opted_out', 'check_number'].map((a) => (
-                  <option key={a} value={`attention:${a}`}>
-                    {t(`attention.${a}`)}
-                  </option>
-                ))}
-                <option value="response:confirmed">{t('result.confirmed')}</option>
-                <option value="response:no_response">{t('result.no_response')}</option>
-              </select>
-            </label>
-            <label>
-              {t('filter.from')}
+          <FilterBar>
+            <SearchBox label={t('filter.search')} placeholder={t('filter.search_hint')} value={filters.q} onSearch={(q) => setFilters({ ...filters, q, page: 1 })} />
+            <FilterSelect
+              label={t('filter.type')}
+              value={filters.type_id}
+              onChange={(type_id) => setFilters({ ...filters, type_id, page: 1 })}
+              options={[{ value: '', label: t('filter.all') }, ...types.map((x) => ({ value: x.id, label: x.name }))]}
+            />
+            <FilterSelect
+              label={t('filter.status')}
+              value={filters.status}
+              onChange={(status) => setFilters({ ...filters, status, page: 1 })}
+              options={[
+                { value: '', label: t('filter.all') },
+                ...['cancelled', 'change_requested', 'needs_help', 'unreachable', 'opted_out', 'check_number'].map((a) => ({ value: `attention:${a}`, label: t(`attention.${a}`) })),
+                { value: 'response:confirmed', label: t('result.confirmed') },
+                { value: 'response:no_response', label: t('result.no_response') },
+              ]}
+            />
+            <label className="ax-filterselect">
+              <span>{t('filter.from')}:</span>
               <input type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value, page: 1 })} />
             </label>
-            <label>
-              {t('filter.to')}
+            <label className="ax-filterselect">
+              <span>{t('filter.to')}:</span>
               <input type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value, page: 1 })} />
             </label>
-          </div>
+          </FilterBar>
           {!list ? (
             <Spinner block />
           ) : (
             <>
               <Table
                 empty={list.items.length > 0 ? undefined : (
-                  <EmptyState title={t('empty.no_reminders')} action={options.can.write && !noTypes ? <Button type="button" onClick={() => setForm({ reminder: null })}>{t('action.add_reminder')}</Button> : undefined}>
+                  <EmptyState title={t('empty.no_reminders')} action={options.can.write && !noTypes ? <Button variant="primary" type="button" onClick={() => setForm({ reminder: null })}>{t('action.add_reminder')}</Button> : undefined}>
                     {t('empty.no_reminders_hint')}
                   </EmptyState>
                 )}
@@ -366,9 +352,9 @@ export function CaptainRemindPage() {
                   key: r.id,
                   due: fmtLocal(r.due_at, r.timezone || tz),
                   who: (
-                    <Button type="button" variant="ghost" viewOk onClick={() => setDetail(r.id)}>
+                    <button type="button" className="ax-linkbtn ax-view-ok" onClick={() => setDetail(r.id)}>
                       {r.contact_name}
-                    </Button>
+                    </button>
                   ),
                   type: <TypeLabel r={r} />,
                   status: <StatusChip r={r} />,
@@ -388,7 +374,7 @@ export function CaptainRemindPage() {
             title={t('empty.no_types')}
             action={
               options.can.admin ? (
-                <Button type="button" onClick={() => setWizard(true)}>
+                <Button variant="primary" type="button" onClick={() => setWizard(true)}>
                   {t('action.new_type')}
                 </Button>
               ) : undefined
@@ -401,7 +387,7 @@ export function CaptainRemindPage() {
             {types.map((x) => (
               <div key={x.id} className="rm-template">
                 <span className="rm-inline">
-                  <span className={`rm-chip ${x.paused ? 'rm-chip--warn' : 'rm-chip--ok'}`}>{x.paused ? t('state.testing') : t('state.live')}</span>
+                  <Badge tone={x.paused ? 'warn' : 'ok'}>{x.paused ? t('state.testing') : t('state.live')}</Badge>
                   <span className="rm-template__industry">{x.industry ? t(`industry.${x.industry}`) : t(`category.${x.category}`)}</span>
                 </span>
                 <strong>{x.name}</strong>

@@ -10,53 +10,6 @@
 }
 
 /* Counter tiles (Today) and KPI tiles (Analytics) */
-.rm-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.rm-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--captain-color-line);
-  border-radius: var(--captain-radius-md);
-  background: var(--captain-color-surface);
-  text-align: left;
-  color: inherit;
-  font: inherit;
-}
-
-button.rm-tile {
-  cursor: pointer;
-}
-
-button.rm-tile:hover {
-  border-color: var(--captain-color-accent);
-}
-
-.rm-tile__label {
-  font-size: var(--captain-text-xs);
-  color: var(--captain-color-muted);
-}
-
-.rm-tile__value {
-  font-size: 1.6rem;
-  font-weight: 600;
-  line-height: 1.1;
-}
-
-.rm-tile__sub {
-  font-size: var(--captain-text-xs);
-  color: var(--captain-color-muted);
-}
-
-.rm-tile--warn .rm-tile__value {
-  color: var(--captain-color-warning);
-}
 
 .rm-grid-2 {
   display: grid;
@@ -128,59 +81,7 @@ button.rm-tile:hover {
   white-space: nowrap;
 }
 
-.rm-chip--ok {
-  background: color-mix(in srgb, var(--captain-color-success) 18%, transparent);
-}
-
-.rm-chip--warn {
-  background: color-mix(in srgb, var(--captain-color-warning) 22%, transparent);
-}
-
-.rm-chip--bad {
-  background: color-mix(in srgb, var(--captain-color-danger) 18%, transparent);
-}
-
-.rm-chip--accent {
-  background: var(--captain-color-accent-fill);
-}
-
-.rm-dot {
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  background: var(--captain-color-accent);
-  flex: none;
-}
-
 /* Toolbar of filters */
-.rm-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.6rem 0.8rem;
-  margin-bottom: 0.9rem;
-}
-
-.rm-toolbar label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: var(--captain-text-xs);
-  color: var(--captain-color-muted);
-}
-
-.rm-toolbar input,
-.rm-toolbar select {
-  min-width: 9rem;
-}
-
-.rm-toolbar__grow {
-  flex: 1 1 14rem;
-}
-
-.rm-toolbar__grow input {
-  width: 100%;
-}
 
 /* Template picker */
 .rm-industries {
@@ -536,4 +437,8 @@ button.rm-tile:hover {
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.rm-when {
+  white-space: nowrap;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useT } from '@captaincore/i18n';
 import { api } from '@captaincore/api';
-import { askFirst, Alert, Badge, Button, CellSub, CellTitle, EmptyState, Field, Fields, Modal, Page, Table, Toggle, useToast, usePageLoading } from '@captaincore/ui';
+import { askFirst, Alert, Badge, Button, CellTitle, EmptyState, Field, Fields, Modal, Page, Table, Toggle, useToast, usePageLoading } from '@captaincore/ui';
 import './paging.css';
 
 export const routePath = '/paging';
@@ -132,6 +133,7 @@ function MemberPicker({
   memberIds: string[];
   onChange: (ids: string[]) => void;
 }) {
+  const t = useT('paging');
   const [query, setQuery] = useState('');
   const byId = useMemo(() => new Map(extensions.map((e) => [e.id, e])), [extensions]);
   const selectedSet = useMemo(() => new Set(memberIds), [memberIds]);
@@ -148,7 +150,7 @@ function MemberPicker({
     <div className="pg-picker">
       <div className="pg-picker-pane">
         <div className="pg-picker-head">
-          <span>Available</span>
+          <span>{t('text.available')}</span>
           <span className="pg-picker-count">{extensions.length - memberIds.length}</span>
         </div>
         <input
@@ -156,12 +158,12 @@ function MemberPicker({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search number or name"
-          aria-label="Search extensions"
+          placeholder={t('placeholder.search_number_or_name')}
+          aria-label={t('aria_label.search_extensions')}
         />
         <ul className="pg-picker-list">
           {available.length === 0 ? (
-            <li className="pg-picker-empty">{query.trim() ? 'No matches.' : 'All extensions are selected.'}</li>
+            <li className="pg-picker-empty">{query.trim() ? t('text.no_matches') : t('text.all_extensions_are_selected')}</li>
           ) : (
             available.map((ext) => (
               <li key={ext.id}>
@@ -170,7 +172,7 @@ function MemberPicker({
                     <strong>{ext.number}</strong>
                     <span>{ext.display_name}</span>
                   </span>
-                  <span className="pg-picker-action">Add</span>
+                  <span className="pg-picker-action">{t('text.add')}</span>
                 </button>
               </li>
             ))
@@ -179,24 +181,24 @@ function MemberPicker({
       </div>
       <div className="pg-picker-pane">
         <div className="pg-picker-head">
-          <span>Members</span>
+          <span>{t('text.members')}</span>
           <span className="pg-picker-count">{memberIds.length}</span>
         </div>
         <ul className="pg-picker-list pg-picker-selected">
           {memberIds.length === 0 ? (
-            <li className="pg-picker-empty">Add extensions from the left.</li>
+            <li className="pg-picker-empty">{t('text.add_extensions_from_the_left')}</li>
           ) : (
             memberIds.map((id, idx) => {
               const ext = byId.get(id);
               return (
                 <li key={id} className="is-on">
-                  <Badge tone="muted">{idx + 1}</Badge>
+                  <Badge>{idx + 1}</Badge>
                   <span className="pg-picker-ext">
                     <strong>{ext?.number ?? '—'}</strong>
                     <span>{ext?.display_name ?? id}</span>
                   </span>
                   <span className="pg-member-order">
-                    <button type="button" onClick={() => onChange(memberIds.filter((x) => x !== id))} aria-label="Remove">
+                    <button type="button" onClick={() => onChange(memberIds.filter((x) => x !== id))} aria-label={t('aria_label.remove')}>
                       ×
                     </button>
                   </span>
@@ -211,6 +213,7 @@ function MemberPicker({
 }
 
 export function PagingPage() {
+  const t = useT('paging');
   const toast = useToast();
   const [rows, setRows] = useState<Group[]>([]);
   const [extensions, setExtensions] = useState<ExtOpt[]>([]);
@@ -269,7 +272,7 @@ export function PagingPage() {
       if (!res.ok) {
         throw new Error(String(res.data.error ?? res.data.message ?? 'save_failed'));
       }
-      toast.push(edit ? 'Page group updated' : 'Page group created');
+      toast.push(edit ? t('msg.page_group_updated') : t('msg.page_group_created'));
       setEdit(undefined);
       await reload();
     } catch (err) {
@@ -278,13 +281,13 @@ export function PagingPage() {
   }
 
   async function remove(row: Group): Promise<void> {
-    if (!(await askFirst(`Delete “${row.name}”?`))) return;
+    if (!(await askFirst(t('msg.delete', { name: String(row.name) })))) return;
     const res = await api('DELETE', `/api/v1/paging/${row.id}`);
     if (!res.ok) {
       setError(String(res.data.error ?? 'delete_failed'));
       return;
     }
-    toast.success('Page group deleted');
+    toast.success(t('msg.page_group_deleted'));
     await reload();
   }
 
@@ -292,24 +295,26 @@ export function PagingPage() {
   const alertOptions = alertTokens.length > 0 ? alertTokens : ALERT_FALLBACK;
 
   return (
-    <Page title="Paging" lede="Broadcast your voice to auto-answer speakers. Intercom a single extension with *80 plus the number." loading={loading}>
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      <div className="pg-toolbar">
-        <Button type="button" onClick={openCreate} disabled={extensions.length === 0}>
-          Add page group
+    <Page title={t('page.title')} lede={t('lede.broadcast_your_voice_to_auto_answer_speakers')} loading={loading}
+      actions={
+        <Button variant="primary" onClick={openCreate} disabled={extensions.length === 0}>
+          {t('text.add_page_group')}
         </Button>
-      </div>
+      }
+    >
+      {error ? <Alert tone="danger">{error}</Alert> : null}
       {extensions.length === 0 ? (
-        <EmptyState title="Need an extension" body="Page groups need at least one extension in this tenant." />
+        <EmptyState title={t('title.need_an_extension')} body={t('body.page_groups_need_at_least_one_extension_in_t')} />
       ) : rows.length === 0 ? (
-        <EmptyState title="No page groups" body="Create a group number and dial it from an idle phone. Do not transfer a live caller here." />
+        <EmptyState title={t('title.no_page_groups')} body={t('body.create_a_group_number_and_dial_it_from_an_id')} />
       ) : (
         <Table
           columns={[
-            { key: 'name', header: 'Name' },
-            { key: 'ext', header: 'Number' },
-            { key: 'mode', header: 'Mode' },
-            { key: 'members', header: 'Members' },
+            { key: 'name', header: t('header.name') },
+            { key: 'ext', header: t('header.number') },
+            { key: 'mode', header: t('header.mode') },
+            { key: 'members', header: t('text.members') },
+            { key: 'state', header: t('header.status') },
             { key: 'actions', header: '' },
           ]}
           rows={rows.map((r) => ({
@@ -317,19 +322,20 @@ export function PagingPage() {
             name: (
               <>
                 <CellTitle>{r.name}</CellTitle>
-                {!r.enabled ? <CellSub>Disabled</CellSub> : null}
+                
               </>
             ),
             ext: r.extension,
             mode: r.duplex ? 'Talkback' : 'Announce',
             members: (r.members ?? []).map((m) => m.number).join(', ') || '—',
+            state: <Badge tone={r.enabled ? 'ok' : 'muted'}>{r.enabled ? t('text.on') : t('text.off')}</Badge>,
             actions: (
               <div className="ax-row-actions">
                 <Button type="button" variant="ghost" onClick={() => openEdit(r)}>
-                  Edit
+                  {t('text.edit')}
                 </Button>
-                <Button type="button" variant="ghost" onClick={() => void remove(r)}>
-                  Delete
+                <Button type="button" variant="danger" onClick={() => void remove(r)}>
+                  {t('text.delete')}
                 </Button>
               </div>
             ),
@@ -338,16 +344,16 @@ export function PagingPage() {
       )}
 
       {edit !== undefined ? (
-        <Modal title={edit ? 'Edit page group' : 'Add page group'} size="lg" onClose={() => setEdit(undefined)}>
+        <Modal title={edit ? t('title.edit_page_group') : t('text.add_page_group')} size="lg" onClose={() => setEdit(undefined)}>
           <form onSubmit={(e) => void save(e)} className="pg-form">
-            <p className="pg-hint">
-              Dial this number from an idle phone. Do not transfer a live caller onto speakers unless you explicitly allow transfers below. Program phone keys as dial, not blind-transfer. Phones must allow intercom or auto-answer in their own settings — the page INVITE already includes the usual auto-answer SIP headers.
+            <p className="ax-muted">
+              {t('text.dial_this_number_from_an_idle_phone_do_not_t')}
             </p>
             <Fields>
-              <Field name="name" label="Name" help="Internal label shown in the list and in destination pickers. Callers dial the group number, not this name.">
+              <Field name="name" label={t('header.name')} help={t('help.internal_label_shown_in_the_list_and_in_dest')}>
                 <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
               </Field>
-              <Field name="extension" label="Group number" help="Digits staff dial from an idle phone to start this page (2–8 digits). Must not collide with an extension, parking slot, or ring group. After you save, run Sync & Apply before the number works.">
+              <Field name="extension" label={t('label.group_number')} help={t('help.digits_staff_dial_from_an_idle_phone_to_star')}>
                 <input
                   value={form.extension}
                   onChange={(e) => setForm({ ...form, extension: e.target.value })}
@@ -358,12 +364,12 @@ export function PagingPage() {
               </Field>
               <Field
                 name="busy_mode"
-                label="Busy members"
-                help="What to do when a member is already on a call. Skip is the usual choice. Force barges only if the phone supports auto-answer while busy."
+                label={t('label.busy_members')}
+                help={t('help.what_to_do_when_a_member_is_already_on_a_cal')}
               >
                 <OptionCards
                   name="pg-busy"
-                  label="Busy members"
+                  label={t('label.busy_members')}
                   options={busyOptions}
                   value={form.busy_mode}
                   onChange={(busy_mode) => setForm({ ...form, busy_mode })}
@@ -371,14 +377,14 @@ export function PagingPage() {
               </Field>
               <Field
                 name="alert_info"
-                label="Preferred auto-answer token"
-                help="Which Alert-Info token to send first. Every page also sends Ring Answer, Intercom, ring-answer, the standard URI form, Call-Info answer-after=0, and Answer-Mode Auto. The phone must still allow intercom or auto-answer in its own settings."
+                label={t('label.preferred_auto_answer_token')}
+                help={t('help.which_alert_info_token_to_send_first_every_p')}
               >
                 <div className="pg-alert-token">
                   <OptionCards
                     name="pg-alert"
-                    label="Preferred auto-answer token"
-                    options={[...alertOptions, { id: ALERT_CUSTOM, label: 'Custom', help: ALERT_CUSTOM_HELP }]}
+                    label={t('label.preferred_auto_answer_token')}
+                    options={[...alertOptions, { id: ALERT_CUSTOM, label: t('label.custom'), help: ALERT_CUSTOM_HELP }]}
                     value={alertOptions.some((s) => s.id === form.alert_info) ? form.alert_info : ALERT_CUSTOM}
                     onChange={(id) => setForm({ ...form, alert_info: id === ALERT_CUSTOM ? '' : id })}
                   />
@@ -387,57 +393,36 @@ export function PagingPage() {
                       value={form.alert_info}
                       onChange={(e) => setForm({ ...form, alert_info: e.target.value })}
                       placeholder="info=alert-autoanswer"
-                      aria-label="Custom Alert-Info token"
+                      aria-label={t('aria_label.custom_alert_info_token')}
                     />
                   ) : null}
                 </div>
               </Field>
               <Field
                 name="duplex"
-                label="Talkback"
-                help="Off (announce): listeners are muted so only you are heard — use for overhead speakers. On (talkback): listeners can speak back — use for a quick meeting. Same group number either way."
+                label={t('label.talkback')}
+                help={t('help.off_announce_listeners_are_muted_so_only_you')}
               >
-                <div className="pg-toggle-block">
-                  <Toggle checked={form.duplex} onChange={(v) => setForm({ ...form, duplex: v })} />
-                  <p className="pg-choice-help">
-                    {form.duplex
-                      ? 'On — listeners can speak back (meeting / talkback).'
-                      : 'Off — listeners are muted (overhead announce).'}
-                  </p>
-                </div>
+                <Toggle checked={form.duplex} onChange={(v) => setForm({ ...form, duplex: v })} />
               </Field>
               <Field
                 name="allow_transfer_in"
-                label="Allow transferred callers"
-                help="Off (recommended): a live caller transferred onto this group hears an error and is not put on speakers. On: a transferred caller is paged out. Program phone keys as Dial, not Blind Transfer."
+                label={t('label.allow_transferred_callers')}
+                help={t('help.off_recommended_a_live_caller_transferred_on')}
               >
-                <div className="pg-toggle-block">
-                  <Toggle checked={form.allow_transfer_in} onChange={(v) => setForm({ ...form, allow_transfer_in: v })} />
-                  <p className="pg-choice-help">
-                    {form.allow_transfer_in
-                      ? 'On — a transferred caller is paged out over the speakers.'
-                      : 'Off — a transferred caller hears an error and is not put on speakers (recommended).'}
-                  </p>
-                </div>
+                <Toggle checked={form.allow_transfer_in} onChange={(v) => setForm({ ...form, allow_transfer_in: v })} />
               </Field>
               <Field
                 name="enabled"
-                label="Enabled"
-                help="On: the group number is dialable after Sync & Apply. Off: the group stays in the list but cannot be dialed until you turn it on and apply again."
+                label={t('label.enabled')}
+                help={t('help.on_the_group_number_is_dialable_after_sync_a')}
               >
-                <div className="pg-toggle-block">
-                  <Toggle checked={form.enabled} onChange={(v) => setForm({ ...form, enabled: v })} />
-                  <p className="pg-choice-help">
-                    {form.enabled
-                      ? 'On — staff can dial this group after Sync & Apply.'
-                      : 'Off — the group stays in the list but is not dialable until you enable it and apply.'}
-                  </p>
-                </div>
+                <Toggle checked={form.enabled} onChange={(v) => setForm({ ...form, enabled: v })} />
               </Field>
               <Field
                 name="members"
-                label="Members"
-                help="Every extension that should auto-answer this page, including SIP paging speakers (they are just extensions). An extension can belong to more than one group. Order does not change who hears the page."
+                label={t('text.members')}
+                help={t('help.every_extension_that_should_auto_answer_this')}
               >
                 <MemberPicker
                   extensions={extensions}
@@ -448,10 +433,10 @@ export function PagingPage() {
             </Fields>
             <div className="ax-form-foot">
               <Button type="button" variant="ghost" onClick={() => setEdit(undefined)}>
-                Cancel
+                {t('text.cancel')}
               </Button>
-              <Button type="submit" disabled={form.member_ids.length === 0}>
-                Save
+              <Button type="submit" variant="primary" disabled={form.member_ids.length === 0}>
+                {t('text.save')}
               </Button>
             </div>
           </form>

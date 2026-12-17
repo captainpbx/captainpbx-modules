@@ -818,7 +818,7 @@ export function OnboardingPage({ onContinue }: Props) {
     const res = await api('POST', '/api/v1/onboarding/restart', {});
     setBusy(false);
     if (!res.ok) {
-      setError(typeof res.data.message === 'string' ? res.data.message : 'Restart failed');
+      setError(typeof res.data.message === 'string' ? res.data.message : t('msg.restart_failed'));
       return;
     }
     const next = res.data.onboarding as OnboardingStatus;
@@ -838,7 +838,7 @@ export function OnboardingPage({ onContinue }: Props) {
         <header className="onboarding-brand">
           <img src="/brand/logo-mark.png" alt="" className="onboarding-mark" />
           <div className="onboarding-brand-text">
-            <strong>CaptainPBX</strong>
+            <strong>{t('text.captainpbx')}</strong>
             <span>{t('page.brand_tag')}</span>
           </div>
         </header>
@@ -1044,7 +1044,7 @@ export function OnboardingPage({ onContinue }: Props) {
                         <code>{entry}</code>
                         <button
                           type="button"
-                          aria-label={`Remove ${entry}`}
+                          aria-label={t('aria_label.remove', { entry: String(entry) })}
                           onClick={() => removeAllowEntry(entry)}
                           disabled={busy}
                         >
@@ -1086,7 +1086,7 @@ export function OnboardingPage({ onContinue }: Props) {
                       {selectedRows.map((c) => (
                         <span key={c.code} className="onboarding-chip">
                           {c.label}
-                          <button type="button" aria-label={`Remove ${c.code}`} onClick={() => toggleCountry(c.code)}>
+                          <button type="button" aria-label={t('aria_label.remove_2', { code: String(c.code) })} onClick={() => toggleCountry(c.code)}>
                             ×
                           </button>
                         </span>

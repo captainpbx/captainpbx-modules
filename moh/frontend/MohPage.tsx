@@ -105,7 +105,7 @@ export function MohPage() {
       const url = edit ? `/api/v1/moh/classes/${edit.id}` : '/api/v1/moh/classes';
       const body = await postMultipart(url, fd, setProgress);
       const saved = body.class as MohClass | undefined;
-      toast.success(edit ? 'Music on Hold saved' : 'Music on Hold class created');
+      toast.success(edit ? t('msg.music_on_hold_saved') : t('msg.music_on_hold_class_created'));
       const list = await reload();
       if (saved?.id) {
         const fresh = list.find((c) => c.id === saved.id);
@@ -125,7 +125,7 @@ export function MohPage() {
 
   async function removeFile(fileId: string, filename: string): Promise<void> {
     if (!edit) return;
-    if (!(await askFirst(`Remove “${filename}” from this class?`, { label: 'Remove' }))) return;
+    if (!(await askFirst(t('msg.remove_from_this_class', { filename: String(filename) }), { label: t('label.remove') }))) return;
     const res = await api('DELETE', `/api/v1/moh/classes/${edit.id}/files/${fileId}`);
     if (!res.ok) throw new Error(String(res.data.error ?? 'delete_failed'));
     toast.success(t('toast.track_removed'));
@@ -135,7 +135,7 @@ export function MohPage() {
   }
 
   async function remove(row: MohClass): Promise<void> {
-    if (!(await askFirst(`Delete MOH class “${row.name}”?`))) return;
+    if (!(await askFirst(t('msg.delete_moh_class', { name: String(row.name) })))) return;
     const res = await api('DELETE', `/api/v1/moh/classes/${row.id}`);
     if (!res.ok) {
       setError(String(res.data.error ?? 'delete_failed'));
@@ -151,18 +151,20 @@ export function MohPage() {
       title={t('page.title')}
       lede={t('page.lede')}
       loading={loading}
+      actions={
+        <Button variant="primary" onClick={openCreate}>
+          {t('action.add_class')}
+        </Button>
+      }
     >
       {error && edit === undefined ? <Alert tone="danger">{error}</Alert> : null}
-      <div className="moh-toolbar">
-        <Button type="button" onClick={openCreate}>{t('action.add_class')}</Button>
-      </div>
       {classes.length === 0 ? (
-        <EmptyState title={t('page.title_2')} body="Create a class and add hold tracks in the same editor." />
+        <EmptyState title={t('page.title_2')} body={t('body.create_a_class_and_add_hold_tracks_in_the_same_e')} />
       ) : (
         <Table
           columns={[
-            { key: 'name', header: 'Class' },
-            { key: 'files', header: 'Audio' },
+            { key: 'name', header: t('header.class') },
+            { key: 'files', header: t('header.audio') },
             { key: 'flags', header: '' },
             { key: 'actions', header: '' },
           ]}
@@ -176,26 +178,26 @@ export function MohPage() {
             ),
             files:
               c.files.length === 0 ? (
-                <span className="moh-muted">No tracks yet</span>
+                <span className="moh-muted">{t('text.no_tracks_yet')}</span>
               ) : (
                 <span>
-                  {c.files.length} track{c.files.length === 1 ? '' : 's'}
-                  {c.sort === 'random' ? ' · shuffle' : ''}
+                  {t(c.files.length === 1 ? 'tracks.one' : 'tracks.many', { count: String(c.files.length) })}
+                  {c.sort === 'random' ? <CellSub>{t('tracks.shuffle')}</CellSub> : null}
                 </span>
               ),
             flags: (
               <span className="moh-flags">
-                {c.is_default ? <Badge>Default</Badge> : null}
-                {!c.enabled ? <Badge>Off</Badge> : null}
+                {c.is_default ? <Badge>{t('text.default')}</Badge> : null}
+                {!c.enabled ? <Badge tone="muted">{t('text.off')}</Badge> : null}
               </span>
             ),
             actions: (
               <div className="ax-row-actions">
                 <Button type="button" variant="ghost" onClick={() => openEdit(c)}>
-                  Edit
+                  {t('text.edit')}
                 </Button>
-                <Button type="button" variant="ghost" onClick={() => void remove(c)}>
-                  Delete
+                <Button type="button" variant="danger" onClick={() => void remove(c)}>
+                  {t('text.delete')}
                 </Button>
               </div>
             ),
@@ -206,8 +208,8 @@ export function MohPage() {
       {edit !== undefined ? (
         <Modal
           size="lg"
-          title={edit ? `Edit — ${edit.name}` : 'Add Music on Hold class'}
-          hint="Class settings and audio in one step. Upload or record a track, then Save."
+          title={edit ? t('title.edit', { name: String(edit.name) }) : t('title.add_music_on_hold_class')}
+          hint={t('hint.class_settings_and_audio_in_one_step_upload')}
           onClose={() => {
             if (!busy) setEdit(undefined);
           }}
@@ -215,7 +217,7 @@ export function MohPage() {
           <MediaAuthorStudio
             key={edit ? `${edit.id}-${edit.files.length}` : 'moh-new'}
             filename={`moh-${(form.class_key || form.name || 'track').replace(/[^a-zA-Z0-9._-]+/g, '_')}.wav`}
-            formatHelp="Recommended: PCM WAV, 8 kHz, mono, 16-bit. Keep each hold track under ~15 MB for P1."
+            formatHelp={t('formathelp.recommended_pcm_wav_8_khz_mono_16_bit_keep_e')}
             tracks={
               edit
                 ? edit.files.map((f) => ({
@@ -237,7 +239,7 @@ export function MohPage() {
             onShuffleChange={(on) => setForm({ ...form, sort: on ? 'random' : 'alpha' })}
             busy={busy}
             uploadProgress={progress}
-            saveLabel={edit ? 'Save' : 'Create'}
+            saveLabel={edit ? t('savelabel.save') : t('savelabel.create')}
             onCancel={() => setEdit(undefined)}
             onSave={saveAll}
             header={

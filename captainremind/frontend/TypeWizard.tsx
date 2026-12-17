@@ -85,7 +85,7 @@ export function TypeWizard({ options, onClose, onSaved }: Props) {
         </Button>
       ) : null}
       {step > 0 && step < 3 ? (
-        <Button type="button" disabled={!draft || draft.name.trim() === ''} onClick={() => setStep(step + 1)}>
+        <Button variant="primary" type="button" disabled={!draft || draft.name.trim() === ''} onClick={() => setStep(step + 1)}>
           {t('action.next')}
         </Button>
       ) : null}
@@ -94,7 +94,7 @@ export function TypeWizard({ options, onClose, onSaved }: Props) {
           <Button type="button" variant="secondary" busy={busy} onClick={() => void save('add')}>
             {t('action.save_and_add')}
           </Button>
-          <Button type="button" busy={busy} onClick={() => void save('done')}>
+          <Button variant="primary" type="button" busy={busy} onClick={() => void save('done')}>
             {t('action.save_and_test')}
           </Button>
         </>

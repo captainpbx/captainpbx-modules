@@ -213,7 +213,7 @@ export function CaptainAiPlatformPage() {
   }
 
   async function removeVendor(v: Vendor) {
-    if (!(await askFirst(t('confirm.remove_vendor', { label: v.label }), { label: 'Remove' }))) return;
+    if (!(await askFirst(t('confirm.remove_vendor', { label: v.label }), { label: t('action.remove') }))) return;
     const res = await api('DELETE', `/api/v1/captainai/platform/vendors/${v.id}`, {});
     if (!res.ok) {
       toast.error(t('toast.vendor_remove_failed'));
@@ -281,7 +281,7 @@ export function CaptainAiPlatformPage() {
                           ) : (
                             <Badge tone="muted">{t('badge.coming_soon')}</Badge>
                           )}
-                          {hasDefault ? <Badge tone="ok">{t('badge.default')}</Badge> : null}
+                          {hasDefault ? <Badge>{t('badge.default')}</Badge> : null}
                           {configured ? <Badge tone="muted">{t('badge.configured')}</Badge> : null}
                         </div>
                       </div>
@@ -322,7 +322,7 @@ export function CaptainAiPlatformPage() {
                           <Button variant="ghost" disabled={busy} title={t('help.vendor_test')} onClick={() => void testVendor(configured)}>
                             {t('action.test_key')}
                           </Button>
-                          <Button variant="ghost" onClick={() => void removeVendor(configured)}>
+                          <Button variant="danger" onClick={() => void removeVendor(configured)}>
                             {t('action.remove')}
                           </Button>
                         </div>

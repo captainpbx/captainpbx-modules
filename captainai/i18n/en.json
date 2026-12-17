@@ -951,5 +951,11 @@
   "help.filters.period": "Which calls to list. Pick Choose dates for days of your own.",
   "help.filters.from": "First day to show (UTC). Empty means from the beginning.",
   "help.filters.to": "Last day to show (UTC). Empty means until today.",
-  "rows.lasted": "Length {{time}}"
+  "rows.lasted": "Length {{time}}",
+  "aria_label.deepgram": "Deepgram",
+  "aria_label.elevenlabs": "ElevenLabs",
+  "aria_label.openai": "OpenAI",
+  "aria_label.google_speech": "Google Speech",
+  "aria_label.amazon_transcribe": "Amazon Transcribe",
+  "aria_label.ai_vendor": "AI vendor"
 }

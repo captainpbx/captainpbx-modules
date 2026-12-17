@@ -3,6 +3,7 @@ import { api, formatApiError, postMultipart } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import {
   Alert,
+  AudioPlayer,
   Badge,
   Button,
   CellSub,
@@ -125,7 +126,7 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
       if (result.file) fd.set('file', result.file);
       const url = edit ? `/api/v1/prompts/${edit.id}` : '/api/v1/prompts';
       const body = await postMultipart(url, fd, setProgress);
-      toast.success(edit ? 'Prompt updated' : 'Prompt created');
+      toast.success(edit ? t('toast.prompt_updated') : t('toast.prompt_created'));
       const saved = body.prompt;
       if (saved && typeof saved === 'object' && typeof (saved as Prompt).id === 'string') {
         const row = saved as Prompt;
@@ -193,7 +194,7 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
     <div className="sounds-panel">
       {error && edit === undefined ? <Alert tone="danger">{error}</Alert> : null}
       <div className="prompts-toolbar">
-        <Button type="button" onClick={openCreate}>
+        <Button type="button" variant="primary" onClick={openCreate}>
           {t('action.add_prompt')}
         </Button>
       </div>
@@ -202,9 +203,9 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
       ) : (
         <Table
           columns={[
-            { key: 'name', header: 'Name' },
-            { key: 'status', header: 'Status' },
-            { key: 'audio', header: 'Audio' },
+            { key: 'name', header: t('label.name') },
+            { key: 'status', header: t('header.status') },
+            { key: 'audio', header: t('header.audio') },
             { key: 'actions', header: '' },
           ]}
           rows={prompts.map((p) => ({
@@ -215,18 +216,18 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
                 {p.description ? <CellSub>{p.description}</CellSub> : null}
               </>
             ),
-            status: <Badge>{p.status}</Badge>,
+            status: <Badge tone={p.has_audio ? 'ok' : 'muted'}>{p.status}</Badge>,
             audio: p.has_audio ? (
-              <audio controls preload="none" src={p.stream_url} className="prompts-audio" />
+              <AudioPlayer src={p.stream_url} />
             ) : (
-              <span className="prompts-muted">No file</span>
+              <span className="prompts-muted">{t('text.no_file')}</span>
             ),
             actions: (
               <div className="ax-row-actions">
                 <Button type="button" variant="ghost" onClick={() => openEdit(p)}>
-                  Edit
+                  {t('action.edit')}
                 </Button>
-                <Button type="button" variant="ghost" onClick={() => setConfirmDelete(p)}>
+                <Button type="button" variant="danger" onClick={() => setConfirmDelete(p)}>
                   {t('action.delete')}
                 </Button>
               </div>
@@ -238,8 +239,8 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
       {edit !== undefined ? (
         <Modal
           size="lg"
-          title={edit ? 'Edit prompt' : 'Add prompt'}
-          hint="Upload WAV/MP3/WebM (converted on the appliance) or record in the browser, then Save."
+          title={edit ? t('title.edit_prompt') : t('action.add_prompt')}
+          hint={t('hint.upload_wav_mp3_webm_converted_on_the_applian')}
           onClose={() => {
             if (!busy) setEdit(undefined);
           }}
@@ -252,7 +253,7 @@ export function PromptsPanel({ openCreateToken = 0, onChanged }: Props) {
             existingLabel={edit ? edit.name : undefined}
             busy={busy}
             uploadProgress={progress}
-            saveLabel={edit ? 'Save prompt' : 'Create prompt'}
+            saveLabel={edit ? t('savelabel.save_prompt') : t('savelabel.create_prompt')}
             onCancel={() => setEdit(undefined)}
             onSave={saveMedia}
             speech={{

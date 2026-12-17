@@ -182,7 +182,7 @@ export function PortalBanner() {
           <span className="cc-inline">
             {i.my.alerted && !i.my.answer ? (
               <>
-                <Button type="button" busy={busy === i.id + 'r'} onClick={() => void act(i.id + 'r', `${base}/${i.id}/responses`, { kind: 'responding' })}>
+                <Button variant="primary" type="button" busy={busy === i.id + 'r'} onClick={() => void act(i.id + 'r', `${base}/${i.id}/responses`, { kind: 'responding' })}>
                   {t('action.responding')}
                 </Button>
                 <Button type="button" variant="secondary" busy={busy === i.id + 'c'} onClick={() => void act(i.id + 'c', `${base}/${i.id}/responses`, { kind: 'cannot' })}>

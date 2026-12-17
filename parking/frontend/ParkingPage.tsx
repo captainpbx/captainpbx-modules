@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useT } from '@captaincore/i18n';
 import { api } from '@captaincore/api';
-import { askFirst, Alert, Button, CellSub, CellTitle, DestinationPicker, EmptyState, Field, Fields, Modal, Page, Table, Toggle, useToast, useViewOnly, type DestinationValue, usePageLoading } from '@captaincore/ui';
+import { askFirst, Alert, Badge, Button, CellSub, CellTitle, DestinationPicker, EmptyState, Field, Fields, Modal, Page, Table, Toggle, useToast, useViewOnly, type DestinationValue, usePageLoading } from '@captaincore/ui';
 import { ParkedCallsPanel } from './ParkedCallsPanel';
 import { useParkedCalls } from './useParkedCalls';
 import './parking.css';
@@ -75,6 +76,7 @@ const EMPTY_FORM: FormState = {
 };
 
 export function ParkingPage() {
+  const t = useT('parking');
   const viewOnly = useViewOnly();
   const toast = useToast();
   const parked = useParkedCalls('/api/v1/parking/occupied');
@@ -150,7 +152,7 @@ export function ParkingPage() {
       if (!res.ok) {
         throw new Error(String(res.data.error ?? res.data.message ?? 'save_failed'));
       }
-      toast.push(edit ? 'Parking lot updated' : 'Parking lot created');
+      toast.push(edit ? t('msg.parking_lot_updated') : t('msg.parking_lot_created'));
       setEdit(undefined);
       await reload();
     } catch (err) {
@@ -162,13 +164,13 @@ export function ParkingPage() {
     if (viewOnly) {
       return;
     }
-    if (!(await askFirst(`Delete “${row.name}”?`))) return;
+    if (!(await askFirst(t('msg.delete', { name: String(row.name) })))) return;
     const res = await api('DELETE', `/api/v1/parking/${row.id}`);
     if (!res.ok) {
       setError(String(res.data.error ?? 'delete_failed'));
       return;
     }
-    toast.success('Parking lot deleted');
+    toast.success(t('msg.parking_lot_deleted'));
     await reload();
   }
 
@@ -180,23 +182,25 @@ export function ParkingPage() {
   const slotEnd = form.slot_start + form.slot_count - 1;
 
   return (
-    <Page title="Parking" lede="Set a live call aside so someone else can pick it up from any phone in this tenant." loading={loading}>
+    <Page title={t('page.title')} lede={t('lede.set_a_live_call_aside_so_someone_else_can_pi')} loading={loading}
+      actions={
+        <Button variant="primary" viewOk onClick={openCreate}>
+          {t('text.add_parking_lot')}
+        </Button>
+      }
+    >
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <ParkedCallsPanel variant="admin" slots={parked.slots} calls={parked.calls} />
-      <div className="pk-toolbar">
-        <Button type="button" viewOk onClick={openCreate}>
-          Add parking lot
-        </Button>
-      </div>
       {rows.length === 0 ? (
-        <EmptyState title="No parking lots" body="Create a lot with a transfer number and numbered slots. Park by transferring to the lot or an empty slot." />
+        <EmptyState title={t('title.no_parking_lots')} body={t('body.create_a_lot_with_a_transfer_number_and_numb')} />
       ) : (
         <Table
           columns={[
-            { key: 'name', header: 'Name' },
-            { key: 'lot', header: 'Lot' },
-            { key: 'slots', header: 'Slots' },
-            { key: 'dest', header: 'Timeout' },
+            { key: 'name', header: t('header.name') },
+            { key: 'lot', header: t('header.lot') },
+            { key: 'slots', header: t('header.slots') },
+            { key: 'dest', header: t('header.timeout') },
+            { key: 'state', header: t('header.status') },
             { key: 'actions', header: '' },
           ]}
           rows={rows.map((r) => ({
@@ -204,22 +208,20 @@ export function ParkingPage() {
             name: (
               <>
                 <CellTitle>{r.name}</CellTitle>
-                <CellSub>
-                  {r.is_default ? 'Default lot' : ''}
-                  {!r.enabled ? ' Disabled' : ''}
-                </CellSub>
+                {r.is_default ? <CellSub>{t('text.default_lot')}</CellSub> : null}
               </>
             ),
             lot: r.lot_extension,
             slots: `${r.slot_start}–${r.slot_end ?? r.slot_start + r.slot_count - 1}`,
             dest: r.destination_label ?? r.destination_type,
+            state: <Badge tone={r.enabled ? 'ok' : 'muted'}>{r.enabled ? t('text.on') : t('text.off')}</Badge>,
             actions: (
               <div className="ax-row-actions">
                 <Button type="button" variant="ghost" viewOk onClick={() => openEdit(r)}>
-                  Edit
+                  {t('text.edit')}
                 </Button>
-                <Button type="button" variant="ghost" disabled={viewOnly} onClick={() => { if (!viewOnly) void remove(r); }}>
-                  Delete
+                <Button type="button" variant="danger" disabled={viewOnly} onClick={() => { if (!viewOnly) void remove(r); }}>
+                  {t('text.delete')}
                 </Button>
               </div>
             ),
@@ -228,16 +230,16 @@ export function ParkingPage() {
       )}
 
       {edit !== undefined ? (
-        <Modal title={edit ? 'Edit parking lot' : 'Add parking lot'} size="lg" onClose={() => setEdit(undefined)}>
+        <Modal title={edit ? t('title.edit_parking_lot') : t('text.add_parking_lot')} size="lg" onClose={() => setEdit(undefined)}>
           <form onSubmit={(e) => void save(e)} className="pk-form">
-            <p className="pk-hint">
-              Park by transferring to the lot number, dialing an empty slot, or dialing *70 (default lot). Pick up by dialing a slot or using a BLF key programmed to that slot number. Slot numbers must not collide with extensions in this tenant.
+            <p className="ax-muted">
+              {t('text.park_by_transferring_to_the_lot_number_diali')}
             </p>
             <Fields>
-              <Field name="name" label="Name" help="Internal label shown in the list and destinations.">
+              <Field name="name" label={t('header.name')} help={t('help.internal_label_shown_in_the_list_and_destina')}>
                 <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
               </Field>
-              <Field name="lot_extension" label="Lot number" help="Transfer here to auto-park. 2–8 digits. Unique in this tenant.">
+              <Field name="lot_extension" label={t('label.lot_number')} help={t('help.transfer_here_to_auto_park_2_8_digits_unique')}>
                 <input
                   value={form.lot_extension}
                   onChange={(e) => setForm({ ...form, lot_extension: e.target.value })}
@@ -246,7 +248,7 @@ export function ParkingPage() {
                   placeholder="70"
                 />
               </Field>
-              <Field name="slot_start" label="First slot" help="First numbered space people dial or BLF to retrieve a parked call.">
+              <Field name="slot_start" label={t('label.first_slot')} help={t('help.first_numbered_space_people_dial_or_blf_to_r')}>
                 <input
                   type="number"
                   min={1}
@@ -254,7 +256,7 @@ export function ParkingPage() {
                   onChange={(e) => setForm({ ...form, slot_start: Number(e.target.value) })}
                 />
               </Field>
-              <Field name="slot_count" label="Number of slots" help={`How many spaces to open. Range will be ${form.slot_start}–${slotEnd}. Maximum 50.`}>
+              <Field name="slot_count" label={t('label.number_of_slots')} help={t('help.how_many_spaces_to_open_range_will_be_maximu', { slot_start: String(form.slot_start), slotEnd: String(slotEnd) })}>
                 <input
                   type="number"
                   min={1}
@@ -263,7 +265,7 @@ export function ParkingPage() {
                   onChange={(e) => setForm({ ...form, slot_count: Number(e.target.value) })}
                 />
               </Field>
-              <Field name="parking_time" label="Park time (seconds)" help="How long a call stays in a slot before timeout.">
+              <Field name="parking_time" label={t('label.park_time_seconds')} help={t('help.how_long_a_call_stays_in_a_slot_before_timeo')}>
                 <input
                   type="number"
                   min={15}
@@ -272,7 +274,7 @@ export function ParkingPage() {
                   onChange={(e) => setForm({ ...form, parking_time: Number(e.target.value) })}
                 />
               </Field>
-              <Field name="comeback_dial_time" label="Ring parker (seconds)" help="After timeout, ring the person who parked the call for this long before the fallback destination.">
+              <Field name="comeback_dial_time" label={t('label.ring_parker_seconds')} help={t('help.after_timeout_ring_the_person_who_parked_the')}>
                 <input
                   type="number"
                   min={5}
@@ -281,15 +283,15 @@ export function ParkingPage() {
                   onChange={(e) => setForm({ ...form, comeback_dial_time: Number(e.target.value) })}
                 />
               </Field>
-              <Field name="find_slot" label="Find slot" help="First packs onto the lowest idle slot. Next rotates so BLF keys share the load.">
+              <Field name="find_slot" label={t('label.find_slot')} help={t('help.first_packs_onto_the_lowest_idle_slot_next_r')}>
                 <select value={form.find_slot} onChange={(e) => setForm({ ...form, find_slot: e.target.value })}>
-                  <option value="first">First empty</option>
-                  <option value="next">Next (round-robin)</option>
+                  <option value="first">{t('text.first_empty')}</option>
+                  <option value="next">{t('text.next_round_robin')}</option>
                 </select>
               </Field>
-              <Field name="moh_class_id" label="Music on hold" help="Heard by the parked caller. Leave empty for the tenant default.">
+              <Field name="moh_class_id" label={t('label.music_on_hold')} help={t('help.heard_by_the_parked_caller_leave_empty_for_t')}>
                 <select value={form.moh_class_id} onChange={(e) => setForm({ ...form, moh_class_id: e.target.value })}>
-                  <option value="">Tenant default</option>
+                  <option value="">{t('text.tenant_default')}</option>
                   {mohClasses.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -297,28 +299,28 @@ export function ParkingPage() {
                   ))}
                 </select>
               </Field>
-              <Field name="cid_prefix" label="Timeout CID prefix" help="Optional name prefix when the parked call comes back after timeout.">
+              <Field name="cid_prefix" label={t('label.timeout_cid_prefix')} help={t('help.optional_name_prefix_when_the_parked_call_co')}>
                 <input value={form.cid_prefix} onChange={(e) => setForm({ ...form, cid_prefix: e.target.value })} />
               </Field>
-              <Field name="alert_info" label="Timeout Alert-Info" help="Optional SIP Alert-Info on the timeout ringback.">
+              <Field name="alert_info" label={t('label.timeout_alert_info')} help={t('help.optional_sip_alert_info_on_the_timeout_ringb')}>
                 <input value={form.alert_info} onChange={(e) => setForm({ ...form, alert_info: e.target.value })} />
               </Field>
-              <Field name="announce_slot" label="Announce slot" help="Speak the tenant slot number to the person who parked (not a hidden system id).">
+              <Field name="announce_slot" label={t('label.announce_slot')} help={t('help.speak_the_tenant_slot_number_to_the_person_w')}>
                 <Toggle checked={form.announce_slot} onChange={(v) => setForm({ ...form, announce_slot: v })} />
               </Field>
-              <Field name="hints" label="BLF hints" help="Publish slot presence so phones can light a key for each space. Program the BLF as the slot number on this tenant’s SIP account.">
+              <Field name="hints" label={t('label.blf_hints')} help={t('help.publish_slot_presence_so_phones_can_light_a')}>
                 <Toggle checked={form.hints} onChange={(v) => setForm({ ...form, hints: v })} />
               </Field>
-              <Field name="comeback_to_parker" label="Come back to parker" help="On timeout, ring the parker first. If they miss, use the destination below. Never drop the caller.">
+              <Field name="comeback_to_parker" label={t('label.come_back_to_parker')} help={t('help.on_timeout_ring_the_parker_first_if_they_mis')}>
                 <Toggle checked={form.comeback_to_parker} onChange={(v) => setForm({ ...form, comeback_to_parker: v })} />
               </Field>
-              <Field name="is_default" label="Default lot" help="Idle *70 parks into the default lot. Only one default per tenant.">
+              <Field name="is_default" label={t('text.default_lot')} help={t('help.idle_70_parks_into_the_default_lot_only_one')}>
                 <Toggle checked={form.is_default} onChange={(v) => setForm({ ...form, is_default: v })} />
               </Field>
-              <Field name="enabled" label="Enabled" help="Disabled lots stay in the list but are not dialable until re-enabled and config is applied.">
+              <Field name="enabled" label={t('label.enabled')} help={t('help.disabled_lots_stay_in_the_list_but_are_not_d')}>
                 <Toggle checked={form.enabled} onChange={(v) => setForm({ ...form, enabled: v })} />
               </Field>
-              <Field name="destination" label="Timeout destination" help="Where to send the caller if the parker does not answer (or come-back is off).">
+              <Field name="destination" label={t('label.timeout_destination')} help={t('help.where_to_send_the_caller_if_the_parker_does')}>
                 <DestinationPicker
                   value={dest}
                   onChange={(v) =>
@@ -334,9 +336,9 @@ export function ParkingPage() {
             </Fields>
             <div className="ax-form-foot">
               <Button type="button" variant="ghost" viewOk onClick={() => setEdit(undefined)}>
-                Cancel
+                {t('text.cancel')}
               </Button>
-              <Button type="submit" disabled={viewOnly}>Save</Button>
+              <Button type="submit" variant="primary" disabled={viewOnly}>{t('text.save')}</Button>
             </div>
           </form>
         </Modal>

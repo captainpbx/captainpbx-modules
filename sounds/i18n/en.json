@@ -112,5 +112,17 @@
   "error.delete": "Could not delete.",
   "error.load": "Could not load.",
   "prompts.tts": "Type to speech",
-  "link.captain_ai": "Captain AI"
+  "link.captain_ai": "Captain AI",
+  "header.then": "Then",
+  "header.options": "Options",
+  "text.skip": "Skip",
+  "text.return_ivr": "Return IVR",
+  "text.no_answer": "No answer",
+  "header.status": "Status",
+  "header.audio": "Audio",
+  "text.no_file": "No file",
+  "title.edit_prompt": "Edit prompt",
+  "hint.upload_wav_mp3_webm_converted_on_the_applian": "Upload WAV/MP3/WebM (converted on the appliance) or record in the browser, then Save.",
+  "savelabel.save_prompt": "Save prompt",
+  "savelabel.create_prompt": "Create prompt"
 }

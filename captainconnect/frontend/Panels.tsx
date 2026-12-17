@@ -127,7 +127,7 @@ export function ActivityPanel({ options, apps }: { options: Options; apps: App[]
               </span>
             ),
             actions: (
-              <span className="cx-inline">
+              <span className="ax-row-actions">
                 <Button type="button" variant="ghost" viewOk onClick={() => setOpen(d)}>
                   {t('action.view')}
                 </Button>
@@ -229,17 +229,17 @@ export function FlowsPanel({ options, apps }: { options: Options; apps: App[] })
             next: f.next_label,
             status: f.enabled ? <Badge tone="ok">{t('status.on')}</Badge> : <Badge>{t('status.off')}</Badge>,
             actions: (
-              <span className="cx-inline">
+              <span className="ax-row-actions">
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="ghost"
                   viewOk
                   onClick={() => setEditing({ id: f.id, kind: f.kind, name: f.name, app_id: f.app_id, url: f.url, timeout: f.timeout, next: { type: f.next_type, id: f.next_id, arg: f.next_arg }, enabled: f.enabled })}
                 >
                   {can ? t('action.edit') : t('action.view')}
                 </Button>
                 {can ? (
-                  <Button type="button" variant="ghost" onClick={() => setDeleting(f)}>
+                  <Button type="button" variant="danger" onClick={() => setDeleting(f)}>
                     {t('action.delete')}
                   </Button>
                 ) : null}
@@ -474,7 +474,7 @@ export function ReferencePanel({ options }: { options: Options }) {
       </Panel>
       <Panel title={t('ref.examples_title')}>
         <h4>{t('ref.ex_call')}</h4>
-        <pre className="cx-code">{`curl -s -X POST ${b}/api/v1/connect/calls \\\n  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \\\n  -d '{"from":"1001","to":"07700900123"}'`}</pre>
+        <pre className="cx-code">{t('text.curl_s_x_post_api_v1_connect_calls_h_authori', { b: String(b) })}</pre>
         <h4>{t('ref.ex_events')}</h4>
         <pre className="cx-code">{`curl -s "${b}/api/v1/connect/events?after=$LAST_EVENT_ID" \\\n  -H "Authorization: Bearer $TOKEN"`}</pre>
         <h4>{t('ref.ex_stream')}</h4>

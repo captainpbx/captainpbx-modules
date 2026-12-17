@@ -151,7 +151,7 @@ export function SettingsPanel({ options, onSaved }: { options: Options; onSaved:
         </details>
         {readOnly ? null : (
           <div className="rm-inline rm-panel-gap">
-            <Button type="button" busy={busy} onClick={() => void save()}>
+            <Button variant="primary" type="button" busy={busy} onClick={() => void save()}>
               {t('action.save_settings')}
             </Button>
           </div>

@@ -101,7 +101,7 @@ function LanguagesPanel() {
             </select>
           </Field>
         </Fields>
-        <Button type="submit">{t('action.save')}</Button>
+        <Button variant="primary" type="submit">{t('action.save')}</Button>
       </form>
       <h2 className="sounds-heading">{t('heading.packs')}</h2>
       {languages.every((l) => !l.installed) ? (

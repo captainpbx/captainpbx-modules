@@ -464,5 +464,6 @@
   "tl.response": "{{who}}: {{kind}} ({{channel}})",
   "tl.retry_requested": "Retry: {{target}}",
   "voice.default": "Default voice",
-  "voice.not_set_up": "Captain AI is not set up for this organization, so there are no voices to choose. Add a recording to each announcement instead."
+  "voice.not_set_up": "Captain AI is not set up for this organization, so there are no voices to choose. Add a recording to each announcement instead.",
+  "placeholder.code_blue": "CODE BLUE"
 }

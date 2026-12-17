@@ -140,7 +140,7 @@ export function IncidentPanel({ detail, options, onChanged, compact }: { detail:
       </ul>
       {can ? (
         <div className="cc-inline cc-gap">
-          <Button type="button" busy={busy === 'resp'} onClick={() => void act('resp', 'POST', `${base}/responses`, { kind: 'responding' })}>
+          <Button variant="primary" type="button" busy={busy === 'resp'} onClick={() => void act('resp', 'POST', `${base}/responses`, { kind: 'responding' })}>
             {t('action.responding')}
           </Button>
           <Button type="button" variant="secondary" busy={busy === 'ack'} onClick={() => void act('ack', 'POST', `${base}/acknowledge`)}>
@@ -158,15 +158,19 @@ export function IncidentPanel({ detail, options, onChanged, compact }: { detail:
         </div>
       ) : null}
       {can ? (
-        <div className="cc-inline cc-gap">
+        <div className="cc-quick">
+          <div>
           <input value={note} maxLength={2000} placeholder={t('placeholder.note')} aria-label={t('field.note')} onChange={(e) => setNote(e.target.value)} />
           <Button type="button" variant="secondary" disabled={note.trim() === ''} busy={busy === 'note'} onClick={() => void act('note', 'POST', `${base}/notes`, { note }).then(() => setNote(''))}>
             {t('action.add_note')}
           </Button>
+          </div>
+          <div>
           <input value={loc} inputMode="numeric" maxLength={8} placeholder={t('placeholder.location')} aria-label={t('field.location')} onChange={(e) => setLoc(e.target.value.replace(/\D/g, ''))} />
           <Button type="button" variant="secondary" disabled={loc === ''} busy={busy === 'loc'} onClick={() => void act('loc', 'POST', `${base}/location`, { location: loc }).then(() => setLoc(''))}>
             {t('action.set_location')}
           </Button>
+          </div>
         </div>
       ) : null}
       {i.resolution_notes ? <p>{t('incident.notes')}: {i.resolution_notes}</p> : null}

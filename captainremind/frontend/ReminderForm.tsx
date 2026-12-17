@@ -73,7 +73,7 @@ export function ReminderForm({ options, types, reminder, defaultTypeId, onClose,
       <Button type="button" variant="secondary" onClick={onClose}>
         {t('action.cancel')}
       </Button>
-      <Button type="button" busy={busy} disabled={!options.can.write || typeId === ''} onClick={() => void save()}>
+      <Button variant="primary" type="button" busy={busy} disabled={!options.can.write || typeId === ''} onClick={() => void save()}>
         {reminder ? t('action.save') : t('action.add_reminder')}
       </Button>
     </>

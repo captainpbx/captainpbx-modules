@@ -181,5 +181,9 @@
   "countries.none_selected": "No countries selected — only whitelisted IPs can reach UI, SIP, and SSH",
   "countries.clear": "Clear",
   "countries.empty_search": "No countries match that search",
-  "page.license_updated": "The license or disclaimer changed in this version. Read the updated terms and accept them to keep using CaptainPBX."
+  "page.license_updated": "The license or disclaimer changed in this version. Read the updated terms and accept them to keep using CaptainPBX.",
+  "msg.restart_failed": "Restart failed",
+  "text.captainpbx": "CaptainPBX",
+  "aria_label.remove": "Remove {{entry}}",
+  "aria_label.remove_2": "Remove {{code}}"
 }

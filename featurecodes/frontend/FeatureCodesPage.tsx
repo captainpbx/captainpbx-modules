@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useT } from '@captaincore/i18n';
 import { api } from '@captaincore/api';
 import { notifyApplyStateChanged } from '@captaincore/HeaderSyncApply';
 import {
@@ -7,10 +8,9 @@ import {
   Button,
   CellSub,
   CellTitle,
-  EmptyState,
+  DataTable,
   HelpTip,
   Page,
-  Table,
   Toggle,
   usePageLoading,
   useToast,
@@ -39,10 +39,11 @@ type InCallCode = {
   module: string;
   label: string;
   pattern: string;
-  help: string;
+  help?: string;
 };
 
 export function FeatureCodesPage() {
+  const t = useT('featurecodes');
   const toast = useToast();
   const [codes, setCodes] = useState<FeatureCode[]>([]);
   const [incall, setIncall] = useState<InCallCode[]>([]);
@@ -88,7 +89,7 @@ export function FeatureCodesPage() {
             : String(res.data.message ?? res.data.error ?? 'save_failed'),
         );
       }
-      toast.success('Saved', 'Use Sync & Apply in the header when ready');
+      toast.success(t('msg.saved'), 'Use Sync & Apply in the header when ready');
       notifyApplyStateChanged();
       await reload();
     } catch (e) {
@@ -106,7 +107,7 @@ export function FeatureCodesPage() {
       if (!res.ok) {
         throw new Error(String(res.data.message ?? res.data.error ?? 'reset_failed'));
       }
-      toast.success('Reset to default', 'Use Sync & Apply in the header when ready');
+      toast.success(t('msg.reset_to_default'), 'Use Sync & Apply in the header when ready');
       notifyApplyStateChanged();
       await reload();
     } catch (e) {
@@ -117,109 +118,85 @@ export function FeatureCodesPage() {
   }
 
   return (
-    <Page title="Feature Codes" loading={loading}>
+    <Page title={t('page.title')} lede={t('lede.short_codes_people_dial_to_use_a_feature_fro')} loading={loading}>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {incall.length > 0 ? (
         <>
-          <h2 className="fc-section">During a call</h2>
-          <Table>
-            <thead>
-              <tr>
-                <th>Feature</th>
-                <th>Module</th>
-                <th>Digits</th>
-              </tr>
-            </thead>
-            <tbody>
-              {incall.map((code) => (
-                <tr key={code.id}>
-                  <td>
-                    <div className="fc-feature">
-                      <CellTitle>{code.label}</CellTitle>
-                      {code.help ? <HelpTip float label={code.label} help={code.help} /> : null}
-                    </div>
-                  </td>
-                  <td>{code.module}</td>
-                  <td>
-                    <code>{code.pattern}</code>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <DataTable
+            title={t('title.during_a_call')}
+            label={t('title.during_a_call')}
+            rows={incall}
+            rowKey={(code) => code.id}
+            columns={[
+              { key: 'feature', label: t('label.feature'), render: (code) => <Feature code={code} /> },
+              { key: 'module', label: t('label.module'), render: (code) => code.module },
+              { key: 'digits', label: t('label.digits'), render: (code) => <code>{code.pattern}</code> },
+            ]}
+          />
         </>
       ) : null}
-      <h2 className="fc-section">Idle dial</h2>
-      {codes.length === 0 && !loading ? (
-        <EmptyState title="No feature codes">
-          Installed modules have not registered any feature codes yet.
-        </EmptyState>
-      ) : (
-        <Table empty={!loading && codes.length === 0 ? 'No feature codes.' : undefined}>
-          <thead>
-            <tr>
-              <th>Feature</th>
-              <th>Module</th>
-              <th>Digits</th>
-              <th>Enabled</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {codes.map((code) => (
-              <tr key={code.id}>
-                <td>
-                  <div className="fc-feature">
-                    <CellTitle>{code.label}</CellTitle>
-                    {code.help ? <HelpTip float label={code.label} help={code.help} /> : null}
-                    {!code.is_default ? <Badge tone="warn">Custom</Badge> : null}
-                  </div>
-                  <CellSub>
-                    {code.id}
-                    {code.prefix ? ' · plus extension' : ''}
-                  </CellSub>
-                </td>
-                <td>{code.module}</td>
-                <td>
-                  <div className="fc-digits">
-                    <input
-                      value={drafts[code.id] ?? code.pattern}
-                      disabled={busyId === code.id}
-                      onChange={(e) => setDrafts((d) => ({ ...d, [code.id]: e.target.value }))}
-                      aria-label={`Digits for ${code.label}`}
-                    />
-                    <Button
-                      variant="secondary"
-                      disabled={busyId === code.id || (drafts[code.id] ?? '') === code.pattern}
-                      onClick={() => void save(code, { pattern: drafts[code.id] })}
-                    >
-                      Save
-                    </Button>
-                  </div>
-                </td>
-                <td>
-                  <Toggle
-                    checked={code.enabled}
-                    disabled={busyId === code.id}
-                    onChange={(on) => void save(code, { enabled: on })}
-                    onLabel="On"
-                    offLabel="Off"
-                  />
-                </td>
-                <td>
-                  <Button
-                    variant="secondary"
-                    disabled={busyId === code.id || code.is_default}
-                    onClick={() => void reset(code)}
-                  >
-                    Reset
+      <DataTable
+        title={t('title.from_an_idle_phone')}
+        label={t('title.from_an_idle_phone')}
+        loading={loading}
+        rows={codes}
+        rowKey={(code) => code.id}
+        empty={<p>{t('text.installed_modules_have_not_registered_any_fe')}</p>}
+        columns={[
+          { key: 'feature', label: t('label.feature'), render: (code) => <Feature code={code} /> },
+          { key: 'module', label: t('label.module'), render: (code) => code.module },
+          {
+            key: 'digits',
+            label: t('label.digits'),
+            render: (code) => (
+              <div className="fc-digits">
+                <input
+                  value={drafts[code.id] ?? code.pattern}
+                  disabled={busyId === code.id}
+                  onChange={(e) => setDrafts((d) => ({ ...d, [code.id]: e.target.value }))}
+                  aria-label={t('aria_label.digits_for', { label: String(code.label) })}
+                />
+                {(drafts[code.id] ?? code.pattern) !== code.pattern ? (
+                  <Button variant="primary" disabled={busyId === code.id} onClick={() => void save(code, { pattern: drafts[code.id] })}>
+                    {t('text.save')}
                   </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      )}
+                ) : code.is_default ? null : (
+                  <Button variant="ghost" disabled={busyId === code.id} onClick={() => void reset(code)}>
+                    {t('text.use_the_default')}
+                  </Button>
+                )}
+              </div>
+            ),
+          },
+          {
+            key: 'enabled',
+            label: t('label.status'),
+            render: (code) => (
+              <Toggle
+                checked={code.enabled}
+                disabled={busyId === code.id}
+                onChange={(on) => void save(code, { enabled: on })}
+                onLabel={t('onlabel.on')}
+                offLabel={t('offlabel.off')}
+              />
+            ),
+          },
+        ]}
+      />
     </Page>
+  );
+}
+
+function Feature({ code }: { code: InCallCode & Partial<Pick<FeatureCode, 'is_default' | 'prefix'>> }) {
+  const t = useT('featurecodes');
+  return (
+    <>
+      <div className="fc-feature">
+        <CellTitle>{code.label}</CellTitle>
+        {code.help ? <HelpTip float label={code.label} help={code.help} /> : null}
+        {code.is_default === false ? <Badge>{t('text.custom')}</Badge> : null}
+      </div>
+      {code.prefix ? <CellSub>{t('text.dial_the_code_then_the_extension')}</CellSub> : null}
+    </>
   );
 }

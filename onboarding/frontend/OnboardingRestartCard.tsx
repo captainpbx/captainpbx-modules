@@ -18,7 +18,7 @@ export function OnboardingRestartCard({ onNavigate }: Props) {
     const res = await api('POST', '/api/v1/onboarding/restart', {});
     setBusy(false);
     if (!res.ok) {
-      toast.error(typeof res.data.message === 'string' ? res.data.message : 'Restart failed');
+      toast.error(typeof res.data.message === 'string' ? res.data.message : t('msg.restart_failed'));
       return;
     }
     toast.success(t('toast.restarted'));

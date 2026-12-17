@@ -109,7 +109,7 @@ export function TestCallRunner({ body, canCall, onFinished }: { body: Record<str
         </Field>
       </Fields>
       <div className="rm-inline">
-        <Button type="button" busy={running} disabled={number.trim() === '' || !canCall} onClick={() => void start()}>
+        <Button variant="primary" type="button" busy={running} disabled={number.trim() === '' || !canCall} onClick={() => void start()}>
           {status ? t('action.call_again') : t('action.call_me')}
         </Button>
         <span className="rm-muted">{t('test.hint')}</span>
@@ -185,7 +185,7 @@ export function TestPanel({ options, type, onClose, onChanged }: Props) {
           {t('action.back_to_testing')}
         </Button>
       ) : (
-        <Button type="button" busy={busy} disabled={!options.can.admin || !ready?.ready} onClick={() => (tested ? void setLive(true) : setConfirm(true))}>
+        <Button variant="primary" type="button" busy={busy} disabled={!options.can.admin || !ready?.ready} onClick={() => (tested ? void setLive(true) : setConfirm(true))}>
           {t('action.go_live')}
         </Button>
       )}

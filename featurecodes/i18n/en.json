@@ -1,5 +1,22 @@
 {
   "nav.featurecodes": "Feature Codes",
   "page.title": "Feature Codes",
-  "page.lede": "The codes people dial for parking, paging, voicemail, and other features."
+  "page.lede": "The codes people dial for parking, paging, voicemail, and other features.",
+  "msg.saved": "Saved",
+  "msg.reset_to_default": "Reset to default",
+  "lede.short_codes_people_dial_to_use_a_feature_fro": "Short codes people dial to use a feature from any phone.",
+  "title.during_a_call": "During a call",
+  "label.feature": "Feature",
+  "label.module": "Module",
+  "label.digits": "Digits",
+  "title.from_an_idle_phone": "From an idle phone",
+  "text.installed_modules_have_not_registered_any_fe": "Installed modules have not registered any feature codes yet.",
+  "aria_label.digits_for": "Digits for {{label}}",
+  "text.save": "Save",
+  "text.use_the_default": "Use the default",
+  "label.status": "Status",
+  "onlabel.on": "On",
+  "offlabel.off": "Off",
+  "text.custom": "Custom",
+  "text.dial_the_code_then_the_extension": "Dial the code, then the extension"
 }

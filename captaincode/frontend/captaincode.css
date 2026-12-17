@@ -56,6 +56,9 @@ html:not([data-theme]) {
 .cc-muted { color: var(--captain-color-muted); font-size: var(--captain-text-sm); }
 .cc-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .cc-gap { margin-top: 0.75rem; }
+.cc-quick { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+.cc-quick > div { display: flex; gap: 0.5rem; }
+.cc-quick input { flex: 1; min-width: 0; }
 .cc-section-title { margin: 1.1rem 0 0.35rem; font-size: var(--captain-text-md); }
 .cc-textarea { width: 100%; min-height: 4.5rem; resize: vertical; }
 .cc-field-error { display: block; color: var(--captain-color-danger); font-size: var(--captain-text-sm); margin: -0.25rem 0 0.5rem; }
@@ -181,3 +184,5 @@ button.cc-hold {
 .cc-picker__bar, .cc-picker__pager { justify-content: space-between; font-size: var(--captain-text-sm); }
 
 /* Reports: same layout as the other Insights reports */
+
+.cc-bar { display: flex; justify-content: flex-end; margin-bottom: var(--captain-space-3); }

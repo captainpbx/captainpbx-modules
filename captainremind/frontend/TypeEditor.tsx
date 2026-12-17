@@ -60,7 +60,7 @@ export function TypeEditor({ options, type, onClose, onSaved, onDeleted }: Props
         {t('action.close')}
       </Button>
       {readOnly ? null : (
-        <Button type="button" busy={busy} onClick={() => void save()}>
+        <Button variant="primary" type="button" busy={busy} onClick={() => void save()}>
           {t('action.save')}
         </Button>
       )}

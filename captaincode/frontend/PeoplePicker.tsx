@@ -182,7 +182,7 @@ export function PeoplePicker({ role, people, onChange, extensions, teams, readOn
                   {t('picker.select_all', { n: available.length })}
                 </Button>
               ) : null}
-              <Button type="button" disabled={readOnly || picked.size === 0} onClick={addPicked}>
+              <Button variant="primary" type="button" disabled={readOnly || picked.size === 0} onClick={addPicked}>
                 {picked.size ? t('picker.add_n', { n: picked.size }) : t('picker.add')}
               </Button>
             </div>

@@ -275,7 +275,7 @@ export function CredentialsDialog({ app, credentials, baseUrl, onClose }: { app:
         </div>
       ))}
       <h3 className="cx-h3">{t('cred.try_title')}</h3>
-      <pre className="cx-code">{`curl -s ${baseUrl}/api/v1/connect/me \\\n  -H "Authorization: Bearer ${credentials.access_token.slice(0, 12)}…"`}</pre>
+      <pre className="cx-code">{t('text.curl_s_api_v1_connect_me_h_authorization_bea', { baseUrl: String(baseUrl), n: String(credentials.access_token.slice(0, 12)) })}</pre>
       <p className="cx-muted">{t('cred.refresh_help', { url: `${baseUrl}/api/v1/auth/token/refresh` })}</p>
     </Modal>
   );

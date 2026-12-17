@@ -153,15 +153,15 @@ export function GroupsPage({ onGo }: Props) {
           <tbody>
             {rows.map((row) => (
               <tr key={row.id}>
-                <td>{row.name}</td>
+                <td><strong>{row.name}</strong></td>
                 <td>{row.description}</td>
                 <td>
-                  <button type="button" className="teams-people-count" onClick={() => openPolicy(row)}>
+                  <button type="button" className="ax-linkbtn" onClick={() => openPolicy(row)}>
                     {t('action.calling')}
                   </button>
                 </td>
                 <td className="teams-col-people">
-                  <button type="button" className="teams-people-count" onClick={() => openPeople(row.id)} title={t('help.people_count')}>
+                  <button type="button" className="ax-linkbtn" onClick={() => openPeople(row.id)} title={t('help.people_count')}>
                     {row.member_count}
                   </button>
                 </td>
