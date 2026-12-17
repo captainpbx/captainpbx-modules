@@ -1,0 +1,15 @@
+.ext-preview {
+  display: grid;
+  gap: var(--captain-space-1);
+  margin: var(--captain-space-4) 0 0;
+  padding: var(--captain-space-3) var(--captain-space-4);
+  border-radius: var(--captain-radius-md);
+  background: var(--captain-color-sunken);
+  color: var(--captain-color-muted);
+  font-size: var(--captain-text-sm);
+  list-style: none;
+}
+
+.ext-preview code {
+  color: var(--captain-color-text);
+}

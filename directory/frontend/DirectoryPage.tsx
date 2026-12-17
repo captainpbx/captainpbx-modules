@@ -267,7 +267,7 @@ export function DirectoryPage({ onGo }: DirectoryPageProps) {
       toast.error(t('error.open_extension'));
       return;
     }
-    navigateTo('/extensions?edit=' + encodeURIComponent(id));
+    navigateTo('/extensions/' + encodeURIComponent(id));
   }
 
   function openUser(row: Contact): void {
