@@ -63,7 +63,9 @@ final class TrunkImportTarget implements ImportTarget
         if (trim((string) ($record['host'] ?? '')) === '' && (string) ($record['registration'] ?? '') !== 'receive') {
             $issues[] = new ImportIssue(ImportIssue::BLOCKER, 'trunk_host_missing', 'host');
         }
-        if (trim((string) ($record['username'] ?? '')) === '' || trim((string) ($record['secret'] ?? '')) === '') {
+        // A trunk known by its address has no login, so there is nothing to ask for.
+        $needsLogin = (string) ($record['auth_mode'] ?? 'outbound') !== 'none';
+        if ($needsLogin && (trim((string) ($record['username'] ?? '')) === '' || trim((string) ($record['secret'] ?? '')) === '')) {
             $issues[] = new ImportIssue(ImportIssue::BLOCKER, 'trunk_secret_missing', 'secret');
         }
 
