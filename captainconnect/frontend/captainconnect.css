@@ -36,7 +36,7 @@
 .cx-event { border-bottom: 1px solid var(--captain-color-line); padding: 0.25rem 0; }
 .cx-pop {
   display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
-  margin: 0 0 1rem; padding: 0.75rem 1rem; border-radius: var(--captain-radius-md);
+  margin: var(--captain-space-4) 1.25rem 0; padding: 0.75rem 1rem; border-radius: var(--captain-radius-md);
   border: 1px solid var(--captain-color-accent); background: var(--captain-color-surface);
 }
 .cx-how { margin: 0.25rem 0 0.75rem; }
