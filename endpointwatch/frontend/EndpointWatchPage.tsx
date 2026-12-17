@@ -1,10 +1,32 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Alert, BootSplash, Button, Field, Fields, Modal, Page, Panel, RowExpandButton, Spinner, TabPanel, Tabs, Toggle, useViewOnly } from '@captaincore/ui';
-import { GeoCell, type GeoInfo } from './geoDisplay';
+import {
+  Alert,
+  BootSplash,
+  Button,
+  CellSub,
+  CellTitle,
+  Chart,
+  DataTable,
+  Field,
+  Fields,
+  Legend,
+  Metric,
+  Modal,
+  Page,
+  RangeBar,
+  ReportCard,
+  ReportFrame,
+  RowExpandButton,
+  Tabs,
+  Toggle,
+  useViewOnly,
+  type ChartSeries,
+} from '@captaincore/ui';
+import { chartTime, GeoCell, GeoCredit, type GeoInfo } from './geoDisplay';
 import { RegHistoryModal } from './RegHistoryModal';
-import { TrunkHistoryModal } from './TrunkHistoryModal';
+import { TrunkChart, TrunkHistoryModal } from './TrunkHistoryModal';
 import './endpointwatch.css';
 
 export const routePath = '/endpointwatch';
@@ -155,12 +177,6 @@ type HistoryPoint = {
   outbound?: number;
 };
 
-type ChartHover = {
-  point: HistoryPoint;
-  x: number;
-  y: number;
-};
-
 function formatWhen(raw?: string): string {
   if (!raw) return '—';
   const d = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T'));
@@ -168,7 +184,6 @@ function formatWhen(raw?: string): string {
   return d.toLocaleString(undefined, {
     day: 'numeric',
     month: 'short',
-    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -181,15 +196,6 @@ function trunkStatusKey(row: TrunkRow): string {
   return row.status || 'offline';
 }
 
-function trunkStatusClass(key: string): string {
-  if (key === 'registered' || key === 'online') return 'is-online is-registered';
-  if (key === 'trying') return 'is-trying';
-  if (key === 'rejected') return 'is-rejected';
-  if (key === 'unregistered') return 'is-offline is-unregistered';
-  if (key === 'offline') return 'is-offline';
-  return '';
-}
-
 type Settings = Record<string, unknown>;
 
 const RULE_TABS = [
@@ -199,13 +205,191 @@ const RULE_TABS = [
   { id: 'maintenance', labelKey: 'tab.maintenance' },
 ] as const;
 
+type Range = '24h' | '7d' | '30d';
+const RANGES: Range[] = ['24h', '7d', '30d'];
+
+type Rule = [name: string, kind: 'number' | 'switch' | 'time', start?: number | string];
+const RULES: Record<string, Rule[]> = {
+  thresholds: [
+    ['alert_grace_period', 'number', 60],
+    ['alert_cooldown_period', 'number', 900],
+    ['rtt_warn_ms', 'number', 500],
+    ['rtt_critical_ms', 'number', 700],
+    ['flap_window_minutes', 'number', 30],
+    ['flap_threshold', 'number', 8],
+  ],
+  endpoints: [
+    ['reg_drop_enabled', 'switch'],
+    ['reg_drop_percent', 'number', 20],
+    ['flap_alert_enabled', 'switch'],
+  ],
+  trunks: [
+    ['trunk_status_enabled', 'switch'],
+    ['trunk_alert_down', 'switch'],
+    ['trunk_alert_up', 'switch'],
+    ['trunk_alert_degrade', 'switch'],
+    ['call_spike_enabled', 'switch'],
+    ['trunk_util_enabled', 'switch'],
+    ['trunk_util_warn', 'number', 80],
+  ],
+  maintenance: [
+    ['maintenance_mode', 'switch'],
+    ['maintenance_schedule_enabled', 'switch'],
+    ['maintenance_start', 'time', '22:00'],
+    ['maintenance_end', 'time', '06:00'],
+  ],
+};
+const UNITS: Record<string, string> = {
+  alert_grace_period: 'seconds',
+  alert_cooldown_period: 'seconds',
+  rtt_warn_ms: 'ms',
+  rtt_critical_ms: 'ms',
+  flap_window_minutes: 'minutes',
+};
+
+type Translate = ReturnType<typeof useT>;
+
+const ms = (n?: number | null): string => (n != null ? `${n} ms` : '—');
+const endpointKey = (row: EndpointRow): string => row.id || row.extension_id || row.number || '';
+
+/** A known word in the page language, or the word itself when the server sends a new one. */
+function word(t: Translate, group: 'status' | 'direction', value?: string | null): string {
+  if (!value) {
+    return '—';
+  }
+  const key = `${group}.${value}`;
+  const text = t(key);
+  return text === key || text.endsWith(key) ? value : text;
+}
+
+function contactCount(row: EndpointRow): number {
+  return extensionInstances(row).reduce((n, i) => n + (i.contact_items?.length ?? 0), 0);
+}
+
+function canExpand(row: EndpointRow): boolean {
+  return extensionInstances(row).length > 1 || contactCount(row) > 1;
+}
+
+function contactsLabel(row: EndpointRow): string {
+  const devices = extensionInstances(row);
+  const contacts = row.contacts ?? devices.reduce((n, i) => n + (i.contacts ?? 0), 0);
+  const count = devices.length || (row.device_count ?? 0);
+  if (row.max_contacts != null) {
+    return `${contacts || (row.status === 'online' ? 1 : 0)} / ${row.max_contacts}`;
+  }
+  return `${count}${contacts > count ? ` (${contacts})` : ''}`;
+}
+
+function Status({ status, label }: { status?: string; label: string }) {
+  const tone =
+    status === 'online' || status === 'registered'
+      ? 'is-ok'
+      : status === 'trying' || status === 'flapping' || status === 'degraded'
+        ? 'is-warn'
+        : status === 'rejected'
+          ? 'is-bad'
+          : 'is-off';
+  return <span className={`ax-status ${tone}`}>{label}</span>;
+}
+
+function series(points: HistoryPoint[], field: 'online' | 'offline' | 'total' | 'flapping' | 'high_rtt' | 'current' | 'inbound' | 'outbound') {
+  return Object.fromEntries(points.map((p) => [chartTime(p.sampled_at), Number(p[field] ?? 0)]));
+}
+
+function OnlineChart({ points }: { points: HistoryPoint[] }) {
+  const t = useT('endpointwatch');
+  const drawn: ChartSeries[] = [
+    { key: 'online', label: t('kpi.online'), tone: 'a', values: series(points, 'online') },
+    { key: 'offline', label: t('kpi.offline'), tone: 'off', values: series(points, 'offline') },
+  ];
+  if (points.length === 0) {
+    return <p className="ax-muted">{t('empty.no_history')}</p>;
+  }
+  return (
+    <>
+      <Legend items={drawn} />
+      <Chart
+        label={t('section.history')}
+        days={points.map((p) => chartTime(p.sampled_at))}
+        series={drawn}
+        also={[
+          { key: 'total', label: t('kpi.total'), tone: 'off', values: series(points, 'total') },
+          { key: 'flapping', label: t('kpi.flapping'), tone: 'warn', values: series(points, 'flapping') },
+          { key: 'high_rtt', label: t('kpi.high_rtt'), tone: 'warn', values: series(points, 'high_rtt') },
+        ]}
+      />
+    </>
+  );
+}
+
+/** Every device of one extension, and each contact when a device has several. */
+function Devices({ row }: { row: EndpointRow }) {
+  const t = useT('endpointwatch');
+  const devices = extensionInstances(row);
+  if (devices.length === 0) {
+    return <p className="ax-muted">{t('instances.empty')}</p>;
+  }
+  type Line = { key: string; name: string; sub?: string; status?: string; contacts: string; from: InstanceRow | ContactItem };
+  const lines: Line[] = devices.flatMap((inst, i) => {
+    const items = inst.contact_items ?? [];
+    const head: Line = {
+      key: inst.device_id || String(i),
+      name: inst.label || inst.type || t('col.device'),
+      sub: inst.endpoint,
+      status: inst.status,
+      contacts: inst.max_contacts != null ? `${inst.contacts ?? 0} / ${inst.max_contacts}` : String(inst.contacts ?? items.length),
+      from: inst,
+    };
+    const below = items.length > 1 ? items : [];
+    return [
+      head,
+      ...below.map((ci, n): Line => {
+        const check = (ci.qualify_status || '').toLowerCase();
+        return {
+          key: ci.contact_key || `${head.key}-${n}`,
+          name: `${t('col.instance_child')} #${n + 1}`,
+          status: check === 'unavail' || check === 'unreachable' ? 'offline' : ci.status || inst.status || 'online',
+          contacts: '—',
+          from: ci,
+        };
+      }),
+    ];
+  });
+  return (
+    <DataTable
+      title={t('instances.title')}
+      label={t('instances.title')}
+      rows={lines}
+      rowKey={(line) => line.key}
+      columns={[
+        {
+          key: 'device',
+          label: t('col.device'),
+          render: (line) => (
+            <>
+              <CellTitle>{line.name}</CellTitle>
+              {line.sub ? <CellSub>{line.sub}</CellSub> : null}
+            </>
+          ),
+        },
+        { key: 'status', label: t('col.status'), render: (line) => <Status status={line.status} label={word(t, 'status', line.status)} /> },
+        { key: 'contacts', label: t('col.instances'), render: (line) => line.contacts },
+        { key: 'rtt', label: t('col.rtt'), align: 'end', render: (line) => ms(line.from.rtt_ms) },
+        { key: 'ip', label: t('col.ip'), render: (line) => formatIp(line.from.device_ip, line.from.network_ip) },
+        { key: 'geo', label: t('col.geo'), render: (line) => <GeoCell geo={line.from.geo} /> },
+        { key: 'ua', label: t('col.ua'), render: (line) => line.from.user_agent || '—' },
+      ]}
+    />
+  );
+}
+
 export function EndpointWatchPage() {
   const t = useT('endpointwatch');
   const viewOnly = useViewOnly();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [history, setHistory] = useState<HistoryPoint[]>([]);
   const [trunkHistory, setTrunkHistory] = useState<HistoryPoint[]>([]);
-  const [range, setRange] = useState<'24h' | '7d' | '30d'>('24h');
+  const [range, setRange] = useState<Range>('24h');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [filterBusy, setFilterBusy] = useState(false);
@@ -219,8 +403,6 @@ export function EndpointWatchPage() {
     new URLSearchParams(window.location.search).get('tab') === 'trunks' ? 'trunks' : 'endpoints',
   );
   const [expandedExt, setExpandedExt] = useState<string | null>(null);
-  const [chartHover, setChartHover] = useState<ChartHover | null>(null);
-  const chartRef = useRef<HTMLDivElement | null>(null);
   const rangeRef = useRef(range);
   const rangeBoot = useRef(true);
   const deepTrunk = useRef(new URLSearchParams(window.location.search).get('trunk'));
@@ -246,7 +428,7 @@ export function EndpointWatchPage() {
         (typeof snapRes.data.message === 'string' && snapRes.data.message) ||
         (typeof histRes.data.message === 'string' && histRes.data.message) ||
         '';
-      setError(detail !== '' ? detail : 'Failed to load EndpointWatch');
+      setError(detail !== '' ? detail : t('error.load'));
       return;
     }
     applyPayload(
@@ -254,7 +436,7 @@ export function EndpointWatchPage() {
       (histRes.data.history as HistoryPoint[] | undefined) ?? [],
       (histRes.data.trunks as HistoryPoint[] | undefined) ?? [],
     );
-  }, [applyPayload]);
+  }, [applyPayload, t]);
 
   /**
    * Force collect via AMI (persist sample + evaluate alerts server-side), then apply
@@ -280,9 +462,9 @@ export function EndpointWatchPage() {
       (typeof res.data.message === 'string' && res.data.message) ||
       (typeof res.data.error === 'string' && res.data.error) ||
       '';
-    setError(detail !== '' ? detail : 'Refresh failed');
+    setError(detail !== '' ? detail : t('error.refresh'));
     await loadSoft();
-  }, [applyPayload, loadSoft]);
+  }, [applyPayload, loadSoft, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -291,7 +473,7 @@ export function EndpointWatchPage() {
         await loadSoft();
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : 'Failed to load EndpointWatch');
+          setError(e instanceof Error ? e.message : t('error.load'));
         }
       }
     })();
@@ -307,7 +489,7 @@ export function EndpointWatchPage() {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [loadSoft]);
+  }, [loadSoft, t]);
 
   // Range change only needs history (and a soft snapshot); avoid an extra AMI collect.
   useEffect(() => {
@@ -342,7 +524,7 @@ export function EndpointWatchPage() {
     try {
       await loadForce();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Refresh failed');
+      setError(e instanceof Error ? e.message : t('error.refresh'));
     } finally {
       setBusy(false);
     }
@@ -352,7 +534,7 @@ export function EndpointWatchPage() {
     setRulesOpen(true);
     const res = await api('GET', '/api/v1/endpointwatch/alert-settings');
     if (!res.ok) {
-      setError('Could not load alert rules');
+      setError(t('error.rules_load'));
       return;
     }
     setSettings((res.data.settings as Settings | undefined) ?? {});
@@ -366,13 +548,13 @@ export function EndpointWatchPage() {
       const payload = { ...settings };
       const res = await api('PUT', '/api/v1/endpointwatch/alert-settings', { settings: payload });
       if (!res.ok) {
-        setError('Could not save alert rules');
+        setError(t('error.rules_save'));
         return;
       }
       setSettings((res.data.settings as Settings | undefined) ?? payload);
       setRulesOpen(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save alert rules');
+      setError(e instanceof Error ? e.message : t('error.rules_save'));
     } finally {
       setSaving(false);
     }
@@ -382,573 +564,289 @@ export function EndpointWatchPage() {
     setSettings((prev) => (prev ? { ...prev, [key]: value } : { [key]: value }));
   }
 
-  function updateChartHover(pt: HistoryPoint, clientX: number, clientY: number): void {
-    const box = chartRef.current?.getBoundingClientRect();
-    if (!box) {
-      return;
-    }
-    setChartHover({
-      point: pt,
-      x: Math.min(box.width - 12, Math.max(12, clientX - box.left)),
-      y: Math.max(8, clientY - box.top - 8),
-    });
-  }
-
-  function onBarPointer(pt: HistoryPoint, e: ReactPointerEvent<HTMLDivElement>): void {
-    updateChartHover(pt, e.clientX, e.clientY);
-  }
-
   const endpoints = snapshot?.endpoints ?? [];
   const trunks = snapshot?.trunks?.items ?? [];
   const trunkOverall = snapshot?.trunks?.overall ?? {};
   const showTrunks = monitorTab === 'trunks';
-  const chartSeries = showTrunks ? trunkHistory : history;
-  const maxOnline = Math.max(1, ...history.map((h) => Number(h.online ?? 0)), Number(snapshot?.online ?? 0));
-  const maxTrunk = Math.max(1, ...trunkHistory.map((h) => Number(h.current ?? 0)), Number(trunkOverall.current ?? 0));
   const trunkPeak = trunkHistory.reduce((m, p) => Math.max(m, Number(p.current ?? 0)), 0);
 
   return (
-    <Page title={t('page.title')} lede={t('page.lede')}>
-      <div className="ew-shell">
-        {error ? <Alert tone="danger">{error}</Alert> : null}
-        {!snapshot && !error ? <BootSplash embed /> : null}
-        {snapshot?.maintenance?.active ? (
-          <Alert tone="warning">{snapshot.maintenance.message || 'Maintenance — alerts muted'}</Alert>
-        ) : null}
-
-        {snapshot ? (
-          <>
-        <div className="ew-toolbar">
-          <Button type="button" viewOk onClick={() => void refresh()} disabled={busy}>
-            {busy ? t('action.refreshing') : t('action.refresh')}
-          </Button>
-          <Button type="button" variant="secondary" viewOk onClick={() => void openRules()}>
+    <Page
+      title={t('page.title')}
+      lede={t('page.lede')}
+      meta={
+        snapshot?.generated_at ? (
+          <small>{t(snapshot.cached ? 'updated.cached' : 'updated', { when: formatWhen(snapshot.generated_at) })}</small>
+        ) : null
+      }
+      actions={
+        <>
+          <Button variant="secondary" viewOk onClick={() => void openRules()}>
             {t('action.open_rules')}
           </Button>
-          {snapshot.generated_at ? (
-            <span className="ew-updated">
-              {t(snapshot.cached ? 'updated.cached' : 'updated', { when: snapshot.generated_at })}
-            </span>
-          ) : null}
-        </div>
-
-        <Tabs
-          aria-label={t('page.title')}
-          tabs={[
-            { id: 'endpoints', label: t('tab.monitor_endpoints'), badge: endpoints.length },
-            { id: 'trunks', label: t('tab.monitor_trunks'), badge: trunks.length },
-          ]}
-          current={monitorTab}
-          onChange={(id) => {
-            setMonitorTab(id === 'trunks' ? 'trunks' : 'endpoints');
-            setChartHover(null);
-          }}
-        />
-
-        <div className="ew-kpis" aria-label="KPIs">
-          {showTrunks ? (
-            <>
-              <div className="ew-kpi is-ok"><span className="ew-kpi-label">{t('kpi.trunk_now')}</span><strong>{trunkOverall.current ?? 0}</strong></div>
-              <div className="ew-kpi"><span className="ew-kpi-label">{t('kpi.trunk_in')}</span><strong>{trunkOverall.inbound ?? 0}</strong></div>
-              <div className="ew-kpi"><span className="ew-kpi-label">{t('kpi.trunk_out')}</span><strong>{trunkOverall.outbound ?? 0}</strong></div>
-              <div className="ew-kpi is-warn"><span className="ew-kpi-label">{t('kpi.trunk_peak')}</span><strong>{trunkPeak}</strong></div>
-              <div className="ew-kpi"><span className="ew-kpi-label">{t('kpi.trunks')}</span><strong>{trunks.length}</strong></div>
-            </>
-          ) : (
-            <>
-              <div className="ew-kpi"><span className="ew-kpi-label">{t('kpi.total')}</span><strong>{snapshot.total ?? '—'}</strong></div>
-              <div className="ew-kpi is-ok"><span className="ew-kpi-label">{t('kpi.online')}</span><strong>{snapshot.online ?? '—'}</strong></div>
-              <div className="ew-kpi is-bad"><span className="ew-kpi-label">{t('kpi.offline')}</span><strong>{snapshot.offline ?? '—'}</strong></div>
-              <div className="ew-kpi is-warn"><span className="ew-kpi-label">{t('kpi.flapping')}</span><strong>{snapshot.flapping ?? '—'}</strong></div>
-              <div className="ew-kpi is-warn"><span className="ew-kpi-label">{t('kpi.high_rtt')}</span><strong>{snapshot.high_rtt ?? '—'}</strong></div>
-            </>
-          )}
-        </div>
-
-        <Panel title={showTrunks ? t('section.trunk_call_history') : t('section.history')}>
-          <div className="ew-range" role="group" aria-label={t('section.history')}>
-            {(['24h', '7d', '30d'] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                className={range === r ? 'is-active ax-view-ok' : 'ax-view-ok'}
-                disabled={filterBusy}
-                onClick={() => setRange(r)}
-              >
-                {t(`range.${r}`)}
-              </button>
-            ))}
-            {filterBusy ? (
-              <span className="ew-range-busy" role="status" aria-live="polite">
-                <Spinner />
-                {t('filter.applying')}
-              </span>
-            ) : null}
-          </div>
-          <div
-            ref={chartRef}
-            className={`ew-chart${filterBusy ? ' is-busy' : ''}`}
-            role="img"
-            aria-busy={filterBusy}
-            aria-label={t('section.history')}
-            onPointerLeave={() => setChartHover(null)}
-          >
-            {chartSeries.length === 0 ? (
-              <p className="ew-muted">{showTrunks ? t('empty.no_trunk_traffic') : t('empty.loading')}</p>
-            ) : (
-              chartSeries.map((pt, i) => {
-                const value = showTrunks ? Number(pt.current ?? 0) : Number(pt.online ?? 0);
-                const max = showTrunks ? maxTrunk : maxOnline;
-                const h = Math.max(4, Math.round((value / max) * 100));
-                return (
-                  <div
-                    key={`${pt.sampled_at}-${i}`}
-                    className="ew-bar"
-                    style={{ height: `${h}%` }}
-                    onPointerEnter={(e) => onBarPointer(pt, e)}
-                    onPointerMove={(e) => onBarPointer(pt, e)}
+          <Button variant="secondary" viewOk busy={busy} onClick={() => void refresh()}>
+            {busy ? t('action.refreshing') : t('action.refresh')}
+          </Button>
+        </>
+      }
+    >
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      {!snapshot && !error ? <BootSplash embed /> : null}
+      {snapshot?.maintenance?.active ? (
+        <Alert tone="warning">{snapshot.maintenance.message || t('maintenance.active')}</Alert>
+      ) : null}
+      {snapshot ? (
+        <>
+          <Tabs
+            aria-label={t('page.title')}
+            tabs={[
+              { id: 'endpoints', label: t('tab.monitor_endpoints'), badge: endpoints.length },
+              { id: 'trunks', label: t('tab.monitor_trunks'), badge: trunks.length },
+            ]}
+            current={monitorTab}
+            onChange={(id) => setMonitorTab(id === 'trunks' ? 'trunks' : 'endpoints')}
+          />
+          <ReportFrame
+            busy={filterBusy}
+            metrics={
+              showTrunks ? (
+                <>
+                  <Metric label={t('kpi.trunk_now')} value={trunkOverall.current ?? 0} />
+                  <Metric label={t('kpi.trunk_in')} value={trunkOverall.inbound ?? 0} />
+                  <Metric label={t('kpi.trunk_out')} value={trunkOverall.outbound ?? 0} />
+                  <Metric label={t('kpi.trunk_peak')} value={trunkPeak} />
+                  <Metric label={t('kpi.trunks')} value={trunks.length} />
+                </>
+              ) : (
+                <>
+                  <Metric label={t('kpi.total')} value={snapshot.total ?? '—'} />
+                  <Metric label={t('kpi.online')} value={snapshot.online ?? '—'} />
+                  <Metric label={t('kpi.offline')} value={snapshot.offline ?? '—'} tone={(snapshot.offline ?? 0) > 0 ? 'danger' : 'neutral'} />
+                  <Metric
+                    label={t('kpi.flapping')}
+                    help={t('kpi.help.flapping')}
+                    value={snapshot.flapping ?? '—'}
+                    tone={(snapshot.flapping ?? 0) > 0 ? 'warning' : 'neutral'}
                   />
-                );
-              })
-            )}
-            {chartHover ? (
-              <div
-                className="ew-chart-tip"
-                style={{ left: chartHover.x, top: chartHover.y }}
-                role="tooltip"
+                  <Metric
+                    label={t('kpi.high_rtt')}
+                    help={t('kpi.help.high_rtt')}
+                    value={snapshot.high_rtt ?? '—'}
+                    tone={(snapshot.high_rtt ?? 0) > 0 ? 'warning' : 'neutral'}
+                  />
+                </>
+              )
+            }
+            picture={
+              <ReportCard
+                wide
+                title={showTrunks ? t('section.trunk_call_history') : t('section.history')}
+                action={
+                  <RangeBar
+                    presets={RANGES.map((key) => ({ key, label: t(`range.${key}`) }))}
+                    value={range}
+                    onPick={(key) => setRange(key as Range)}
+                  />
+                }
               >
-                <div className="ew-chart-tip-when">{formatWhen(chartHover.point.sampled_at)}</div>
-                {showTrunks ? (
-                  <>
-                    <div>{t('kpi.trunk_now')}: <strong>{chartHover.point.current ?? 0}</strong></div>
-                    <div>{t('kpi.trunk_in')}: <strong>{chartHover.point.inbound ?? 0}</strong></div>
-                    <div>{t('kpi.trunk_out')}: <strong>{chartHover.point.outbound ?? 0}</strong></div>
-                  </>
-                ) : (
-                  <>
-                    <div>{t('kpi.online')}: <strong>{chartHover.point.online ?? 0}</strong></div>
-                    <div>{t('kpi.offline')}: <strong>{chartHover.point.offline ?? 0}</strong></div>
-                    <div>{t('kpi.total')}: <strong>{chartHover.point.total ?? 0}</strong></div>
-                    <div>{t('kpi.flapping')}: <strong>{chartHover.point.flapping ?? 0}</strong></div>
-                    <div>{t('kpi.high_rtt')}: <strong>{chartHover.point.high_rtt ?? 0}</strong></div>
-                  </>
-                )}
-              </div>
-            ) : null}
-            {filterBusy ? (
-              <div className="ew-chart-busy" role="status" aria-live="polite">
-                <Spinner />
-                {t('filter.applying')}
-              </div>
-            ) : null}
-          </div>
-        </Panel>
-
-        <div className="ew-monitor">
-          <TabPanel id="endpoints" current={monitorTab} className="ew-monitor-panel">
-            <Panel title={t('section.endpoints')}>
-              {endpoints.length === 0 ? (
-                <p className="ew-muted">{t('empty.no_endpoints')}</p>
-              ) : (
-                <div className="ew-table-scroll">
-                  <table className="ew-table ew-table--endpoints">
-                    <thead>
-                      <tr>
-                        <th className="ax-col-expand" />
-                        <th>{t('col.extension')}</th>
-                        <th>{t('col.device')}</th>
-                        <th>{t('col.status')}</th>
-                        <th>{t('col.instances')}</th>
-                        <th>{t('col.rtt')}</th>
-                        <th>{t('col.ip')}</th>
-                        <th>{t('col.geo')}</th>
-                        <th>{t('col.history')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {endpoints.map((ep) => {
-                        const rowKey = ep.id || ep.extension_id || ep.number || '';
-                        const instances = extensionInstances(ep);
-                        const nestedContacts = instances.reduce((n, i) => n + (i.contact_items?.length ?? 0), 0);
-                        const canExpand = instances.length > 1 || nestedContacts > 1;
-                        const isOpen = expandedExt === rowKey;
-                        const rh = ep.reg_history;
-                        const histTitle = ep.number
-                          ? `${ep.number}${ep.display_name ? ` · ${ep.display_name}` : ''}`
-                          : (ep.label || ep.id || '—');
-                        const contactCount = ep.contacts ?? instances.reduce((n, i) => n + (i.contacts ?? 0), 0);
-                        const instanceCount = instances.length || (ep.device_count ?? 0);
-                        const contactsLabel = ep.max_contacts != null
-                          ? `${contactCount || (ep.status === 'online' ? 1 : 0)} / ${ep.max_contacts}`
-                          : `${instanceCount}${contactCount > instanceCount ? ` · ${contactCount}` : ''}`;
-                        const historyId = ep.extension_id || ep.id;
-                        return (
-                          <Fragment key={rowKey || histTitle}>
-                            <tr className={isOpen ? 'is-open' : undefined}>
-                              <td className="ax-col-expand">
-                                {canExpand ? (
-                                  <RowExpandButton
-                                    open={isOpen}
-                                    onClick={() => setExpandedExt(isOpen ? null : rowKey)}
-                                    label={t('aria.toggle_instances')}
-                                  />
-                                ) : (
-                                  <span className="ax-row-expand-spacer" />
-                                )}
-                              </td>
-                              <td>
-                                {ep.number || '—'}
-                                {ep.display_name ? ` · ${ep.display_name}` : ''}
-                              </td>
-                              <td>
-                                {ep.label || '—'}
-                              </td>
-                              <td><span className={`ew-status is-${ep.status || 'muted'}`}>{ep.status || '—'}</span></td>
-                              <td>
-                                <span className="ew-contacts-count">{contactsLabel}</span>
-                                {!canExpand && ep.user_agent ? (
-                                  <div className="ew-muted ew-contact-ua">{ep.user_agent}</div>
-                                ) : null}
-                              </td>
-                              <td>{ep.rtt_ms != null ? `${ep.rtt_ms} ms` : '—'}</td>
-                              <td><code>{formatIp(ep.device_ip, ep.network_ip)}</code></td>
-                              <td><GeoCell geo={ep.geo} /></td>
-                              <td>
-                                {historyId ? (
-                                  <div className="ew-reg-cell">
-                                    {rh?.last_reg_at ? (
-                                      <div className="ew-reg-cell-line">
-                                        <span className="ew-reg-cell-label">{t('reg.cell.last')}</span>{' '}
-                                        {rh.last_reg_at}
-                                      </div>
-                                    ) : (
-                                      <div className="ew-reg-cell-line ew-muted">{t('reg.cell.none')}</div>
-                                    )}
-                                    {(rh?.last_network_ip || rh?.last_device_ip) ? (
-                                      <div className="ew-reg-cell-line">
-                                        <span className="ew-reg-cell-label">{t('reg.cell.ip')}</span>{' '}
-                                        {rh.last_network_ip || rh.last_device_ip}
-                                      </div>
-                                    ) : null}
-                                    {(rh?.drops_7d ?? 0) > 0 ? (
-                                      <div className="ew-reg-cell-line ew-muted">
-                                        {t('reg.cell.drops', { count: String(rh?.drops_7d ?? 0) })}
-                                      </div>
-                                    ) : null}
-                                    <Button
-                                      type="button"
-                                      variant="secondary"
-                                      onClick={() => setRegDetail({ id: historyId, title: histTitle })}
-                                    >
-                                      {t('reg.view_history')}
-                                    </Button>
-                                  </div>
-                                ) : (
-                                  <span className="ew-muted">—</span>
-                                )}
-                              </td>
-                            </tr>
-                            {isOpen ? (
-                              <tr className="ew-instances-row">
-                                <td colSpan={9}>
-                                  <div className="ew-instances">
-                                    <header>
-                                      <strong>{t('instances.title')}</strong>
-                                      <span className="ew-muted">
-                                        {t('instances.subtitle', {
-                                          count: String(instances.length),
-                                          extension: ep.number || histTitle,
-                                        })}
-                                      </span>
-                                    </header>
-                                    {instances.length === 0 ? (
-                                      <p className="ew-muted">{t('instances.empty')}</p>
-                                    ) : (
-                                      <table className="ew-table ew-table--instances">
-                                        <thead>
-                                          <tr>
-                                            <th>{t('col.device')}</th>
-                                            <th>{t('col.status')}</th>
-                                            <th>{t('col.instances')}</th>
-                                            <th>{t('col.rtt')}</th>
-                                            <th>{t('col.ip')}</th>
-                                            <th>{t('col.geo')}</th>
-                                            <th>{t('col.ua')}</th>
-                                          </tr>
-                                        </thead>
-                                        <tbody>
-                                          {instances.map((inst, idx) => {
-                                            const nested = inst.contact_items ?? [];
-                                            const showNested = nested.length > 1;
-                                            return (
-                                              <Fragment key={inst.device_id || `${rowKey}-i-${idx}`}>
-                                                <tr>
-                                                  <td>
-                                                    {inst.label || inst.type || t('col.instance_child')}
-                                                    {inst.endpoint ? (
-                                                      <div className="ew-muted ew-contact-ua"><code>{inst.endpoint}</code></div>
-                                                    ) : null}
-                                                  </td>
-                                                  <td>
-                                                    <span className={`ew-status is-${inst.status || 'muted'}`}>
-                                                      {inst.status || '—'}
-                                                    </span>
-                                                  </td>
-                                                  <td>
-                                                    <span className="ew-contacts-count">
-                                                      {inst.max_contacts != null
-                                                        ? `${inst.contacts ?? 0} / ${inst.max_contacts}`
-                                                        : String(inst.contacts ?? (nested.length || 0))}
-                                                    </span>
-                                                  </td>
-                                                  <td>{inst.rtt_ms != null ? `${inst.rtt_ms} ms` : '—'}</td>
-                                                  <td><code>{formatIp(inst.device_ip, inst.network_ip)}</code></td>
-                                                  <td><GeoCell geo={inst.geo} /></td>
-                                                  <td>
-                                                    <span className="ew-contact-ua">{inst.user_agent || '—'}</span>
-                                                  </td>
-                                                </tr>
-                                                {showNested
-                                                  ? nested.map((ci, cidx) => {
-                                                      const qs = (ci.qualify_status || '').toLowerCase();
-                                                      let childStatus = ci.status || inst.status || 'online';
-                                                      if (qs === 'unavail' || qs === 'unreachable') childStatus = 'offline';
-                                                      return (
-                                                        <tr
-                                                          key={ci.contact_key || `${inst.device_id}-c-${cidx}`}
-                                                          className="ew-row-contact"
-                                                        >
-                                                          <td>
-                                                            <span className="ew-contact-indent">
-                                                              {t('col.instance_child')} #{cidx + 1}
-                                                            </span>
-                                                          </td>
-                                                          <td>
-                                                            <span className={`ew-status is-${childStatus}`}>
-                                                              {childStatus}
-                                                            </span>
-                                                          </td>
-                                                          <td>—</td>
-                                                          <td>{ci.rtt_ms != null ? `${ci.rtt_ms} ms` : '—'}</td>
-                                                          <td><code>{formatIp(ci.device_ip, ci.network_ip)}</code></td>
-                                                          <td><GeoCell geo={ci.geo} /></td>
-                                                          <td>
-                                                            <span className="ew-contact-ua">{ci.user_agent || '—'}</span>
-                                                          </td>
-                                                        </tr>
-                                                      );
-                                                    })
-                                                  : null}
-                                              </Fragment>
-                                            );
-                                          })}
-                                        </tbody>
-                                      </table>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            ) : null}
-                          </Fragment>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Panel>
-          </TabPanel>
-
-          <TabPanel id="trunks" current={monitorTab} className="ew-monitor-panel">
-            <Panel title={t('section.trunks')}>
-              {trunks.length === 0 ? (
-                <p className="ew-muted">{t('empty.no_trunks')}</p>
-              ) : (
-                <div className="ew-table-scroll">
-                  <table className="ew-table">
-                    <thead>
-                      <tr>
-                        <th>{t('col.trunk')}</th>
-                        <th>{t('col.status')}</th>
-                        <th>{t('col.on_a_call')}</th>
-                        <th>{t('col.in_out')}</th>
-                        <th>{t('col.how_full')}</th>
-                        <th>{t('col.rtt')}</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {trunks.map((tr) => (
-                        <tr key={tr.id}>
-                          <td>{tr.name || tr.id}{tr.direction ? ` (${tr.direction})` : ''}</td>
-                          <td>
-                            <span className={`ew-status ${trunkStatusClass(trunkStatusKey(tr))}`}>
-                              {tr.sends_register
-                                ? t(`trunk.reg.${trunkStatusKey(tr)}`)
-                                : (tr.status || '—')}
-                            </span>
-                            {tr.sends_register && tr.reg_updated_at ? (
-                              <span className="ew-status-sub">{formatWhen(tr.reg_updated_at)}</span>
-                            ) : null}
-                          </td>
-                          <td>{tr.calls ?? 0}</td>
-                          <td>{tr.inbound ?? 0} / {tr.outbound ?? 0}</td>
-                          <td>{tr.utilization != null ? `${tr.utilization}%` : t('trunk.unlimited')}</td>
-                          <td>{tr.rtt_ms != null ? `${tr.rtt_ms} ms` : '—'}</td>
-                          <td>
-                            {tr.id ? (
-                              <button
-                                type="button"
-                                className="ew-link"
-                                onClick={() => setTrunkDetail({ id: tr.id as string, title: tr.name || tr.id })}
-                              >
-                                {t('reg.view_history')}
-                              </button>
-                            ) : null}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Panel>
-          </TabPanel>
-        </div>
-
-        <p className="ew-geoip-credit">
-          <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">
-            {t('geoip.attribution')}
-          </a>
-          <span className="ew-geoip-credit-hint">{t('geoip.attribution_hint')}</span>
-        </p>
-          </>
-        ) : null}
-      </div>
+                {showTrunks ? <TrunkChart points={trunkHistory} /> : <OnlineChart points={history} />}
+              </ReportCard>
+            }
+          >
+            {showTrunks ? (
+              <DataTable
+                label={t('section.trunks')}
+                rows={trunks}
+                rowKey={(tr) => String(tr.id ?? tr.name)}
+                onRow={(tr) => tr.id && setTrunkDetail({ id: tr.id, title: tr.name || tr.id })}
+                empty={<p>{t('empty.no_trunks')}</p>}
+                columns={[
+                  {
+                    key: 'trunk',
+                    label: t('col.trunk'),
+                    render: (tr) => (
+                      <>
+                        <CellTitle>{tr.name || tr.id}</CellTitle>
+                        {tr.direction ? <CellSub>{word(t, 'direction', tr.direction)}</CellSub> : null}
+                      </>
+                    ),
+                  },
+                  {
+                    key: 'status',
+                    label: t('col.status'),
+                    render: (tr) => (
+                      <>
+                        <Status
+                          status={trunkStatusKey(tr)}
+                          label={tr.sends_register ? t(`trunk.reg.${trunkStatusKey(tr)}`) : word(t, 'status', tr.status)}
+                        />
+                        {tr.sends_register && tr.reg_updated_at ? <CellSub>{formatWhen(tr.reg_updated_at)}</CellSub> : null}
+                      </>
+                    ),
+                  },
+                  { key: 'calls', label: t('col.on_a_call'), align: 'end', render: (tr) => tr.calls ?? 0 },
+                  { key: 'inout', label: t('col.in_out'), align: 'end', render: (tr) => `${tr.inbound ?? 0} / ${tr.outbound ?? 0}` },
+                  {
+                    key: 'full',
+                    label: t('col.how_full'),
+                    align: 'end',
+                    render: (tr) => (tr.utilization != null ? `${Math.round(tr.utilization)}%` : t('trunk.unlimited')),
+                  },
+                  { key: 'rtt', label: t('col.rtt'), help: t('col.help.rtt'), align: 'end', render: (tr) => ms(tr.rtt_ms) },
+                  {
+                    key: 'history',
+                    label: t('col.history'),
+                    hideLabel: true,
+                    align: 'end',
+                    render: (tr) =>
+                      tr.id ? (
+                        <Button variant="ghost" viewOk onClick={() => setTrunkDetail({ id: tr.id as string, title: tr.name || (tr.id as string) })}>
+                          {t('reg.view_history')}
+                        </Button>
+                      ) : null,
+                  },
+                ]}
+              />
+            ) : (
+              <DataTable
+                label={t('section.endpoints')}
+                rows={endpoints}
+                rowKey={endpointKey}
+                empty={<p>{t('empty.no_endpoints')}</p>}
+                detail={(ep) => (expandedExt === endpointKey(ep) ? <Devices row={ep} /> : null)}
+                columns={[
+                  {
+                    key: 'expand',
+                    label: t('aria.toggle_instances'),
+                    hideLabel: true,
+                    className: 'ax-col-expand',
+                    render: (ep) => {
+                      const key = endpointKey(ep);
+                      return canExpand(ep) ? (
+                        <RowExpandButton
+                          open={expandedExt === key}
+                          onClick={() => setExpandedExt(expandedExt === key ? null : key)}
+                          label={t('aria.toggle_instances')}
+                        />
+                      ) : (
+                        <span className="ax-row-expand-spacer" />
+                      );
+                    },
+                  },
+                  {
+                    key: 'extension',
+                    label: t('col.extension'),
+                    render: (ep) => (
+                      <>
+                        <CellTitle>{[ep.number, ep.display_name].filter(Boolean).join(' ') || '—'}</CellTitle>
+                        {ep.label ? <CellSub>{ep.label}</CellSub> : null}
+                      </>
+                    ),
+                  },
+                  { key: 'status', label: t('col.status'), render: (ep) => <Status status={ep.status} label={word(t, 'status', ep.status)} /> },
+                  {
+                    key: 'devices',
+                    label: t('col.instances'),
+                    render: (ep) => (
+                      <>
+                        {contactsLabel(ep)}
+                        {!canExpand(ep) && ep.user_agent ? <CellSub>{ep.user_agent}</CellSub> : null}
+                      </>
+                    ),
+                  },
+                  { key: 'rtt', label: t('col.rtt'), help: t('col.help.rtt'), align: 'end', render: (ep) => ms(ep.rtt_ms) },
+                  { key: 'ip', label: t('col.ip'), render: (ep) => formatIp(ep.device_ip, ep.network_ip) },
+                  { key: 'geo', label: t('col.geo'), render: (ep) => <GeoCell geo={ep.geo} /> },
+                  {
+                    key: 'history',
+                    label: t('reg.cell.last'),
+                    render: (ep) => {
+                      const past = ep.reg_history;
+                      const id = ep.extension_id || ep.id;
+                      const ip = past?.last_network_ip || past?.last_device_ip;
+                      if (!id) {
+                        return '—';
+                      }
+                      return (
+                        <>
+                          {past?.last_reg_at ? formatWhen(past.last_reg_at) : t('reg.cell.none')}
+                          {ip || (past?.drops_7d ?? 0) > 0 ? (
+                            <CellSub>
+                              {[ip, (past?.drops_7d ?? 0) > 0 ? t('reg.cell.drops', { count: String(past?.drops_7d) }) : '']
+                                .filter(Boolean)
+                                .join(', ')}
+                            </CellSub>
+                          ) : null}
+                        </>
+                      );
+                    },
+                  },
+                  {
+                    key: 'open',
+                    label: t('col.history'),
+                    hideLabel: true,
+                    align: 'end',
+                    render: (ep) => {
+                      const id = ep.extension_id || ep.id;
+                      return id ? (
+                        <Button
+                          variant="ghost"
+                          viewOk
+                          onClick={() => setRegDetail({ id, title: [ep.number, ep.display_name].filter(Boolean).join(' · ') || ep.label || id })}
+                        >
+                          {t('reg.view_history')}
+                        </Button>
+                      ) : null;
+                    },
+                  },
+                ]}
+              />
+            )}
+          </ReportFrame>
+          <GeoCredit />
+        </>
+      ) : null}
 
       {rulesOpen ? (
-        <Modal title={t('action.open_rules')} onClose={() => setRulesOpen(false)} size="lg">
+        <Modal
+          title={t('action.open_rules')}
+          hint={t('rules.hint')}
+          size="lg"
+          onClose={() => setRulesOpen(false)}
+          footer={
+            <>
+              <Button variant="secondary" viewOk onClick={() => setRulesOpen(false)}>
+                {t('action.cancel')}
+              </Button>
+              <Button type="submit" variant="primary" form="ew-rules" busy={saving} disabled={!settings || viewOnly}>
+                {t('action.save_rules')}
+              </Button>
+            </>
+          }
+        >
           {settings ? (
-            <form className="ew-rules-form" onSubmit={(e) => void saveRules(e)}>
+            <form id="ew-rules" onSubmit={(e) => void saveRules(e)}>
               <Tabs
                 tabs={RULE_TABS.map((tab) => ({ id: tab.id, label: t(tab.labelKey) }))}
                 current={ruleTab}
                 onChange={setRuleTab}
               />
-              <div className="ew-modal-body">
-                {ruleTab === 'thresholds' ? (
-                  <Fields>
-                    <Field name="alert_grace_period" label="Alert grace (seconds)">
-                      <input type="number" value={Number(settings.alert_grace_period ?? 60)} onChange={(e) => setSetting('alert_grace_period', Number(e.target.value))} />
-                    </Field>
-                    <Field name="alert_cooldown_period" label="Cooldownoldown (seconds)">
-                      <input type="number" value={Number(settings.alert_cooldown_period ?? 900)} onChange={(e) => setSetting('alert_cooldown_period', Number(e.target.value))} />
-                    </Field>
-                    <Field name="rtt_warn_ms" label="RTT warn (ms)">
-                      <input type="number" value={Number(settings.rtt_warn_ms ?? 500)} onChange={(e) => setSetting('rtt_warn_ms', Number(e.target.value))} />
-                    </Field>
-                    <Field name="rtt_critical_ms" label="RTT critical (ms)">
-                      <input type="number" value={Number(settings.rtt_critical_ms ?? 700)} onChange={(e) => setSetting('rtt_critical_ms', Number(e.target.value))} />
-                    </Field>
-                    <Field name="flap_window_minutes" label="Flap window (minutes)">
-                      <input type="number" value={Number(settings.flap_window_minutes ?? 30)} onChange={(e) => setSetting('flap_window_minutes', Number(e.target.value))} />
-                    </Field>
-                    <Field name="flap_threshold" label="Flap threshold">
-                      <input type="number" value={Number(settings.flap_threshold ?? 8)} onChange={(e) => setSetting('flap_threshold', Number(e.target.value))} />
-                    </Field>
-                  </Fields>
-                ) : null}
-                {ruleTab === 'endpoints' ? (
-                  <Fields>
-                    <Field name="reg_drop_enabled" label="Registration drop alerts">
-                      <Toggle
-                        checked={Boolean(settings.reg_drop_enabled)}
-                        onChange={(next) => setSetting('reg_drop_enabled', next)}
-                      />
-                    </Field>
-                    <Field name="reg_drop_percent" label="Drop percent">
-                      <input type="number" value={Number(settings.reg_drop_percent ?? 20)} onChange={(e) => setSetting('reg_drop_percent', Number(e.target.value))} />
-                    </Field>
-                    <Field name="flap_alert_enabled" label="Flapping alerts">
-                      <Toggle
-                        checked={Boolean(settings.flap_alert_enabled)}
-                        onChange={(next) => setSetting('flap_alert_enabled', next)}
-                      />
-                    </Field>
-                  </Fields>
-                ) : null}
-                {ruleTab === 'trunks' ? (
-                  <Fields>
-                    <Field name="trunk_status_enabled" label="Trunk status alerts">
-                      <Toggle
-                        checked={Boolean(settings.trunk_status_enabled)}
-                        onChange={(next) => setSetting('trunk_status_enabled', next)}
-                      />
-                    </Field>
-                    <Field name="trunk_alert_down" label="Alert on trunk down">
-                      <Toggle
-                        checked={Boolean(settings.trunk_alert_down)}
-                        onChange={(next) => setSetting('trunk_alert_down', next)}
-                      />
-                    </Field>
-                    <Field name="trunk_alert_up" label="Alert on trunk up">
-                      <Toggle
-                        checked={Boolean(settings.trunk_alert_up)}
-                        onChange={(next) => setSetting('trunk_alert_up', next)}
-                      />
-                    </Field>
-                    <Field name="trunk_alert_degrade" label="Alert on trunk degrade">
-                      <Toggle
-                        checked={Boolean(settings.trunk_alert_degrade)}
-                        onChange={(next) => setSetting('trunk_alert_degrade', next)}
-                      />
-                    </Field>
-                    <Field name="call_spike_enabled" label="Call volume spike alerts">
-                      <Toggle
-                        checked={Boolean(settings.call_spike_enabled)}
-                        onChange={(next) => setSetting('call_spike_enabled', next)}
-                      />
-                    </Field>
-                    <Field name="trunk_util_enabled" label={t('label.trunk_util_enabled')} help={t('help.trunk_util_enabled')}>
-                      <Toggle
-                        checked={Boolean(settings.trunk_util_enabled)}
-                        onChange={(next) => setSetting('trunk_util_enabled', next)}
-                      />
-                    </Field>
-                    <Field name="trunk_util_warn" label={t('label.trunk_util_warn')}>
-                      <input type="number" value={Number(settings.trunk_util_warn ?? 80)} onChange={(e) => setSetting('trunk_util_warn', Number(e.target.value))} />
-                    </Field>
-                  </Fields>
-                ) : null}
-                {ruleTab === 'maintenance' ? (
-                  <Fields>
-                    <Field name="maintenance_mode" label="Maintenance mode" help="Mute all alerts while maintenance is on.">
-                      <Toggle
-                        checked={Boolean(settings.maintenance_mode)}
-                        onChange={(next) => setSetting('maintenance_mode', next)}
-                      />
-                    </Field>
-                    <Field name="maintenance_schedule_enabled" label="Scheduled maintenance">
-                      <Toggle
-                        checked={Boolean(settings.maintenance_schedule_enabled)}
-                        onChange={(next) => setSetting('maintenance_schedule_enabled', next)}
-                      />
-                    </Field>
-                    <Field name="maintenance_start" label="Start (HH:MM)">
-                      <input type="text" value={String(settings.maintenance_start ?? '22:00')} onChange={(e) => setSetting('maintenance_start', e.target.value)} />
-                    </Field>
-                    <Field name="maintenance_end" label="End (HH:MM)">
-                      <input type="text" value={String(settings.maintenance_end ?? '06:00')} onChange={(e) => setSetting('maintenance_end', e.target.value)} />
-                    </Field>
-                  </Fields>
-                ) : null}
-              </div>
-              <div className="ew-toolbar">
-                <Button type="submit" disabled={saving || viewOnly}>{saving ? 'Saving…' : t('action.save_rules')}</Button>
-              </div>
+              <Fields>
+                {(RULES[ruleTab] ?? []).map(([name, kind, start]) => (
+                  <Field key={name} name={name} label={t(`label.${name}`) + (UNITS[name] ? ` (${t(`unit.${UNITS[name]}`)})` : '')} help={t(`help.${name}`)}>
+                    {kind === 'switch' ? (
+                      <Toggle checked={Boolean(settings[name])} onChange={(next) => setSetting(name, next)} />
+                    ) : kind === 'number' ? (
+                      <input type="number" value={Number(settings[name] ?? start)} onChange={(e) => setSetting(name, Number(e.target.value))} />
+                    ) : (
+                      <input type="time" value={String(settings[name] ?? start)} onChange={(e) => setSetting(name, e.target.value)} />
+                    )}
+                  </Field>
+                ))}
+              </Fields>
             </form>
           ) : (
-            <p className="ew-muted">{t('empty.loading')}</p>
+            <p className="ax-muted">{t('empty.loading')}</p>
           )}
         </Modal>
       ) : null}

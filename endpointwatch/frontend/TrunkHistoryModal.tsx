@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
-import { Modal, Spinner } from '@captaincore/ui';
+import { Chart, DataTable, Legend, Metric, Modal, RangeBar, ReportCard, ReportFrame, type ChartSeries } from '@captaincore/ui';
+import { chartTime } from './geoDisplay';
 
 type Point = { sampled_at?: string; current?: number; inbound?: number; outbound?: number };
 type LiveLeg = {
@@ -27,13 +28,10 @@ function formatWhen(raw?: string | null): string {
   return d.toLocaleString(undefined, {
     day: 'numeric',
     month: 'short',
-    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
 }
-
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function TrunkHistoryModal({
   trunkId,
@@ -48,8 +46,6 @@ export function TrunkHistoryModal({
   const [range, setRange] = useState<'24h' | '7d' | '30d'>('24h');
   const [detail, setDetail] = useState<Detail | null>(null);
   const [filterBusy, setFilterBusy] = useState(true);
-  const [hover, setHover] = useState<{ point: Point; x: number; y: number } | null>(null);
-  const chartRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,176 +67,160 @@ export function TrunkHistoryModal({
     };
   }, [trunkId, range]);
 
-  const history = detail?.history ?? [];
-  const max = Math.max(1, ...history.map((p) => Number(p.current ?? 0)));
-
-  function onBar(pt: Point, e: ReactPointerEvent<HTMLDivElement>): void {
-    const box = chartRef.current?.getBoundingClientRect();
-    setHover({
-      point: pt,
-      x: box ? e.clientX - box.left : e.clientX,
-      y: box ? e.clientY - box.top : e.clientY,
-    });
-  }
-
+  const registration = detail?.registration;
+  const legs = detail?.live?.channels ?? [];
+  const busy = detail?.peak?.calls ?? [];
   return (
-    <Modal size="lg" title={title} onClose={onClose}>
-      <div className="ew-range" role="group" aria-label={t('section.history')}>
-        {(['24h', '7d', '30d'] as const).map((r) => (
-          <button
-            key={r}
-            type="button"
-            className={range === r ? 'is-active' : undefined}
-            disabled={filterBusy}
-            onClick={() => setRange(r)}
-          >
-            {t(`range.${r}`)}
-          </button>
-        ))}
-        {filterBusy ? (
-          <span className="ew-range-busy" role="status" aria-live="polite">
-            <Spinner />
-            {t('filter.applying')}
-          </span>
-        ) : null}
-      </div>
-      <div className={filterBusy ? 'ew-history-body is-busy' : 'ew-history-body'} aria-busy={filterBusy}>
-      <div className="ew-kpis" aria-label={t('kpi.trunk_now')}>
-        <div className="ew-kpi is-ok">
-          <span className="ew-kpi-label">{t('kpi.trunk_now')}</span>
-          <strong>{detail?.live?.current ?? 0}</strong>
-        </div>
-        <div className="ew-kpi">
-          <span className="ew-kpi-label">{t('kpi.trunk_in')}</span>
-          <strong>{detail?.live?.inbound ?? 0}</strong>
-        </div>
-        <div className="ew-kpi">
-          <span className="ew-kpi-label">{t('kpi.trunk_out')}</span>
-          <strong>{detail?.live?.outbound ?? 0}</strong>
-        </div>
-        <div className="ew-kpi is-warn">
-          <span className="ew-kpi-label">{t('kpi.trunk_peak')}</span>
-          <strong>{detail?.peak?.peak ?? 0}</strong>
-        </div>
-      </div>
-      {detail?.peak?.at ? (
-        <p className="ew-muted">{t('trunk.busiest', { when: formatWhen(detail.peak.at) })}</p>
-      ) : null}
-      {detail?.registration?.sends ? (
-        <div className="ew-trunk-reg">
-          <h3 className="ew-muted">{t('section.trunk_registration')}</h3>
-          <p className="ew-muted">
-            {t(`trunk.reg.${detail.registration.status || 'unregistered'}`)}
-            {detail.registration.updated_at ? ` · ${formatWhen(detail.registration.updated_at)}` : ''}
-          </p>
-          {(detail.registration.events ?? []).length === 0 ? (
-            <p className="ew-muted">{t('trunk.reg.none')}</p>
-          ) : (
-            <ul className="ew-leg-list">
-              {(detail.registration.events ?? []).map((ev) => (
-                <li key={ev.id || `${ev.occurred_at}-${ev.event}`}>
-                  <span className={`ew-status ${ev.status === 'registered' ? 'is-online' : 'is-offline'}`}>
+    <Modal
+      size="lg"
+      title={title}
+      hint={detail?.peak?.at ? t('trunk.busiest', { when: formatWhen(detail.peak.at) }) : undefined}
+      onClose={onClose}
+    >
+      <ReportFrame
+        busy={filterBusy}
+        range={
+          <RangeBar
+            presets={(['24h', '7d', '30d'] as const).map((key) => ({ key, label: t(`range.${key}`) }))}
+            value={range}
+            onPick={(key) => setRange(key as typeof range)}
+          />
+        }
+        metrics={
+          <>
+            <Metric label={t('kpi.trunk_now')} value={detail?.live?.current ?? 0} />
+            <Metric label={t('kpi.trunk_in')} value={detail?.live?.inbound ?? 0} />
+            <Metric label={t('kpi.trunk_out')} value={detail?.live?.outbound ?? 0} />
+            <Metric label={t('kpi.trunk_peak')} value={detail?.peak?.peak ?? 0} />
+          </>
+        }
+        picture={
+          <>
+            <ReportCard wide title={t('section.trunk_call_history_one')}>
+              <TrunkChart points={detail?.history ?? []} />
+            </ReportCard>
+            {detail?.pattern ? (
+              <>
+                <ReportCard title={t('section.typical_hour')}>
+                  <AverageChart
+                    label={t('section.typical_hour')}
+                    points={(detail.pattern.hours ?? []).map((h) => [`${String(h.hour).padStart(2, '0')}:00`, h.average])}
+                  />
+                </ReportCard>
+                <ReportCard title={t('section.typical_weekday')}>
+                  <AverageChart
+                    label={t('section.typical_weekday')}
+                    points={(detail.pattern.weekdays ?? []).map((d) => [weekday(d.weekday), d.average])}
+                  />
+                </ReportCard>
+              </>
+            ) : null}
+          </>
+        }
+      >
+        {registration?.sends ? (
+          <DataTable
+            title={t('section.trunk_registration')}
+            tools={
+              <span className={`ax-status ${registration.status === 'registered' ? 'is-ok' : 'is-bad'}`}>
+                {t(`trunk.reg.${registration.status || 'unregistered'}`)}
+                {registration.updated_at ? `, ${formatWhen(registration.updated_at)}` : ''}
+              </span>
+            }
+            label={t('section.trunk_registration')}
+            rows={registration.events ?? []}
+            rowKey={(ev) => ev.id || `${ev.occurred_at}-${ev.event}`}
+            empty={<p>{t('trunk.reg.none')}</p>}
+            columns={[
+              { key: 'when', label: t('reg.col.when'), render: (ev) => formatWhen(ev.occurred_at) },
+              {
+                key: 'what',
+                label: t('reg.col.what'),
+                render: (ev) => (
+                  <span className={`ax-status ${ev.status === 'registered' ? 'is-ok' : 'is-bad'}`}>
                     {t(`trunk.reg.event.${ev.event || ev.status || 'unreg'}`)}
                   </span>
-                  {' · '}
-                  {formatWhen(ev.occurred_at)}
-                  {ev.server_uri ? ` · ${ev.server_uri}` : ''}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : null}
-      <div
-        ref={chartRef}
-        className="ew-chart"
-        role="img"
-        aria-label={t('section.history')}
-        onPointerLeave={() => setHover(null)}
-      >
-        {history.length === 0 ? (
-          <p className="ew-muted">{t('empty.no_trunk_traffic')}</p>
-        ) : (
-          history.map((pt, i) => (
-            <div
-              key={`${pt.sampled_at}-${i}`}
-              className="ew-bar"
-              style={{ height: `${Math.max(4, Math.round((Number(pt.current ?? 0) / max) * 100))}%` }}
-              onPointerEnter={(e) => onBar(pt, e)}
-              onPointerMove={(e) => onBar(pt, e)}
-            />
-          ))
-        )}
-        {hover ? (
-          <div className="ew-chart-tip" style={{ left: hover.x, top: hover.y }} role="tooltip">
-            <div className="ew-chart-tip-when">{formatWhen(hover.point.sampled_at)}</div>
-            <div>
-              {t('kpi.trunk_now')}: <strong>{hover.point.current ?? 0}</strong>
-            </div>
-            <div>
-              {t('kpi.trunk_in')}: <strong>{hover.point.inbound ?? 0}</strong>
-            </div>
-            <div>
-              {t('kpi.trunk_out')}: <strong>{hover.point.outbound ?? 0}</strong>
-            </div>
-          </div>
+                ),
+              },
+              { key: 'server', label: t('col.server'), render: (ev) => ev.server_uri || '—' },
+            ]}
+          />
         ) : null}
-        {filterBusy ? (
-          <div className="ew-chart-busy" role="status">
-            <Spinner />
-            {t('filter.applying')}
-          </div>
+        {legs.length > 0 ? (
+          <DataTable
+            title={t('section.on_a_call')}
+            label={t('section.on_a_call')}
+            rows={legs.map((leg, i) => ({ ...leg, key: String(i) }))}
+            rowKey={(leg) => leg.key}
+            columns={[
+              { key: 'from', label: t('col.from'), render: (leg) => leg.caller_number || '—' },
+              { key: 'to', label: t('col.to'), render: (leg) => leg.connected_number || '—' },
+              { key: 'direction', label: t('col.direction'), render: (leg) => leg.direction || '—' },
+              { key: 'length', label: t('col.length'), align: 'end', render: (leg) => clock(leg.duration) },
+            ]}
+          />
         ) : null}
-      </div>
-      {(detail?.live?.channels ?? []).length > 0 ? (
-        <div>
-          <h3 className="ew-muted">{t('section.on_a_call')}</h3>
-          <ul className="ew-leg-list">
-            {(detail?.live?.channels ?? []).map((leg, i) => (
-              <li key={i}>
-                {leg.caller_number || '—'} → {leg.connected_number || '—'} · {leg.direction || '—'} · {leg.duration ?? 0}s
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {(detail?.peak?.calls ?? []).length > 0 ? (
-        <div>
-          <h3 className="ew-muted">{t('section.busy_calls')}</h3>
-          <ul className="ew-leg-list">
-            {(detail?.peak?.calls ?? []).map((call, i) => (
-              <li key={call.linkedid || i}>
-                {call.source || '—'} → {call.destination || '—'} · {call.billsec ?? 0}s · {formatWhen(call.start_at)}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {detail?.pattern ? (
-        <div className="ew-pattern">
-          <div>
-            <h3 className="ew-muted">{t('section.typical_hour')}</h3>
-            <div className="ew-mini-bars">
-              {(detail.pattern.hours ?? []).map((h) => (
-                <div key={h.hour} className="ew-mini-bar" title={`${h.hour}:00 · ${h.average}`} style={{ height: `${Math.max(8, Math.min(72, h.average * 8))}px` }}>
-                  <span>{h.hour}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div>
-            <h3 className="ew-muted">{t('section.typical_weekday')}</h3>
-            <div className="ew-mini-bars">
-              {(detail.pattern.weekdays ?? []).map((d) => (
-                <div key={d.weekday} className="ew-mini-bar" title={`${WEEKDAYS[d.weekday] ?? d.weekday} · ${d.average}`} style={{ height: `${Math.max(8, Math.min(72, d.average * 8))}px` }}>
-                  <span>{WEEKDAYS[d.weekday] ?? d.weekday}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : null}
-      </div>
+        {busy.length > 0 ? (
+          <DataTable
+            title={t('section.busy_calls')}
+            label={t('section.busy_calls')}
+            rows={busy.map((call, i) => ({ ...call, key: call.linkedid || String(i) }))}
+            rowKey={(call) => call.key}
+            columns={[
+              { key: 'when', label: t('reg.col.when'), render: (call) => formatWhen(call.start_at) },
+              { key: 'from', label: t('col.from'), render: (call) => call.source || '—' },
+              { key: 'to', label: t('col.to'), render: (call) => call.destination || '—' },
+              { key: 'length', label: t('col.length'), align: 'end', render: (call) => clock(call.billsec) },
+            ]}
+          />
+        ) : null}
+      </ReportFrame>
     </Modal>
+  );
+}
+
+function clock(seconds = 0): string {
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+}
+
+/** Day 0 is Sunday. 2026-11-01 was one. */
+function weekday(day: number): string {
+  return new Date(Date.UTC(2026, 10, 1 + day)).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' });
+}
+
+function AverageChart({ label, points }: { label: string; points: Array<[string, number]> }) {
+  const t = useT('endpointwatch');
+  return (
+    <Chart
+      label={label}
+      days={points.map(([name]) => name)}
+      series={[{ key: 'average', label: t('kpi.average'), tone: 'a', values: Object.fromEntries(points) }]}
+      format={(n) => n.toLocaleString(undefined, { maximumFractionDigits: 1 })}
+    />
+  );
+}
+
+/** Calls on at each sample. Inbound and outbound stack to the number of calls. */
+export function TrunkChart({ points }: { points: Point[] }) {
+  const t = useT('endpointwatch');
+  if (points.length === 0) {
+    return <p className="ax-muted">{t('empty.no_trunk_traffic')}</p>;
+  }
+  const values = (field: 'current' | 'inbound' | 'outbound') =>
+    Object.fromEntries(points.map((p) => [chartTime(p.sampled_at), Number(p[field] ?? 0)]));
+  const drawn: ChartSeries[] = [
+    { key: 'in', label: t('kpi.trunk_in'), tone: 'a', values: values('inbound') },
+    { key: 'out', label: t('kpi.trunk_out'), tone: 'b', values: values('outbound') },
+  ];
+  return (
+    <>
+      <Legend items={drawn} />
+      <Chart
+        label={t('section.trunk_call_history')}
+        days={points.map((p) => chartTime(p.sampled_at))}
+        series={drawn}
+        also={[{ key: 'now', label: t('kpi.calls'), tone: 'off', values: values('current') }]}
+      />
+    </>
   );
 }
