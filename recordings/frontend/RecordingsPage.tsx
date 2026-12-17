@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, axFetch } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import {
@@ -8,9 +8,13 @@ import {
   FilterBar,
   FilterInput,
   FilterSelect,
+  FormSection,
   Metric,
   RangeBar,
+  RecordForm,
+  ReportCard,
   ReportFrame,
+  SaveBar,
   SearchBox,
   type DataColumn,
   TranscriptPanel,
@@ -18,7 +22,6 @@ import {
   Confirm,
   EmptyState,
   Field,
-  Fields,
   Page,
   Table,
   Tabs,
@@ -299,6 +302,7 @@ export function RecordingsPage() {
   const [pendingIds, setPendingIds] = useState<string[] | null>(null);
   const [pendingTar, setPendingTar] = useState<TarRow | null>(null);
   const [settings, setSettings] = useState<Settings>(emptySettings);
+  const [saved, setSaved] = useState<Settings>(emptySettings);
   const [tars, setTars] = useState<TarRow[]>([]);
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [loading, finishLoading] = usePageLoading();
@@ -340,7 +344,9 @@ export function RecordingsPage() {
         setCanAdmin(false);
         return;
       }
-      setSettings({ ...emptySettings(), ...((res.data.settings as Settings) ?? {}) });
+      const next = { ...emptySettings(), ...((res.data.settings as Settings) ?? {}) };
+      setSettings(next);
+      setSaved(next);
       setTars((res.data.tars as TarRow[]) ?? []);
       setCanAdmin(true);
     } catch {
@@ -426,15 +432,16 @@ export function RecordingsPage() {
     }
   }
 
-  async function saveArchive(e: FormEvent): Promise<void> {
-    e.preventDefault();
+  async function saveArchive(): Promise<void> {
     setError('');
     try {
       const res = await api('PUT', '/api/v1/recordings/settings', settings as unknown as Record<string, unknown>);
       if (!res.ok) {
         throw new Error(String(res.data.message ?? 'save_failed'));
       }
-      setSettings({ ...emptySettings(), ...((res.data.settings as Settings) ?? settings) });
+      const next = { ...emptySettings(), ...((res.data.settings as Settings) ?? settings) };
+      setSettings(next);
+      setSaved(next);
       toast.success(t('toast.settings_saved'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'save_failed');
@@ -666,11 +673,9 @@ export function RecordingsPage() {
       ) : null}
 
       {tab === 'settings' && canAdmin ? (
-        <div className="rec-settings">
-          <form onSubmit={saveArchive} className="rec-panel">
-            <h2>{t('settings.master')}</h2>
-            <p className="rec-help">{t('settings.master_help')}</p>
-            <Fields>
+        <>
+          <RecordForm>
+            <FormSection title={t('settings.master')} note={t('settings.master_help')}>
               <Field name="master" label={t('label.master')} help={t('help.master')}>
                 <select value={settings.master} onChange={(e) => setSettings({ ...settings, master: e.target.value })}>
                   <option value="follow">{t('master.follow')}</option>
@@ -678,43 +683,47 @@ export function RecordingsPage() {
                   <option value="always">{t('master.always')}</option>
                 </select>
               </Field>
-            </Fields>
-            <Button type="submit">{t('action.save_settings')}</Button>
-          </form>
-
-          <div className="rec-settings__stack">
-            <div className="rec-panel rec-panel--compact">
-              <h2>{t('settings.index')}</h2>
-              <p className="rec-help">{t('settings.index_help')}</p>
-              <Button type="button" variant="secondary" onClick={() => void scanNow()}>
-                {t('action.scan')}
-              </Button>
-            </div>
-            <form onSubmit={saveArchive} className="rec-panel">
-              <h2>{t('settings.empty')}</h2>
-              <p className="rec-help">{t('settings.empty_help')}</p>
-              <Fields>
-                <Field name="discard_empty" label={t('label.discard_empty')} help={t('help.discard_empty')}>
-                  <Toggle checked={settings.discard_empty} onChange={(v) => setSettings({ ...settings, discard_empty: v })} />
+            </FormSection>
+            <FormSection title={t('settings.call')} note={t('settings.call_help')}>
+              <Field name="notice" label={t('label.notice')} help={t('help.notice')}>
+                <select value={settings.notice} onChange={(e) => setSettings({ ...settings, notice: e.target.value })}>
+                  <option value="off">{t('notice.off')}</option>
+                  <option value="tone">{t('notice.tone')}</option>
+                  <option value="prompt">{t('notice.prompt')}</option>
+                </select>
+              </Field>
+              {settings.notice === 'prompt' ? (
+                <Field name="notice_prompt_id" label={t('label.notice_prompt')}>
+                  <select
+                    value={settings.notice_prompt_id ?? ''}
+                    onChange={(e) => setSettings({ ...settings, notice_prompt_id: e.target.value || null })}
+                  >
+                    <option value="">{t('notice.choose_prompt')}</option>
+                    {prompts.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
-                <Field name="min_bytes" label={t('label.min_bytes')} help={t('help.min_bytes')}>
-                  <input
-                    type="number"
-                    min={0}
-                    max={1000000}
-                    value={settings.min_bytes}
-                    onChange={(e) => setSettings({ ...settings, min_bytes: Number(e.target.value) })}
-                  />
-                </Field>
-              </Fields>
-              <Button type="submit">{t('action.save_archive')}</Button>
-            </form>
-          </div>
-
-          <form onSubmit={saveArchive} className="rec-panel">
-            <h2>{t('settings.tar')}</h2>
-            <p className="rec-help">{t('settings.tar_help')}</p>
-            <Fields>
+              ) : null}
+              <p className="ax-page-note">{t('help.split_channels')}</p>
+            </FormSection>
+            <FormSection title={t('settings.empty')} note={t('settings.empty_help')}>
+              <Field name="discard_empty" label={t('label.discard_empty')} help={t('help.discard_empty')}>
+                <Toggle checked={settings.discard_empty} onChange={(v) => setSettings({ ...settings, discard_empty: v })} />
+              </Field>
+              <Field name="min_bytes" label={t('label.min_bytes')} help={t('help.min_bytes')}>
+                <input
+                  type="number"
+                  min={0}
+                  max={1000000}
+                  value={settings.min_bytes}
+                  onChange={(e) => setSettings({ ...settings, min_bytes: Number(e.target.value) })}
+                />
+              </Field>
+            </FormSection>
+            <FormSection title={t('settings.tar')} note={t('settings.tar_help')}>
               <Field name="retain_count" label={t('label.retain')} help={t('help.retain')}>
                 <div className="rec-retain">
                   <input
@@ -743,50 +752,22 @@ export function RecordingsPage() {
                   onChange={(e) => setSettings({ ...settings, tar_keep: Number(e.target.value) })}
                 />
               </Field>
-            </Fields>
-            <p className="rec-help">{t('settings.retain_days', { n: String(settings.retain_days) })}</p>
-            <div className="rec-archive-actions">
-              <Button type="submit">{t('action.save_archive')}</Button>
-              <Button type="button" variant="secondary" disabled={!settings.archive_tar} onClick={() => void archiveNow()}>
-                {t('action.archive_now')}
-              </Button>
-            </div>
-          </form>
-
-          <form onSubmit={saveArchive} className="rec-panel">
-            <h2>{t('settings.call')}</h2>
-            <p className="rec-help">{t('settings.call_help')}</p>
-            <Fields>
-              <Field name="notice" label={t('label.notice')} help={t('help.notice')}>
-                <select value={settings.notice} onChange={(e) => setSettings({ ...settings, notice: e.target.value })}>
-                  <option value="off">{t('notice.off')}</option>
-                  <option value="tone">{t('notice.tone')}</option>
-                  <option value="prompt">{t('notice.prompt')}</option>
-                </select>
-              </Field>
-              {settings.notice === 'prompt' ? (
-                <Field name="notice_prompt_id" label={t('label.notice_prompt')}>
-                  <select
-                    value={settings.notice_prompt_id ?? ''}
-                    onChange={(e) => setSettings({ ...settings, notice_prompt_id: e.target.value || null })}
-                  >
-                    <option value="">{t('notice.choose_prompt')}</option>
-                    {prompts.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              ) : null}
-              <p className="rec-help">{t('help.split_channels')}</p>
-            </Fields>
-            <Button type="submit">{t('action.save_archive')}</Button>
-          </form>
-
-          <div className="rec-panel rec-settings__wide">
-            <h2>{t('settings.tars')}</h2>
-            <p className="rec-help">{t('settings.tars_help')}</p>
+              <p className="ax-page-note">{t('settings.retain_days', { n: String(settings.retain_days) })}</p>
+            </FormSection>
+          </RecordForm>
+          <ReportCard
+            title={t('settings.tars')}
+            help={t('settings.tars_help')}
+            action={
+              <div className="ax-row-actions">
+                <Button onClick={() => void scanNow()}>{t('action.scan')}</Button>
+                <Button disabled={!settings.archive_tar} onClick={() => void archiveNow()}>
+                  {t('action.archive_now')}
+                </Button>
+              </div>
+            }
+          >
+            <p className="ax-page-note">{t('settings.index_help')}</p>
             {tars.length > settings.tar_keep ? (
               <Alert tone="warning">{t('settings.tars_over', { n: String(tars.length), k: String(settings.tar_keep) })}</Alert>
             ) : null}
@@ -815,8 +796,13 @@ export function RecordingsPage() {
                 }))}
               />
             )}
-          </div>
-        </div>
+          </ReportCard>
+          <SaveBar
+            dirty={JSON.stringify(settings) !== JSON.stringify(saved)}
+            onSave={() => void saveArchive()}
+            onDiscard={() => setSettings(saved)}
+          />
+        </>
       ) : null}
 
       {pendingIds && pendingIds.length > 0 ? (

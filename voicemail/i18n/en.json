@@ -117,7 +117,7 @@
   "nav.voicemail": "Voicemail",
   "page.lede": "Messages for every mailbox in this organization.",
   "page.title": "Voicemail",
-  "page.title_2": "Tenant settings",
+  "page.title_2": "Voicemail settings",
   "page.title_3": "No mailboxes yet",
   "page.title_4": "Message limits",
   "page.title_5": "Playback",
@@ -174,5 +174,11 @@
   "greet.no_mailbox": "No voicemail mailbox for this user.",
   "greet.failed": "Could not update greetings",
   "count.selected": "{{n}} selected",
-  "action.select_row": "Select {{name}}"
+  "action.select_row": "Select {{name}}",
+  "settings.note.limits": "How long and how many messages a mailbox can hold.",
+  "settings.note.playback": "What people hear when they listen to their messages.",
+  "settings.note.leaving": "What callers can do while they leave a message.",
+  "settings.no_mailboxes": "Turn on voicemail for an extension first. These settings then apply to every mailbox in this organization.",
+  "retain.keep": "Keep the message",
+  "retain.delete": "Delete it once the email is sent"
 }

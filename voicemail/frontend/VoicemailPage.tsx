@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, axFetch } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import {
@@ -15,13 +15,15 @@ import {
   FilterBar,
   FilterInput,
   FilterSelect,
+  FormSection,
   Metric,
   Page,
   Panel,
-  PanelGrid,
   RangeBar,
+  RecordForm,
   ReportFrame,
   RichTextEditor,
+  SaveBar,
   SearchBox,
   TabPanel,
   Tabs,
@@ -599,6 +601,7 @@ function SettingsPanel() {
   const t = useT('voicemail');
   const toast = useToast();
   const [settings, setSettings] = useState<TenantSettings>(EMPTY_SETTINGS);
+  const [saved, setSaved] = useState<TenantSettings>(EMPTY_SETTINGS);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -611,11 +614,9 @@ function SettingsPanel() {
     }
     setError(null);
     const raw = (st.data.settings ?? {}) as Partial<TenantSettings>;
-    setSettings({
-      ...EMPTY_SETTINGS,
-      ...raw,
-      options: { ...EMPTY_SETTINGS.options, ...(raw.options ?? {}) },
-    });
+    const next = { ...EMPTY_SETTINGS, ...raw, options: { ...EMPTY_SETTINGS.options, ...(raw.options ?? {}) } };
+    setSettings(next);
+    setSaved(next);
   }
 
   useEffect(() => {
@@ -648,11 +649,6 @@ function SettingsPanel() {
     await load();
   }
 
-  function onSave(e: FormEvent) {
-    e.preventDefault();
-    void save();
-  }
-
   if (error) {
     return <Alert tone="danger">{error}</Alert>;
   }
@@ -661,19 +657,16 @@ function SettingsPanel() {
     return (
       <Panel title={t('page.title_2')}>
         <EmptyState title={t('page.title_3')}>
-          Enable voicemail on an extension first. These Asterisk mailbox options then apply to every mailbox in this
-          tenant. Email mode is set per extension.
+          {t('settings.no_mailboxes')}
         </EmptyState>
       </Panel>
     );
   }
 
   return (
-    <div className="vm-settings">
-      <PanelGrid>
-        <Panel title={t('page.title_4')}>
-          <form onSubmit={onSave}>
-          <Fields>
+    <>
+      <RecordForm>
+        <FormSection title={t('page.title_4')} note={t('settings.note.limits')}>
             <Field
               name="max_messages"
               label={t('label.max_messages')}
@@ -741,22 +734,13 @@ function SettingsPanel() {
               help={t('help.keep_the_message_in_the_inbox_or_delete_it_after')}
             >
               <select value={settings.retain_policy} onChange={(e) => patch('retain_policy', e.target.value)}>
-                <option value="keep">Keep message</option>
-                <option value="delete_after_success">Delete after success</option>
+                <option value="keep">{t('retain.keep')}</option>
+                <option value="delete_after_success">{t('retain.delete')}</option>
               </select>
             </Field>
-          </Fields>
-          <div className="vm-tile-save">
-            <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? t('action.saving') : t('action.save')}
-            </Button>
-          </div>
-          </form>
-        </Panel>
+        </FormSection>
 
-        <Panel title={t('page.title_5')}>
-          <form onSubmit={onSave}>
-          <Fields compact>
+        <FormSection title={t('page.title_5')} note={t('settings.note.playback')}>
             <Field
               name="saycid"
               label={t('label.say_caller_id')}
@@ -819,18 +803,9 @@ function SettingsPanel() {
                 onChange={(next) => patchOpt('next_after_cmd', next)}
               />
             </Field>
-          </Fields>
-          <div className="vm-tile-save">
-            <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? t('action.saving') : t('action.save')}
-            </Button>
-          </div>
-          </form>
-        </Panel>
+        </FormSection>
 
-        <Panel title={t('page.title_6')}>
-          <form onSubmit={onSave}>
-          <Fields compact>
+        <FormSection title={t('page.title_6')} note={t('settings.note.leaving')}>
             <Field
               name="review"
               label={t('label.review_before_save')}
@@ -896,16 +871,15 @@ function SettingsPanel() {
                 onChange={(e) => patchOpt('volgain', Number(e.target.value))}
               />
             </Field>
-          </Fields>
-          <div className="vm-tile-save">
-            <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? t('action.saving') : t('action.save')}
-            </Button>
-          </div>
-          </form>
-        </Panel>
-      </PanelGrid>
-    </div>
+        </FormSection>
+      </RecordForm>
+      <SaveBar
+        dirty={JSON.stringify(settings) !== JSON.stringify(saved)}
+        busy={saving}
+        onSave={() => void save()}
+        onDiscard={() => setSettings(saved)}
+      />
+    </>
   );
 }
 
@@ -1004,7 +978,7 @@ function EmailPanel() {
     <>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <Panel title={t('page.email_title')}>
-        <p className="vm-muted">{t('page.email_help')}</p>
+        <p className="ax-page-note">{t('page.email_help')}</p>
         {edit && !error ? (
           <>
             <Fields>
@@ -1033,7 +1007,7 @@ function EmailPanel() {
                 </button>
               ))}
             </div>
-            <div className="vm-tpl-actions">
+            <div className="ax-form-foot">
               <Button variant="primary" disabled={busy} onClick={() => void save()}>
                 {busy ? t('action.saving') : t('action.save')}
               </Button>
