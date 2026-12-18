@@ -57,6 +57,9 @@ final class ImportApplyService
     /** Which call each recording belongs to, while the history step is being written. @var array<string, string> */
     private array $recordingLinks = [];
 
+    /** @var array{job: string, rows: array<string, array<string, mixed>>}|null */
+    private ?array $decisionCopy = null;
+
     /**
      * Write every saved step, in order. Returns false when there is nothing left to write.
      */
@@ -85,6 +88,14 @@ final class ImportApplyService
      * @return array{blockers: int, items: list<array<string, mixed>>}
      */
     public function validateStep(string $jobId, string $stepKey): array
+    {
+        return $this->withDecisions($jobId, fn (): array => $this->validateRows($jobId, $stepKey));
+    }
+
+    /**
+     * @return array{blockers: int, items: list<array<string, mixed>>}
+     */
+    private function validateRows(string $jobId, string $stepKey): array
     {
         $ctx = $this->current->requireTenant();
         $job = $this->factory->tenant('captainimport_jobs', $ctx)->find($jobId);
@@ -402,6 +413,16 @@ final class ImportApplyService
      */
     private function writeRows(TenantContext $ctx, string $jobId, string $stepKey, array $items, ImportRefs $refs): array
     {
+        return $this->withDecisions($jobId, fn (): array => $this->writeEachRow($ctx, $jobId, $stepKey, $items, $refs));
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     *
+     * @return array{errors: int, paused: int|null}
+     */
+    private function writeEachRow(TenantContext $ctx, string $jobId, string $stepKey, array $items, ImportRefs $refs): array
+    {
         $errors = 0;
         $touched = [];
         $byKind = [];
@@ -460,7 +481,7 @@ final class ImportApplyService
         if ($this->recordingLinks !== [] && (string) $row['kind'] === 'recording_item') {
             $record = CallHistoryCopy::linkRecording($record, $this->recordingLinks);
         }
-        $decisions = $this->decisions->all($jobId);
+        $decisions = $this->decisionsOf($jobId);
         $decision = $decisions[(string) $row['source_key']] ?? [];
         $mode = $this->decisions->mode($decision);
         $hash = (string) ($row['payload_hash'] ?? '');
@@ -694,11 +715,46 @@ final class ImportApplyService
         return $display;
     }
 
+    /**
+     * Reads the job's decisions once for a whole pass over its rows. Nothing saves a decision during the pass,
+     * and the copy is dropped at the end so the next request sees fresh edits.
+     *
+     * @template T
+     *
+     * @param callable(): T $work
+     *
+     * @return T
+     */
+    private function withDecisions(string $jobId, callable $work): mixed
+    {
+        if ($this->decisionCopy !== null) {
+            return $work();
+        }
+        $this->decisionCopy = ['job' => $jobId, 'rows' => $this->decisions->all($jobId)];
+        try {
+            return $work();
+        } finally {
+            $this->decisionCopy = null;
+        }
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function decisionsOf(string $jobId): array
+    {
+        if ($this->decisionCopy !== null && $this->decisionCopy['job'] === $jobId) {
+            return $this->decisionCopy['rows'];
+        }
+
+        return $this->decisions->all($jobId);
+    }
+
     private function record(array $row): array
     {
         $payload = $this->secrets->decrypt(isset($row['payload_enc']) ? (string) $row['payload_enc'] : null);
         $jobId = (string) ($row['job_id'] ?? '');
-        $decision = $this->decisions->all($jobId)[(string) ($row['source_key'] ?? '')] ?? [];
+        $decision = $this->decisionsOf($jobId)[(string) ($row['source_key'] ?? '')] ?? [];
         $kind = (string) ($row['kind'] ?? '');
         $renamed = trim((string) ($decision['name'] ?? ''));
         if ($renamed !== '') {
@@ -1168,7 +1224,7 @@ final class ImportApplyService
             if ((string) $row['kind'] !== $kind) {
                 continue;
             }
-            $decision = $this->decisions->all((string) ($row['job_id'] ?? ''))[(string) $row['source_key']] ?? [];
+            $decision = $this->decisionsOf((string) ($row['job_id'] ?? ''))[(string) $row['source_key']] ?? [];
             if ($this->decisions->mode($decision) === ImportMode::Skip) {
                 continue;
             }
