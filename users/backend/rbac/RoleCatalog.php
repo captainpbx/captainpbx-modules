@@ -33,6 +33,12 @@ final class RoleCatalog
     private readonly Records $roles;
     private readonly Records $permissions;
 
+    /** Set once a check finds the built-in roles complete, so later calls in this process skip the 150 lookups. */
+    private bool $seeded = false;
+
+    /** True when the running check had to write. A write can still be rolled back, so the check runs again next time. */
+    private bool $wrote = false;
+
     public function __construct(
         RecordsFactory $factory,
         private readonly Connection $connection,
@@ -43,6 +49,10 @@ final class RoleCatalog
 
     public function ensureSeeded(): void
     {
+        if ($this->seeded) {
+            return;
+        }
+        $this->wrote = false;
         $this->seed(self::PLATFORM_ADMIN, 'Platform Administrator', [], 'platform');
         $this->seed(self::TENANT_ADMIN, 'Administrator', [
             'users.read',
@@ -230,6 +240,7 @@ final class RoleCatalog
         ]);
         $this->purgeRetiredCatalogRoles();
         $this->revokePlatformOnlyFromTenantRoles();
+        $this->seeded = !$this->wrote;
     }
 
     /**
@@ -343,10 +354,12 @@ final class RoleCatalog
                 $row['scope'] = $scope;
             }
             $id = $this->roles->insert($row);
+            $this->wrote = true;
         } else {
             $id = (string) $existing[0]['id'];
             if ((string) ($existing[0]['name'] ?? '') !== $name) {
                 $this->roles->update($id, ['name' => $name]);
+                $this->wrote = true;
             }
         }
         foreach ($permissions as $permission) {
@@ -356,6 +369,7 @@ final class RoleCatalog
                     'role_id' => $id,
                     'permission' => $permission,
                 ]);
+                $this->wrote = true;
             }
         }
     }
@@ -371,6 +385,7 @@ final class RoleCatalog
                 continue;
             }
             $roleId = (string) $existing[0]['id'];
+            $this->wrote = true;
             $this->connection->execute('DELETE FROM users_user_roles WHERE role_id = ?', [$roleId]);
             foreach ($this->permissions->where(['role_id' => $roleId]) as $row) {
                 $this->permissions->delete((string) $row['id']);
@@ -394,6 +409,7 @@ final class RoleCatalog
             foreach (['auth.mfa.read', 'auth.mfa.write', 'users.roles.write'] as $permission) {
                 foreach ($this->permissions->where(['role_id' => $roleId, 'permission' => $permission]) as $row) {
                     $this->permissions->delete((string) $row['id']);
+                    $this->wrote = true;
                 }
             }
         }
