@@ -18,6 +18,7 @@ use CaptainPbx\CaptainCore\Importing\ImportOutcome;
 use CaptainPbx\CaptainCore\Importing\ImportRefs;
 use CaptainPbx\CaptainCore\Importing\ImportTarget;
 use CaptainPbx\CaptainCore\Importing\ImportTargetRegistry;
+use CaptainPbx\CaptainCore\Importing\Rehearsal;
 use CaptainPbx\CaptainCore\Jobs\JobQueue;
 use CaptainPbx\CaptainCore\Jobs\JobRepository;
 use CaptainPbx\CaptainCore\Jobs\JobTypeCatalog;
@@ -49,6 +50,7 @@ final class ImportApplyService
         private readonly TenantLookup $tenantLookup,
         private readonly ImportPaths $paths,
         private readonly CallHistoryCopy $calls,
+        private readonly Rehearsal $rehearsal,
     ) {
     }
 
@@ -250,6 +252,36 @@ final class ImportApplyService
         return ['run_id' => (string) $run['id'], 'steps' => count($targets)];
     }
 
+    /**
+     * One step of a rehearsal: the same check and the same writes as Go live. Only allowed inside a rehearsal,
+     * which rolls all of it back.
+     *
+     * @return array{blockers: int, errors: int, rows: int}
+     */
+    public function rehearseStep(string $jobId, string $stepKey): array
+    {
+        if (!$this->rehearsal->active()) {
+            throw new \LogicException('rehearsal_only');
+        }
+        if (WizardSteps::isHistory($stepKey)) {
+            throw new \LogicException('rehearsal_skips_history');
+        }
+        $ctx = $this->current->requireTenant();
+        $job = $this->factory->tenant('captainimport_jobs', $ctx)->find($jobId);
+        if ($job === null) {
+            throw new NotFoundException('Import job not found');
+        }
+        $ctx = TenantContext::forTenant((string) ($job['tenant_id'] ?? $ctx->tenantId()));
+        if ($stepKey === 'contacts') {
+            $this->inheritBookOwners($ctx, $jobId);
+        }
+        $check = $this->validateStep($jobId, $stepKey);
+        $items = $this->includedItems($ctx, $jobId, $stepKey);
+        $written = $this->writeRows($ctx, $jobId, $stepKey, $items, $this->refsFromLedger($ctx, $jobId, $stepKey));
+
+        return ['blockers' => (int) ($check['blockers'] ?? 0), 'errors' => $written['errors'], 'rows' => count($items)];
+    }
+
     public function apply(string $scopeKey): string
     {
         $parts = explode(':', $scopeKey, 3);
@@ -294,52 +326,12 @@ final class ImportApplyService
             }
             $this->recordingLinks = $this->calls->links($jobId);
         }
-        $errors = 0;
-        $touched = [];
-        $byKind = [];
-        $started = microtime(true);
-        $seen = 0;
-        $bytes = 0;
-        foreach ($items as $row) {
-            $byKind[(string) $row['kind']][] = $row;
-        }
         try {
-            foreach ($this->targets->ordered() as $target) {
-                $kind = $target->kind();
-                if (!isset($byKind[$kind])) {
-                    continue;
-                }
-                usort($byKind[$kind], static fn (array $a, array $b): int => strcmp((string) $a['order_key'], (string) $b['order_key']));
-                $batch = in_array($kind, ['vm_message', 'vm_greeting', 'recording_item'], true) ? 200 : 500;
-                foreach ($byKind[$kind] as $row) {
-                    if (WizardSteps::isHistory($stepKey) && $seen > 0 && $seen % $batch === 0 && $this->diskLow()) {
-                        $this->pauseForDisk($ctx, $jobId, $stepKey, count($items));
-
-                        return 'paused=' . $seen;
-                    }
-                    $touched[$kind] = $target;
-                    try {
-                        if (!$this->applyItem($ctx, $jobId, $stepKey, $row, $target, $refs)) {
-                            $errors++;
-                        }
-                    } catch (Throwable $e) {
-                        $errors++;
-                        $this->factory->tenant('captainimport_items', $ctx)->update((string) $row['id'], [
-                            'status' => 'failed',
-                            'issues_json' => json_encode($this->issuesFromThrowable($e), JSON_THROW_ON_ERROR),
-                        ]);
-                    }
-                    $seen++;
-                    $bytes += (int) ($this->record($row)['bytes'] ?? 0);
-                    $this->bumpProgress($ctx, $jobId, $stepKey, $seen, count($items), $bytes, $started);
-                }
+            $written = $this->writeRows($ctx, $jobId, $stepKey, $items, $refs);
+            if ($written['paused'] !== null) {
+                return 'paused=' . $written['paused'];
             }
-            if (in_array($stepKey, ['handling', 'inbound'], true)) {
-                $errors += $this->linkPass($ctx, $jobId, $stepKey, $refs);
-            }
-            foreach ($touched as $target) {
-                $target->finish($ctx);
-            }
+            $errors = $written['errors'];
             $status = $errors > 0 ? 'done_with_errors' : 'done';
             $this->markStep($ctx, $jobId, $stepKey, $status, count($items), count($items), $errors > 0 ? 'apply_failed' : null);
             if ($status === 'done') {
@@ -399,6 +391,64 @@ final class ImportApplyService
             );
             throw $e;
         }
+    }
+
+    /**
+     * Writes one step's rows through the targets. Go live and the rehearsal both use this, so a rehearsal tries
+     * exactly what Go live will do.
+     *
+     * @param list<array<string, mixed>> $items
+     * @return array{errors: int, paused: int|null}
+     */
+    private function writeRows(TenantContext $ctx, string $jobId, string $stepKey, array $items, ImportRefs $refs): array
+    {
+        $errors = 0;
+        $touched = [];
+        $byKind = [];
+        $started = microtime(true);
+        $seen = 0;
+        $bytes = 0;
+        foreach ($items as $row) {
+            $byKind[(string) $row['kind']][] = $row;
+        }
+        foreach ($this->targets->ordered() as $target) {
+            $kind = $target->kind();
+            if (!isset($byKind[$kind])) {
+                continue;
+            }
+            usort($byKind[$kind], static fn (array $a, array $b): int => strcmp((string) $a['order_key'], (string) $b['order_key']));
+            $batch = in_array($kind, ['vm_message', 'vm_greeting', 'recording_item'], true) ? 200 : 500;
+            foreach ($byKind[$kind] as $row) {
+                if (WizardSteps::isHistory($stepKey) && $seen > 0 && $seen % $batch === 0 && $this->diskLow()) {
+                    $this->pauseForDisk($ctx, $jobId, $stepKey, count($items));
+
+                    return ['errors' => $errors, 'paused' => $seen];
+                }
+                $touched[$kind] = $target;
+                try {
+                    if (!$this->applyItem($ctx, $jobId, $stepKey, $row, $target, $refs)) {
+                        $errors++;
+                    }
+                } catch (Throwable $e) {
+                    $errors++;
+                    $this->factory->tenant('captainimport_items', $ctx)->update((string) $row['id'], [
+                        'status' => 'failed',
+                        'issues_json' => json_encode($this->issuesFromThrowable($e), JSON_THROW_ON_ERROR),
+                    ]);
+                }
+                $seen++;
+                $bytes += (int) ($this->record($row)['bytes'] ?? 0);
+                $this->bumpProgress($ctx, $jobId, $stepKey, $seen, count($items), $bytes, $started);
+            }
+        }
+        if (in_array($stepKey, ['handling', 'inbound'], true)) {
+            $errors += $this->linkPass($ctx, $jobId, $stepKey, $refs);
+        }
+        foreach ($touched as $target) {
+            $target->finish($ctx);
+        }
+
+        return ['errors' => $errors, 'paused' => null];
     }
 
     /**

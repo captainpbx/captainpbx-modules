@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace CaptainPbx\Modules\CaptainImport\Tests;
 
+use CaptainPbx\CaptainCore\Asterisk\FakeAmiClient;
+use CaptainPbx\CaptainCore\Cache\MemorySharedStore;
+use CaptainPbx\CaptainCore\Database\Connection;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Jobs\DueScanner;
 use CaptainPbx\CaptainCore\Jobs\JobExecutor;
-use CaptainPbx\CaptainCore\Jobs\JobQueue;
 use CaptainPbx\CaptainCore\Jobs\JobRepository;
 use CaptainPbx\CaptainCore\Jobs\MemoryJobQueue;
+use CaptainPbx\CaptainCore\Presence\MemoryPresenceBus;
 use CaptainPbx\Modules\CaptainImport\Service\ImportApplyService;
 use CaptainPbx\Tests\Support\ApiTestCase;
 
@@ -57,7 +60,7 @@ final class ImportApplyFlowTest extends ApiTestCase
         $csrf = (string) $created['csrf'];
         $id = (string) $created['job']['id'];
         $csrf = $this->uploadTar($id, $this->archive(), $csrf);
-        $queue = static::getContainer()->get(JobQueue::class);
+        $queue = static::getContainer()->get(MemoryJobQueue::class);
         self::assertInstanceOf(MemoryJobQueue::class, $queue);
         $queue->clear();
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/scan', ['source' => 'upload'], [], $csrf);
@@ -233,7 +236,7 @@ final class ImportApplyFlowTest extends ApiTestCase
         $csrf = (string) $created['csrf'];
         $id = (string) $created['job']['id'];
         $csrf = $this->uploadTar($id, $this->archive(), $csrf);
-        $queue = static::getContainer()->get(JobQueue::class);
+        $queue = static::getContainer()->get(MemoryJobQueue::class);
         self::assertInstanceOf(MemoryJobQueue::class, $queue);
         $queue->clear();
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/scan', ['source' => 'upload'], [], $csrf);
@@ -337,6 +340,114 @@ final class ImportApplyFlowTest extends ApiTestCase
         unset($queue);
     }
 
+    public function testRehearsalLeavesNothingBehindAndPredictsTheApply(): void
+    {
+        $this->createPlatformAdmin();
+        $login = $this->login('admin', 'correct-horse-battery');
+        $csrf = (string) ($login['csrf'] ?? $this->csrfToken());
+        $tenant = $this->api('POST', '/api/v1/tenants', ['name' => 'Rehearsal', 'slug' => 'imp-rehearsal'], [], $csrf);
+        $csrf = (string) $tenant['csrf'];
+        $csrf = (string) $this->api('POST', '/api/v1/tenants/select', ['tenant_id' => (string) $tenant['tenant']['id']], [], $csrf)['csrf'];
+        // Already here, and overwritten by the import: its forward and do not disturb change on the live phone system.
+        $csrf = (string) $this->api('POST', '/api/v1/extensions', ['number' => '1001', 'display_name' => 'Old front'], [], $csrf)['csrf'];
+        [$id, $csrf, $queue] = $this->mappedJob($csrf, false);
+        foreach ($this->api('GET', '/api/v1/captainimport/jobs/' . $id . '/items?step=desks&per_page=100')['items'] ?? [] as $item) {
+            if ($item['kind'] === 'extension' && $item['natural_key'] === 'number:1001') {
+                $csrf = (string) $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/decisions', [
+                    'source_key' => (string) $item['source_key'],
+                    'mode' => 'replace',
+                ], [], $csrf)['csrf'];
+            }
+        }
+        $csrf = (string) $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/decisions', ['source_key' => '13', 'drop_email' => true], [], $csrf)['csrf'];
+
+        $ami = static::getContainer()->get(FakeAmiClient::class);
+        $store = static::getContainer()->get(MemorySharedStore::class);
+        $presence = static::getContainer()->get(MemoryPresenceBus::class);
+        $queue->clear();
+        $log = (string) getenv('CAPTAIN_LOG_PATH');
+        clearstatcache();
+        $logBefore = is_file($log) ? (int) filesize($log) : 0;
+        $before = [$this->tables(), $this->files(), $ami->astDb, $ami->deviceStates, $store, $presence->publishedFor((string) $tenant['tenant']['id'])];
+
+        $rehearsed = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/rehearse', [], [], $csrf);
+        self::assertResponseIsSuccessful();
+        $csrf = (string) $rehearsed['csrf'];
+
+        $after = [$this->tables(), $this->files(), $ami->astDb, $ami->deviceStates, $store, $presence->publishedFor((string) $tenant['tenant']['id'])];
+        self::assertSame(array_keys($before[0]), array_keys($after[0]));
+        foreach ($before[0] as $table => $hash) {
+            self::assertSame($hash, $after[0][$table], 'rehearsal changed table ' . $table);
+        }
+        self::assertSame($before[1], $after[1], 'rehearsal wrote files');
+        self::assertSame($before[2], $after[2], 'rehearsal changed the live phone database');
+        self::assertSame($before[3], $after[3]);
+        self::assertEquals($before[4], $after[4]);
+        self::assertSame($before[5], $after[5]);
+        self::assertSame([], $queue->all());
+        clearstatcache();
+        $lines = array_filter(explode("\n", (string) file_get_contents($log, false, null, $logBefore)));
+        foreach ($lines as $line) {
+            self::assertTrue((bool) (json_decode($line, true)['rehearsal'] ?? false), 'log line not marked: ' . $line);
+        }
+        self::assertGreaterThan(0, $rehearsed['held']['phone_system'] ?? 0, json_encode($rehearsed['held']));
+
+        $byStep = array_column($rehearsed['steps'], null, 'key');
+        self::assertSame(['teams', 'people', 'desks'], array_keys($byStep));
+        self::assertGreaterThan(0, $rehearsed['totals']['create']);
+        self::assertGreaterThan(0, $byStep['desks']['counts']['update']);
+        // Extension 12 is too short: the rehearsal shows it failing, with the reason.
+        $failed = array_values(array_filter($byStep['desks']['rows'], static fn (array $r): bool => $r['outcome'] === 'fail'));
+        self::assertNotSame([], $failed);
+        self::assertContains('invalid_number', array_merge(...array_map(static fn (array $r): array => array_column($r['issues'], 'code'), $failed)));
+
+        // The real import of the same rows does what the rehearsal said.
+        $csrf = $this->approve($id, 'teams', $csrf, $queue);
+        $csrf = $this->approve($id, 'people', $csrf, $queue);
+        $csrf = $this->excludeBlockers($id, 'desks', $csrf);
+        $this->approve($id, 'desks', $csrf, $queue);
+        $db = static::getContainer()->get(Connection::class);
+        foreach (['teams', 'people', 'desks'] as $step) {
+            $done = ['created' => 0, 'updated' => 0];
+            foreach ($db->select('select action, count(*) n from captainimport_ledger where job_id = ? and step_key = ? group by action', [$id, $step]) as $row) {
+                $done[(string) $row['action']] = (int) $row['n'];
+            }
+            self::assertSame($byStep[$step]['counts']['create'], $done['created'], $step . ' created');
+            self::assertSame($byStep[$step]['counts']['update'], $done['updated'], $step . ' updated');
+        }
+    }
+
+    /** @return array<string, string> table => hash of every row */
+    private function tables(): array
+    {
+        $db = static::getContainer()->get(Connection::class);
+        $out = [];
+        $mysql = $db->driver() === 'mysql';
+        $names = $mysql
+            ? array_column($db->select('select table_name as name from information_schema.tables where table_schema = database() order by table_name'), 'name')
+            : array_column($db->select("select name from sqlite_master where type = 'table' order by name"), 'name');
+        foreach ($names as $name) {
+            $name = (string) $name;
+            $rows = $db->select('select * from ' . ($mysql ? '`' . $name . '` order by 1' : '"' . $name . '" order by rowid'));
+            $out[$name] = md5(json_encode($rows, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+        }
+
+        return $out;
+    }
+
+    /** @return list<string> */
+    private function files(): array
+    {
+        $out = [];
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator((string) $this->dataDir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::SELF_FIRST);
+        foreach ($it as $file) {
+            $out[] = substr($file->getPathname(), strlen((string) $this->dataDir)) . ' ' . ($file->isDir() ? 'dir' : $file->getSize() . ' ' . $file->getMTime());
+        }
+        sort($out);
+
+        return $out;
+    }
+
     private function drain(MemoryJobQueue $queue): void
     {
         $executor = static::getContainer()->get(JobExecutor::class);
@@ -426,7 +537,7 @@ final class ImportApplyFlowTest extends ApiTestCase
         $csrf = (string) $created['csrf'];
         $id = (string) $created['job']['id'];
         $csrf = $this->uploadTar($id, $this->archive(), $csrf);
-        $queue = static::getContainer()->get(JobQueue::class);
+        $queue = static::getContainer()->get(MemoryJobQueue::class);
         self::assertInstanceOf(MemoryJobQueue::class, $queue);
         $queue->clear();
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/scan', ['source' => 'upload'], [], $csrf);

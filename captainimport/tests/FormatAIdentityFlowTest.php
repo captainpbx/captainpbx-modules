@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace CaptainPbx\Modules\CaptainImport\Tests;
 
 use CaptainPbx\CaptainCore\Jobs\JobExecutor;
-use CaptainPbx\CaptainCore\Jobs\JobQueue;
 use CaptainPbx\CaptainCore\Jobs\MemoryJobQueue;
 use CaptainPbx\Tests\Support\ApiTestCase;
 
@@ -51,7 +50,7 @@ final class FormatAIdentityFlowTest extends ApiTestCase
         $csrf = (string) $created['csrf'];
         $id = (string) $created['job']['id'];
         $csrf = $this->uploadTar($id, $this->archive(), $csrf);
-        $queue = static::getContainer()->get(JobQueue::class);
+        $queue = static::getContainer()->get(MemoryJobQueue::class);
         self::assertInstanceOf(MemoryJobQueue::class, $queue);
         $queue->clear();
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/scan', ['source' => 'upload'], [], $csrf);

@@ -7,7 +7,6 @@ namespace CaptainPbx\Modules\CaptainImport\Tests;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Jobs\JobExecutor;
-use CaptainPbx\CaptainCore\Jobs\JobQueue;
 use CaptainPbx\CaptainCore\Jobs\MemoryJobQueue;
 use CaptainPbx\CaptainCore\Security\SecretBox;
 use CaptainPbx\Modules\CaptainImport\Jobs\ImportCleanupHandler;
@@ -143,7 +142,7 @@ final class CaptainImportHttpTest extends ApiTestCase
         $csrf = (string) $created['csrf'];
         $id = (string) $created['job']['id'];
         $csrf = $this->uploadAll($id, 'cut.tar', substr($this->miniFormatA(), 0, 200), $csrf);
-        $queue = static::getContainer()->get(JobQueue::class);
+        $queue = static::getContainer()->get(MemoryJobQueue::class);
         self::assertInstanceOf(MemoryJobQueue::class, $queue);
         $queue->clear();
         $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/scan', ['source' => 'upload'], [], $csrf);
@@ -175,7 +174,7 @@ final class CaptainImportHttpTest extends ApiTestCase
         $id = (string) $created['job']['id'];
         $tar = $this->miniFormatA();
         $csrf = $this->uploadAll($id, 'fixture.tar', $tar, $csrf);
-        $queue = static::getContainer()->get(JobQueue::class);
+        $queue = static::getContainer()->get(MemoryJobQueue::class);
         self::assertInstanceOf(MemoryJobQueue::class, $queue);
         $queue->clear();
         $scanned = $this->api('POST', '/api/v1/captainimport/jobs/' . $id . '/scan', [

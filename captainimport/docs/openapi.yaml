@@ -291,6 +291,20 @@ paths:
           description: Approved and queued
         '409':
           description: Blockers present or another apply is running
+  /api/v1/captainimport/jobs/{id}/rehearse:
+    post:
+      summary: Run the import of teams, people and desks for real, then roll it all back. Calls to the phone system, mail, the system agent, the job queue and live updates are held back and counted.
+      operationId: rehearseImport
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Per step and per row what would happen (create, update, same, fail, left_out), totals, held calls and the time taken
+        '409':
+          description: A step is running
   /api/v1/captainimport/jobs/{id}/steps/{step}/validate:
     post:
       summary: Run import target validation on included rows

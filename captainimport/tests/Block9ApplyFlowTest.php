@@ -10,7 +10,6 @@ use CaptainPbx\CaptainCore\Importing\ImportMode;
 use CaptainPbx\CaptainCore\Importing\ImportRefs;
 use CaptainPbx\CaptainCore\Media\TenantMediaPaths;
 use CaptainPbx\CaptainCore\Jobs\JobExecutor;
-use CaptainPbx\CaptainCore\Jobs\JobQueue;
 use CaptainPbx\CaptainCore\Jobs\MemoryJobQueue;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
 use CaptainPbx\Modules\Extensions\Importing\ExtensionImportTarget;
@@ -95,7 +94,7 @@ final class Block9ApplyFlowTest extends ApiTestCase
         $csrf = (string) $created['csrf'];
         $jobId = (string) ($created['job']['id'] ?? '');
         $csrf = $this->uploadTar($jobId, $this->archive(), $csrf);
-        $queue = static::getContainer()->get(JobQueue::class);
+        $queue = static::getContainer()->get(MemoryJobQueue::class);
         self::assertInstanceOf(MemoryJobQueue::class, $queue);
         $queue->clear();
         $this->api('POST', '/api/v1/captainimport/jobs/' . $jobId . '/scan', ['source' => 'upload'], [], $csrf);
@@ -212,7 +211,7 @@ final class Block9ApplyFlowTest extends ApiTestCase
             'modulejson/Core.json' => '{"module":"core","configs":{"Users":{"users":[{"extension":"4101"},{"extension":"4102"}]}}}',
             'files/tmp/cdr_dump/cdr.sql' => $sql,
         ]), $csrf);
-        $queue = static::getContainer()->get(JobQueue::class);
+        $queue = static::getContainer()->get(MemoryJobQueue::class);
         self::assertInstanceOf(MemoryJobQueue::class, $queue);
         $queue->clear();
         $this->api('POST', '/api/v1/captainimport/jobs/' . $jobId . '/scan', ['source' => 'upload'], [], $csrf);

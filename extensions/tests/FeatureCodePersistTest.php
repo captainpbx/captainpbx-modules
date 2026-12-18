@@ -7,7 +7,6 @@ namespace CaptainPbx\Modules\Extensions\Tests;
 use CaptainPbx\CaptainCore\Events\EventManager;
 use CaptainPbx\CaptainCore\Events\MemoryAmiEventBus;
 use CaptainPbx\CaptainCore\Presence\MemoryPresenceBus;
-use CaptainPbx\CaptainCore\Presence\PresenceBus;
 use CaptainPbx\Tests\Support\ApiTestCase;
 
 final class FeatureCodePersistTest extends ApiTestCase
@@ -42,8 +41,7 @@ final class FeatureCodePersistTest extends ApiTestCase
         $got = $this->api('GET', '/api/v1/extensions/' . $extId);
         self::assertSame('1002', $got['extension']['fwd_always'] ?? null);
 
-        $presence = static::getContainer()->get(PresenceBus::class);
-        self::assertInstanceOf(MemoryPresenceBus::class, $presence);
+        $presence = static::getContainer()->get(MemoryPresenceBus::class);
         $fanouts = array_values(array_filter(
             $presence->publishedFor($tid),
             static fn (array $p): bool => ($p['topic'] ?? '') === 'extension.features',
