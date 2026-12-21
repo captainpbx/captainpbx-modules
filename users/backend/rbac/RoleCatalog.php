@@ -12,6 +12,9 @@ use CaptainPbx\CaptainCore\Database\Ulid;
 final class RoleCatalog
 {
     public const PLATFORM_ADMIN = 'platform_admin';
+
+    /** Never handed to an organization role, also not when a new module is installed. */
+    public const PLATFORM_ONLY = ['auth.mfa.read', 'auth.mfa.write', 'users.roles.write', 'captainforge.read', 'captainforge.write'];
     public const TENANT_ADMIN = 'tenant_admin';
     public const TENANT_LIMITED = 'tenant_limited';
     public const TENANT_READONLY = 'tenant_readonly';
@@ -313,6 +316,7 @@ final class RoleCatalog
      */
     public function grantModulePermissions(array $permissions): void
     {
+        $permissions = array_values(array_diff($permissions, self::PLATFORM_ONLY));
         $reads = array_values(array_filter($permissions, static fn (string $p): bool => str_ends_with($p, '.read')));
         foreach ([self::TENANT_ADMIN => $permissions, self::TENANT_LIMITED => $reads, self::TENANT_READONLY => $reads] as $key => $perms) {
             $role = $this->roles->where(['key' => $key])[0] ?? null;
@@ -406,7 +410,7 @@ final class RoleCatalog
                 continue;
             }
             $roleId = (string) $existing[0]['id'];
-            foreach (['auth.mfa.read', 'auth.mfa.write', 'users.roles.write'] as $permission) {
+            foreach (self::PLATFORM_ONLY as $permission) {
                 foreach ($this->permissions->where(['role_id' => $roleId, 'permission' => $permission]) as $row) {
                     $this->permissions->delete((string) $row['id']);
                     $this->wrote = true;

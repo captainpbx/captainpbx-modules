@@ -1,0 +1,9 @@
+{
+  "name": "captainpbx/module-captainforge",
+  "description": "CaptainPBX Captain Forge module",
+  "type": "library",
+  "license": "AGPL-3.0-or-later",
+  "require": { "php": "^8.4", "captainpbx/captaincore": "*" },
+  "autoload": { "psr-4": { "CaptainPbx\\Modules\\CaptainForge\\": "backend/" } },
+  "autoload-dev": { "psr-4": { "CaptainPbx\\Modules\\CaptainForge\\Tests\\": "tests/" } }
+}

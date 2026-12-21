@@ -1,0 +1,35 @@
+{
+  "id": "captainforge",
+  "name": "Captain Forge",
+  "version": "1.0.0",
+  "min_core_version": "1.1.0",
+  "description": "Your own Asterisk settings in separate files, tested before they go live, with ready-made and own templates.",
+  "implemented": true,
+  "core": false,
+  "depends": ["asterisk", "tenants", "users"],
+  "permissions": [
+    "captainforge.read",
+    "captainforge.write"
+  ],
+  "api": {
+    "prefix": "/api/v1/captainforge"
+  },
+  "menuCategories": [
+    {
+      "id": "captain-forge",
+      "label": "Captain Forge",
+      "order": 86
+    }
+  ],
+  "menu": [
+    {
+      "id": "captain-forge-config",
+      "label": "Asterisk Config",
+      "category": "captain-forge",
+      "order": 10,
+      "path": "/captain-forge/config",
+      "permission": "captainforge.read",
+      "scope": "platform"
+    }
+  ]
+}

@@ -16,6 +16,9 @@ use CaptainPbx\CaptainCore\Telephony\VoicemailDialHints;
  */
 final class VoicemailConfigProvider implements ConfigProvider
 {
+    /** Asterisk keeps the first value it reads in [general], so own settings go in front. */
+    private const OWN_FIRST = "#tryinclude \"/var/lib/captainpbx/asterisk/voicemail_custom_general.conf\"\n";
+
     public function __construct(
         private readonly VoicemailDialHints $hints,
         private readonly VoicemailStorage $storage,
@@ -32,12 +35,12 @@ final class VoicemailConfigProvider implements ConfigProvider
             return [
                 new ConfigFragment(
                     'voicemail_captain.conf',
-                    "; CaptainPBX voicemail — no enabled mailboxes\n[general]\nformat=wav\nattach=no\npollmailboxes=yes\npollfreq=15\nmoveheard=yes\n",
+                    "; CaptainPBX voicemail — no enabled mailboxes\n[general]\n" . self::OWN_FIRST . "format=wav\nattach=no\npollmailboxes=yes\npollfreq=15\nmoveheard=yes\n",
                     'voicemail',
                 ),
             ];
         }
-        $out = "[general]\n";
+        $out = "[general]\n" . self::OWN_FIRST;
         $out .= "format=wav\n";
         $out .= "attach=no\n";
         $out .= "pollmailboxes=yes\n";

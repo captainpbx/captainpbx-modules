@@ -25,8 +25,10 @@ final class RtpFirewallSync
 
     /**
      * Write desired/rtp.json and ask the system agent to reload nftables.
+     *
+     * @param bool $onlyWhenChanged skip the reload, which takes seconds, when the range is the same
      */
-    public function sync(bool $applyFirewall = true): void
+    public function sync(bool $applyFirewall = true, bool $onlyWhenChanged = false): void
     {
         $range = $this->rtp->range();
         $dir = rtrim($this->paths->dataRoot(), '/') . '/captainshield/desired';
@@ -41,6 +43,9 @@ final class RtpFirewallSync
         ];
         $json = json_encode($payload, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
         $path = $dir . '/rtp.json';
+        if ($onlyWhenChanged && @file_get_contents($path) === $json) {
+            return;
+        }
         if (@file_put_contents($path, $json) === false) {
             $this->log->warning('Asterisk', 'rtp.firewall_sync', 'Could not write captainshield desired/rtp.json');
 

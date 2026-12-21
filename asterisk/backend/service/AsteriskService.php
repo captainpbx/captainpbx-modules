@@ -243,15 +243,15 @@ final class AsteriskService implements AsteriskOperations
      *
      * @return array<string, mixed>
      */
-    public function applyFromCli(): array
+    public function applyFromCli(bool $keepFirewall = false): array
     {
-        return $this->applyGeneratedConfig('cli');
+        return $this->applyGeneratedConfig('cli', $keepFirewall);
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function applyGeneratedConfig(string $via): array
+    private function applyGeneratedConfig(string $via, bool $keepFirewall = false): array
     {
         try {
             $dir = $this->config->outputDirectory();
@@ -317,7 +317,7 @@ final class AsteriskService implements AsteriskOperations
             $connectivity['last_error'] = null;
             $this->settings->save($connectivity);
             $this->applyState->markApplied();
-            $this->rtpFirewall->sync(true);
+            $this->rtpFirewall->sync(true, $keepFirewall);
             $this->log->info('Asterisk', 'config.apply', 'Generated Asterisk config applied', [
                 'files' => $result['files'],
                 'via' => $via,
@@ -424,7 +424,11 @@ final class AsteriskService implements AsteriskOperations
             $global = trim($m[0]);
         }
 
-        return $global . "\n--\n" . $this->pjsipTransportSectionsFromBlob($blob);
+        // Own settings can add to a transport or a phone, which a soft reload skips.
+        $customPath = rtrim($directory, '/') . '/pjsip_custom.conf';
+        $custom = is_readable($customPath) ? (string) file_get_contents($customPath) : '';
+
+        return $global . "\n--\n" . $this->pjsipTransportSectionsFromBlob($blob) . "\n--\n" . $custom;
     }
 
     /**

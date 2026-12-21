@@ -1,0 +1,101 @@
+openapi: 3.0.3
+info:
+  title: Captain Forge API
+  version: 1.0.0
+  description: Own Asterisk settings. Platform admins only. Session or API token; CSRF header on writes. Errors use the standard CaptainPBX error body.
+paths:
+  /api/v1/captainforge/config:
+    get:
+      operationId: listFiles
+      description: "Own files and the files that can still be added. Permission: captainforge.read"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+  /api/v1/captainforge/config/{file}:
+    get:
+      operationId: getFile
+      description: "Own text, its version, lines that are left out, and the generated text with secrets hidden. Permission: captainforge.read"
+      parameters:
+        - {name: file, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '404': {description: Not found}
+    put:
+      operationId: saveFile
+      description: "Test, save and apply. status is applied, warning (send accept_warnings to go on) or blocked (nothing changed, see problems). Permission: captainforge.write"
+      parameters:
+        - {name: file, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {contents: {type: string}, version: {type: integer}, accept_warnings: {type: boolean}}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '404': {description: Not found}
+        '409': {description: Someone else changed the file}
+        '422': {description: Validation errors by field}
+  /api/v1/captainforge/config/{file}/undo:
+    post:
+      operationId: undoFile
+      description: "Go one version back, tested the same way. Permission: captainforge.write"
+      parameters:
+        - {name: file, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {version: {type: integer}}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '404': {description: Not found}
+        '409': {description: Someone else changed the file}
+        '422': {description: Validation errors by field}
+  /api/v1/captainforge/templates:
+    get:
+      operationId: listTemplates
+      description: "Ready-made templates, own templates, and the phones and trunks they can be used for. Permission: captainforge.read"
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+    post:
+      operationId: createTemplate
+      description: "Save an own template. Permission: captainforge.write"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string}, description: {type: string}, file: {type: string}, text: {type: string}, fields: {type: array, items: {type: object}}}}
+      responses:
+        '201': {description: Created}
+        '403': {description: Not allowed}
+        '422': {description: Validation errors by field}
+  /api/v1/captainforge/templates/{id}/fill:
+    post:
+      operationId: fillTemplate
+      description: "The text of a template with its blanks filled in. Nothing is saved. Permission: captainforge.read"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {values: {type: object}}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '404': {description: Not found}
+        '422': {description: Validation errors by field}
+  /api/v1/captainforge/templates/{id}:
+    delete:
+      operationId: deleteTemplate
+      description: "Delete an own template. Permission: captainforge.write"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Not allowed}
+        '404': {description: Not found}

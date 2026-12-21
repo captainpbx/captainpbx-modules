@@ -1,0 +1,34 @@
+module: captainforge
+version: "001"
+name: create_captainforge_tables
+tables:
+  captainforge_files:
+    kind: GLOBAL
+    columns:
+      file: { type: string, length: 32 }
+      contents: { type: text }
+      version: { type: integer }
+      saved_by: { type: string, length: 190, nullable: true }
+    unique:
+      - [file]
+  captainforge_versions:
+    kind: GLOBAL
+    columns:
+      file: { type: string, length: 32 }
+      version: { type: integer }
+      contents: { type: text }
+      saved_by: { type: string, length: 190, nullable: true }
+    unique:
+      - [file, version]
+  captainforge_templates:
+    kind: GLOBAL
+    columns:
+      part: { type: string, length: 16 }
+      file: { type: string, length: 32 }
+      name: { type: string, length: 80 }
+      description: { type: string, length: 255, nullable: true }
+      contents: { type: text }
+      fields_json: { type: json }
+      saved_by: { type: string, length: 190, nullable: true }
+    indexes:
+      - [part, name]
