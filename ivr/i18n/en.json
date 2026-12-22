@@ -156,6 +156,8 @@
   "report.no": "Not reached",
   "report.goal_reached": "goal reached",
   "report.key": "key {{key}}",
+  "report.answer": "answer {{answer}}",
+  "report.step_failed": "failed",
   "report.no_key": "no key pressed",
   "report.wrong_key": "wrong key",
   "report.path_title": "Steps of this call",

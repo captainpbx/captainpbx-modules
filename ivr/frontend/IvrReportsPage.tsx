@@ -387,10 +387,13 @@ export function IvrReportsPage() {
 
   const listTotal = total ?? summary.sessions;
   const pageCount = Math.max(1, Math.ceil((listTotal || 0) / perPage));
-  const inputText = (input: string): string =>
-    input === 't' || input === 'timeout' ? t('report.no_key') : input === 'i' || input === 'invalid' ? t('report.wrong_key') : t('report.key', { key: input });
+  // Scripts and dialplan give an answer. Only a menu has keys.
+  const answers = (kindOrOutcome?: string | null): boolean => ['agi', 'dialplan', 'step_ok', 'step_failed'].includes(kindOrOutcome ?? '');
+  const outcomeText = (outcome: string): string => (outcome === 'step_ok' ? '' : outcome === 'step_failed' ? t('report.step_failed') : outcome);
+  const inputText = (input: string, kindOrOutcome?: string | null): string =>
+    answers(kindOrOutcome) ? t('report.answer', { answer: input }) : input === 't' || input === 'timeout' ? t('report.no_key') : input === 'i' || input === 'invalid' ? t('report.wrong_key') : t('report.key', { key: input });
   const flowName = (id: string) => flows.find((f) => f.id === id)?.name ?? id.slice(0, 8);
-  const timeoutDigits = digits.filter((d) => d.input === 't' || d.input === 'i' || d.input === 'timeout' || d.input === 'invalid');
+  const timeoutDigits = digits.filter((d) => !answers(d.node_kind)).filter((d) => d.input === 't' || d.input === 'i' || d.input === 'timeout' || d.input === 'invalid');
   function show(id: TemplateId): boolean {
     if (template === id) return true;
     if (template !== 'overview') return false;
@@ -399,7 +402,7 @@ export function IvrReportsPage() {
   const pct = (n: number | undefined) => Math.round((n ?? 0) * 100);
 
   const kind = (value: string) => t(`report.kind.${value}`) === `report.kind.${value}` ? value : t(`report.kind.${value}`);
-  const pressed = (row: DigitRow) => `${row.node_label || row.node_id}: ${inputText(row.input)}`;
+  const pressed = (row: DigitRow) => `${row.node_label || row.node_id}: ${inputText(row.input, row.node_kind)}`;
   const none = t('report.empty');
 
   return (
@@ -510,7 +513,7 @@ export function IvrReportsPage() {
                     empty={none}
                     items={exits.map((row) => ({
                       key: `${row.outcome}-${row.input}-${row.label}`,
-                      label: [row.label || t('nav.ivr'), row.outcome, row.input ? inputText(row.input) : ''].filter(Boolean).join(', '),
+                      label: [row.label || t('nav.ivr'), outcomeText(row.outcome), row.input ? inputText(row.input, row.outcome) : ''].filter(Boolean).join(', '),
                       value: row.sessions,
                     }))}
                   />
@@ -565,7 +568,7 @@ export function IvrReportsPage() {
                 ),
               },
               { key: 'flow', label: t('report.flow'), help: t('help.report.flow'), render: (row) => flowName(row.flow_id) },
-              { key: 'last', label: t('report.last_step'), help: t('help.report.last_step'), render: (row) => [row.last_label || '—', row.last_input ? inputText(row.last_input) : ''].filter(Boolean).join(', ') },
+              { key: 'last', label: t('report.last_step'), help: t('help.report.last_step'), render: (row) => [row.last_label || '—', row.last_input ? inputText(row.last_input, row.last_outcome) : ''].filter(Boolean).join(', ') },
               { key: 'steps', label: t('report.steps'), help: t('help.report.steps'), align: 'end', render: (row) => row.steps },
               {
                 key: 'goal',
@@ -599,7 +602,7 @@ export function IvrReportsPage() {
                   <time>{fmtWhen(step.entered_at).slice(11, 19)}</time>
                   <div>
                     <strong>{step.node_label || kind(step.node_kind)}</strong>
-                    <span>{[kind(step.node_kind), step.input ? inputText(step.input) : '', step.outcome, step.goal_reached ? t('report.goal_reached') : ''].filter(Boolean).join(', ')}</span>
+                    <span>{[kind(step.node_kind), step.input ? inputText(step.input, step.node_kind) : '', outcomeText(step.outcome), step.goal_reached ? t('report.goal_reached') : ''].filter(Boolean).join(', ')}</span>
                   </div>
                 </li>
               ))}
