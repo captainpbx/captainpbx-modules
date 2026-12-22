@@ -51,7 +51,7 @@ export function AsteriskConfigPage() {
   }
 
   async function loadTemplates(): Promise<void> {
-    const res = await api('GET', `${ROOT}/templates`);
+    const res = await api('GET', `${ROOT}/templates?part=config`);
     if (res.ok) {
       setTemplates({ ready: res.data.ready as Template[], own: res.data.own as Template[], targets: res.data.targets as Target[] });
     }

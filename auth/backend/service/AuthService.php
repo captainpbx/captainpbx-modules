@@ -24,6 +24,7 @@ use CaptainPbx\CaptainCore\Security\Identity;
 use CaptainPbx\CaptainCore\Security\IdentityRefresher;
 use CaptainPbx\CaptainCore\Security\PasswordHasher;
 use CaptainPbx\CaptainCore\Security\PasswordAuthenticator;
+use CaptainPbx\CaptainCore\Security\PasswordConfirmation;
 use CaptainPbx\CaptainCore\Security\PermissionResolver;
 use CaptainPbx\CaptainCore\Security\UserIdentityDirectory;
 use CaptainPbx\CaptainCore\Security\UserSessionGate;
@@ -38,7 +39,7 @@ use CaptainPbx\Modules\Auth\Account\LoginResolver;
 use CaptainPbx\Modules\Auth\Identity\LocalPasswordProvider;
 use Symfony\Component\HttpFoundation\Request;
 
-final class AuthService implements AccountProvisioner, IdentityRefresher, PasswordAuthenticator, UserSessionGate
+final class AuthService implements AccountProvisioner, IdentityRefresher, PasswordAuthenticator, PasswordConfirmation, UserSessionGate
 {
     public function __construct(
         private readonly AccountRepository $accounts,
@@ -274,6 +275,25 @@ final class AuthService implements AccountProvisioner, IdentityRefresher, Passwo
             ['password_hash' => '[redacted]'],
             ['password_hash' => '[redacted]'],
         ));
+    }
+
+    public function confirm(string $password, string $ip): bool
+    {
+        $identity = $this->session->requireIdentity();
+        $this->assertIpNotThrottled($ip);
+        $account = $this->accounts->find($this->userIdentities->identityIdForUser($identity->id) ?? $identity->id);
+        $locked = (string) ($account['locked_until'] ?? '');
+        if ($locked !== '' && $locked > $this->clock->now()->format('Y-m-d H:i:s.u')) {
+            throw new RateLimitedException('Too many attempts');
+        }
+        if ($this->localPasswords->verifyStored($account, $password) !== null) {
+            return true;
+        }
+        if ($account !== null) {
+            $this->registerFailure($account, $identity->username, $ip, null, null);
+        }
+
+        return false;
     }
 
     public function createPlatformAdmin(string $username, ?string $email, string $password, bool $readonly = false): string

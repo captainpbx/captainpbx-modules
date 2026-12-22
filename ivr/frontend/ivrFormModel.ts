@@ -1,5 +1,6 @@
 import type { DestinationValue } from '@captaincore/ui';
 import type { IvrGraph, IvrGraphEdge, IvrGraphNode } from './IvrBuilder';
+import { isStepKind } from './stepRules';
 
 export type IvrEditorMode = 'canvas' | 'form';
 
@@ -9,7 +10,7 @@ export type DigitRoute = {
   destination: DestinationValue;
   return_to_ivr: boolean;
   moh_class_id: string;
-  /** Set when the path goes to a Talk with AI step, which is edited on the canvas. */
+  /** Set when the path goes to a voice agent, script or dialplan, which is edited on the canvas. */
   ai?: boolean;
 };
 
@@ -84,6 +85,11 @@ function destFromNode(node: IvrGraphNode | undefined): DestinationValue {
     id: (node.config.destination_id as string | null) ?? null,
     arg: (node.config.destination_arg as string | null) ?? null,
   };
+}
+
+/** Steps the form shows but only the canvas can change. */
+function canvasOnly(node: IvrGraphNode | undefined): boolean {
+  return node !== undefined && (node.kind === 'ai' || isStepKind(node.kind));
 }
 
 export function findPrimaryMenu(graph: IvrGraph): IvrGraphNode | null {
@@ -202,7 +208,7 @@ export function graphToForm(graph: IvrGraph): IvrFormState {
       digit,
       label: destNode?.label || `Press ${digit}`,
       destination: destFromNode(destNode),
-      ai: destNode?.kind === 'ai',
+      ai: canvasOnly(destNode),
       return_to_ivr: Boolean(destNode?.config.return_to_ivr),
       moh_class_id: String(destNode?.config.moh_class_id ?? ''),
     };
@@ -227,14 +233,14 @@ export function graphToForm(graph: IvrGraph): IvrFormState {
     timeout: {
       label: timeoutNode?.label || 'On timeout',
       destination: destFromNode(timeoutNode),
-      ai: timeoutNode?.kind === 'ai',
+      ai: canvasOnly(timeoutNode),
       return_to_ivr: Boolean(timeoutNode?.config.return_to_ivr),
       moh_class_id: String(timeoutNode?.config.moh_class_id ?? ''),
     },
     invalid: {
       label: invalidNode?.label || 'On wrong key',
       destination: destFromNode(invalidNode),
-      ai: invalidNode?.kind === 'ai',
+      ai: canvasOnly(invalidNode),
       return_to_ivr: Boolean(invalidNode?.config.return_to_ivr),
       moh_class_id: String(invalidNode?.config.moh_class_id ?? ''),
     },
@@ -343,8 +349,8 @@ export function formToGraph(form: IvrFormState, previous: IvrGraph): IvrGraph {
     canvas_y: prevInvalid?.canvas_y ?? 420,
   });
 
-  // Talk with AI steps keep their own settings and paths; the form only shows them.
-  const aiIds = new Set(previous.nodes.filter((n) => n.kind === 'ai').map((n) => n.id));
+  // Voice agents, scripts and dialplan keep their own settings and paths; the form only shows them.
+  const aiIds = new Set(previous.nodes.filter((n) => canvasOnly(n)).map((n) => n.id));
   for (let i = 0; i < coreNodes.length; i++) {
     const kept = aiIds.has(coreNodes[i]!.id) ? previous.nodes.find((n) => n.id === coreNodes[i]!.id) : undefined;
     if (kept) coreNodes[i] = { ...kept, label: coreNodes[i]!.label || kept.label };

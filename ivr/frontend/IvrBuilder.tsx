@@ -32,9 +32,10 @@ import {
   type DestinationCategory,
   type DestinationValue,
 } from '@captaincore/ui';
+import { isStepKind, isUnlisted, makeRule, readRule, ruleShort, rulesOf, type CallStep, type Rule } from './stepRules';
 import './ivr.css';
 
-export type IvrNodeKind = 'play' | 'announcement' | 'moh' | 'menu' | 'destination' | 'ai' | 'hangup';
+export type IvrNodeKind = 'play' | 'announcement' | 'moh' | 'menu' | 'destination' | 'ai' | 'agi' | 'dialplan' | 'hangup';
 
 export type IvrGraphNode = {
   id: string;
@@ -72,6 +73,8 @@ const KIND_LABEL: Record<IvrNodeKind, string> = {
   menu: 'Key menu',
   destination: 'Transfer',
   ai: 'Talk with AI',
+  agi: 'AGI script',
+  dialplan: 'Dialplan',
   hangup: 'Hang up',
 };
 
@@ -82,6 +85,8 @@ const KIND_HINT: Record<IvrNodeKind, string> = {
   menu: 'Extra menu (not the start)',
   destination: 'Extension, hangup, or another target',
   ai: 'A voice agent answers. Calls always have another way out',
+  agi: 'Run a script, then go on by its answer',
+  dialplan: 'Run own dialplan, then go on by its answer',
   hangup: 'End the call',
 };
 
@@ -117,6 +122,8 @@ const ADD_NEXT_KINDS: AddNextItem[] = [
   { kind: 'destination', destType: 'queue', name: 'Queue', hint: 'A call queue' },
   { kind: 'destination', name: 'Send the call', hint: 'Extension, hangup, or other' },
   { kind: 'ai', name: 'Talk with AI', hint: 'A voice agent answers' },
+  { kind: 'agi', name: 'AGI script', hint: 'Go on by its answer' },
+  { kind: 'dialplan', name: 'Dialplan', hint: 'Go on by its answer' },
   { kind: 'play', name: 'Play a message', hint: 'Then continue' },
   { kind: 'menu', name: 'Ask for a key', hint: 'Another menu' },
   { kind: 'hangup', name: 'Hang up', hint: 'End the call' },
@@ -131,6 +138,7 @@ type BuilderChrome = {
   setAddMenu: (v: PortRef | null) => void;
   pickAddKind: (kind: IvrNodeKind, destType?: string) => void;
   catalog: DestinationCategory[];
+  steps: CallStep[];
 };
 
 const BuilderChromeContext = createContext<BuilderChrome>({
@@ -140,16 +148,17 @@ const BuilderChromeContext = createContext<BuilderChrome>({
   setAddMenu: () => undefined,
   pickAddKind: () => undefined,
   catalog: [],
+  steps: [],
 });
 
 function StepKindMenu({ onPick }: { onPick: (kind: IvrNodeKind, destType?: string) => void }) {
   const t = useT('ivr');
-  const { catalog } = useContext(BuilderChromeContext);
+  const { catalog, steps } = useContext(BuilderChromeContext);
   const hasAgents = (catalog.find((row) => row.type === 'ai_agent')?.targets.length ?? 0) > 0;
   return (
     <div className="ivr-add-menu nodrag nopan nowheel" role="menu" onClick={(event) => event.stopPropagation()}>
       <p className="ivr-add-menu__title">{t('text.what_happens_next')}</p>
-      {ADD_NEXT_KINDS.filter((item) => item.kind !== 'ai' || hasAgents).map((item) => (
+      {ADD_NEXT_KINDS.filter((item) => (item.kind !== 'ai' || hasAgents) && (!isStepKind(item.kind) || steps.some((s) => s.kind === item.kind))).map((item) => (
         <button
           key={`${item.kind}:${item.destType ?? ''}`}
           type="button"
@@ -204,6 +213,9 @@ function defaultConfigFor(kind: IvrNodeKind, destType?: string): Record<string, 
   if (kind === 'play') {
     return { prompt_id: null };
   }
+  if (isStepKind(kind)) {
+    return { step_id: null, rules: [], dial_number: false, prompt_id: null };
+  }
   return {};
 }
 
@@ -235,7 +247,16 @@ function portLabel(match: string): string {
   if (match === 'next') return 'next';
   if (match === 'timeout') return 'no key';
   if (match === 'invalid') return 'wrong key';
-  return match;
+  return ruleShort(match);
+}
+
+type Translate = ReturnType<typeof useT>;
+
+/** Titles of the lines that leave a script or dialplan step. */
+function stepPathTitle(match: string, t: Translate): string {
+  const rule = readRule(match);
+  if (rule === null) return t(match === 'failed' ? 'step.failed' : 'step.else');
+  return rule.type === 'bt' ? t('step.between', { from: rule.from, to: rule.to }) : t(rule.type === 'sw' ? 'step.starts' : 'step.is', { word: rule.word });
 }
 
 function pathTitle(match: string): string {
@@ -252,7 +273,7 @@ function pathShort(match: string): string {
   if (match === 'next') return 'next';
   if (match === 'timeout') return 'no key';
   if (match === 'invalid') return 'wrong key';
-  return match;
+  return ruleShort(match);
 }
 
 function makeEdge(source: string, target: string, match: string): Edge {
@@ -292,8 +313,9 @@ function IvrFlowNode({ id, data, selected }: NodeProps<Node<FlowNodeData>>) {
   const outs = edges.filter((edge) => edge.source === id);
   const wiredKeys = outs.map((edge) => edge.sourceHandle || 'next');
   const digits = data.kind === 'menu' ? activeMenuDigits(data.config, wiredKeys) : [];
+  const step = chrome.steps.find((s) => s.kind === data.kind && s.id === data.config.step_id);
   const menuPorts =
-    data.kind === 'menu' ? [...digits, ...SPECIAL_PORTS] : data.kind === 'ai' ? AI_PORTS.filter((key) => wiredKeys.includes(key)) : data.kind === 'play' || data.kind === 'moh' ? ['next'] : [];
+    data.kind === 'menu' ? [...digits, ...SPECIAL_PORTS] : data.kind === 'ai' ? AI_PORTS.filter((key) => wiredKeys.includes(key)) : isStepKind(data.kind) ? [...rulesOf(data.config, wiredKeys, step), 'else', 'failed'] : data.kind === 'play' || data.kind === 'moh' ? ['next'] : [];
 
   function targetLabel(match: string): string | null {
     const edge = outs.find((e) => (e.sourceHandle || 'next') === match);
@@ -367,11 +389,19 @@ function IvrFlowNode({ id, data, selected }: NodeProps<Node<FlowNodeData>>) {
             </div>
           </>
         ) : null}
+        {isStepKind(data.kind) ? (
+          <>
+            <span className={step ? 'is-set' : 'is-empty'}>{step?.name ?? t(data.config.step_id ? 'step.gone' : `step.choose_${data.kind}`)}</span>
+            <div className={`ivr-node__status${step && wiredKeys.includes('else') ? ' is-ready' : ''}`}>
+              {wiredKeys.includes('else') ? t('text.of_paths_set', { setCount: String(setCount), needCount: String(needCount) }) : t('step.connect_else')}
+            </div>
+          </>
+        ) : null}
         {data.kind === 'hangup' ? <span className="is-set">{t('text.ends_the_call')}</span> : null}
       </div>
       </div>
       {!terminal ? (
-        <div className={`ivr-node__ports${data.kind === 'menu' || data.kind === 'ai' ? ' ivr-node__ports--menu' : ''}`}>
+        <div className={`ivr-node__ports${data.kind === 'menu' || data.kind === 'ai' || isStepKind(data.kind) ? ' ivr-node__ports--menu' : ''}`}>
           {menuPorts.map((key) => {
             const wired = wiredKeys.includes(key);
             const linkingHere = chrome.linking?.nodeId === id && chrome.linking.match === key;
@@ -380,7 +410,7 @@ function IvrFlowNode({ id, data, selected }: NodeProps<Node<FlowNodeData>>) {
               <div
                 key={key}
                 className={`ivr-node__port${wired ? ' is-wired' : ''}${linkingHere ? ' is-linking' : ''}`}
-                title={pathTitle(key)}
+                title={isStepKind(data.kind) ? stepPathTitle(key, t) : pathTitle(key)}
               >
                 <button
                   type="button"
@@ -501,6 +531,12 @@ function CanvasPanels({ empty, onTidy }: { empty: boolean; onTidy: () => void })
 
 type PathRowProps = {
   match: string;
+  title?: string;
+  note?: string;
+  /** Not needed to publish, so it is not marked red. */
+  optional?: boolean;
+  /** Takes the answer itself out of the list. */
+  onRemove?: () => void;
   value: string;
   options: Node<FlowNodeData>[];
   onChange: (toId: string | null) => void;
@@ -509,19 +545,21 @@ type PathRowProps = {
   onJump?: (id: string) => void;
 };
 
-function PathRow({ match, value, options, onChange, onAdd, onClear, onJump }: PathRowProps) {
+function PathRow({ match, title, note, optional, onRemove, value, options, onChange, onAdd, onClear, onJump }: PathRowProps) {
   const t = useT('ivr');
   const [picking, setPicking] = useState(false);
   const set = value !== '';
   return (
-    <div className={`ivr-path${set ? ' ivr-path--set' : ' ivr-path--empty'}`}>
+    <div className={`ivr-path${set ? ' ivr-path--set' : optional ? '' : ' ivr-path--empty'}`}>
       <div className="ivr-path__badge" aria-hidden>
         {pathShort(match)}
       </div>
       <div className="ivr-path__main">
-        <div className="ivr-path__title">{pathTitle(match)}</div>
+        <div className="ivr-path__title">{title ?? pathTitle(match)}</div>
+        {note ? <p className="ivr-paths__hint">{note}</p> : null}
         <select
           className="ivr-path__select"
+          aria-label={title ?? pathTitle(match)}
           value={value}
           onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}
         >
@@ -550,6 +588,11 @@ function PathRow({ match, value, options, onChange, onAdd, onClear, onJump }: Pa
               </button>
             </>
           ) : null}
+          {onRemove ? (
+            <button type="button" className="ivr-path__btn" onClick={onRemove}>
+              {t('step.remove')}
+            </button>
+          ) : null}
         </div>
         {picking ? (
           <StepKindMenu
@@ -564,13 +607,17 @@ function PathRow({ match, value, options, onChange, onAdd, onClear, onJump }: Pa
   );
 }
 
-function firstOpenPort(node: Node<FlowNodeData> | undefined, wired: string[]): string | null {
+function firstOpenPort(node: Node<FlowNodeData> | undefined, wired: string[], steps: CallStep[]): string | null {
   if (!node) return null;
   if (node.data.kind === 'play' || node.data.kind === 'moh') {
     return wired.includes('next') ? null : 'next';
   }
   if (node.data.kind === 'ai') {
     return null; // complete as it is, its other paths are optional
+  }
+  if (isStepKind(node.data.kind)) {
+    const step = steps.find((s) => s.kind === node.data.kind && s.id === node.data.config.step_id);
+    return [...rulesOf(node.data.config, wired, step), 'else', 'failed'].find((key) => !wired.includes(key)) ?? null;
   }
   if (node.data.kind === 'menu') {
     const digits = activeMenuDigits(node.data.config, wired);
@@ -581,6 +628,148 @@ function firstOpenPort(node: Node<FlowNodeData> | undefined, wired: string[]): s
   return null;
 }
 
+type StepSettingsProps = {
+  kind: 'agi' | 'dialplan';
+  config: Record<string, unknown>;
+  steps: CallStep[];
+  prompts: Array<{ id: string; name: string }>;
+  connected: string[];
+  onChoose: (id: string | null) => void;
+  onConfig: (config: Record<string, unknown>) => void;
+  onRemoveLine: (match: string) => void;
+  path: (match: string, extra: { note?: string; onRemove?: () => void }) => ReactNode;
+};
+
+/** Settings of a script or dialplan step: which one, and where each answer goes. */
+function StepSettings({ kind, config, steps, prompts, connected, onChoose, onConfig, onRemoveLine, path }: StepSettingsProps) {
+  const t = useT('ivr');
+  const [adding, setAdding] = useState(false);
+  const [type, setType] = useState<Rule['type']>('is');
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+  const id = String(config.step_id ?? '');
+  const step = steps.find((s) => s.kind === kind && s.id === id);
+  const rules = rulesOf(config, connected, step);
+  const own = Array.isArray(config.rules) ? config.rules.map(String) : [];
+  const next = makeRule(type, first, second);
+  const twice = next !== null && rules.some((key) => key.toLowerCase() === next.toLowerCase());
+  const listed = (key: string): boolean => (step?.results ?? []).some((word) => `is:${word}`.toLowerCase() === key.toLowerCase());
+
+  function add(): void {
+    if (next === null || twice) return;
+    onConfig({ rules: [...own, next] });
+    setAdding(false);
+    setFirst('');
+    setSecond('');
+  }
+
+  return (
+    <>
+      <section className="ivr-props-block">
+        <header className="ivr-props-block__head">
+          <span className="ivr-props-block__num">1</span>
+          <div>
+            <div className="ivr-props-block__title">{KIND_LABEL[kind]}</div>
+            <p className="ivr-props-block__hint">{t('step.from_forge')}</p>
+          </div>
+        </header>
+        <Fields>
+          <Field name="step_id" label={t(`step.which_${kind}`)} help={t('step.which_help')}>
+            <select value={id} onChange={(event) => onChoose(event.target.value || null)}>
+              <option value="">{t(`step.choose_${kind}`)}</option>
+              {id !== '' && !step ? <option value={id}>{t('step.gone')}</option> : null}
+              {steps.filter((s) => s.kind === kind).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {step?.asks ? (
+            <Field name="step_prompt" label={t('step.prompt')} help={t('step.prompt_help')}>
+              <select value={String(config.prompt_id ?? '')} onChange={(event) => onConfig({ prompt_id: event.target.value || null })}>
+                <option value="">{t('step.prompt_none')}</option>
+                {prompts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
+        </Fields>
+      </section>
+      <section className="ivr-props-block">
+        <header className="ivr-props-block__head">
+          <span className="ivr-props-block__num">2</span>
+          <div>
+            <div className="ivr-props-block__title">{t('step.when')}</div>
+            <p className="ivr-props-block__hint">{t('step.when_help')}</p>
+          </div>
+        </header>
+        <div className="ivr-paths">
+          {rules.map((key) =>
+            path(key, {
+              note: isUnlisted(key, step) ? t('step.unlisted') : undefined,
+              onRemove: listed(key)
+                ? undefined
+                : () => {
+                    onConfig({ rules: own.filter((x) => x !== key) });
+                    onRemoveLine(key);
+                  },
+            }),
+          )}
+          {adding ? (
+            <form
+              className="ivr-rule"
+              onSubmit={(event) => {
+                event.preventDefault();
+                add();
+              }}
+            >
+              <select aria-label={t('step.rule')} value={type} onChange={(event) => setType(event.target.value as Rule['type'])}>
+                <option value="is">{t('step.rule_is')}</option>
+                <option value="sw">{t('step.rule_starts')}</option>
+                <option value="bt">{t('step.rule_between')}</option>
+              </select>
+              <input
+                autoFocus
+                aria-label={t(type === 'bt' ? 'step.lowest' : 'step.word')}
+                placeholder={type === 'is' ? 'vip' : type === 'sw' ? '90' : '1'}
+                inputMode={type === 'bt' ? 'numeric' : undefined}
+                maxLength={24}
+                value={first}
+                onChange={(event) => setFirst(event.target.value)}
+              />
+              {type === 'bt' ? (
+                <input aria-label={t('step.highest')} placeholder="99" inputMode="numeric" maxLength={13} value={second} onChange={(event) => setSecond(event.target.value)} />
+              ) : null}
+              <p className="ivr-paths__hint" role="status">
+                {twice ? t('step.twice') : t('step.rule_help')}
+              </p>
+              <div className="ivr-path__actions">
+                <Button type="submit" variant="primary" disabled={next === null || twice}>
+                  {t('step.add')}
+                </Button>
+                <Button onClick={() => setAdding(false)}>{t('action.cancel')}</Button>
+              </div>
+            </form>
+          ) : (
+            <Button onClick={() => setAdding(true)}>{t('step.add_result')}</Button>
+          )}
+          {path('else', { note: connected.includes('else') ? undefined : t('step.else_needed') })}
+          {path('failed', { note: t('step.failed_help') })}
+        </div>
+        <Fields>
+          <Field name="dial_number" label={t('step.dial')} help={t('step.dial_help')}>
+            <Toggle checked={Boolean(config.dial_number)} onChange={(on) => onConfig({ dial_number: on })} />
+          </Field>
+        </Fields>
+      </section>
+    </>
+  );
+}
+
 function BuilderInner({ graph, onChange }: Props) {
   const viewOnly = useViewOnly();
   const t = useT('ivr');
@@ -589,6 +778,7 @@ function BuilderInner({ graph, onChange }: Props) {
   const [announcementOptions, setAnnouncementOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [mohOptions, setMohOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [destCatalog, setDestCatalog] = useState<DestinationCategory[]>([]);
+  const [steps, setSteps] = useState<CallStep[]>([]);
   const [linking, setLinking] = useState<PortRef | null>(null);
   const [addMenu, setAddMenu] = useState<PortRef | null>(null);
   const paletteDragRef = useRef(false);
@@ -602,7 +792,9 @@ function BuilderInner({ graph, onChange }: Props) {
       api('GET', '/api/v1/announcements'),
       api('GET', '/api/v1/moh/classes'),
       api('GET', '/api/v1/destinations/catalog'),
-    ]).then(([promptsRes, annRes, mohRes, destRes]) => {
+      api('GET', '/api/v1/ivr/steps'),
+    ]).then(([promptsRes, annRes, mohRes, destRes, stepsRes]) => {
+      setSteps(stepsRes.ok && Array.isArray(stepsRes.data.steps) ? (stepsRes.data.steps as CallStep[]) : []);
       if (promptsRes.ok) {
         const list = (promptsRes.data.prompts as Array<{ id: string; name: string; status?: string }>) ?? [];
         setPromptOptions(
@@ -722,6 +914,8 @@ function BuilderInner({ graph, onChange }: Props) {
     const preset = destType ? destPreset(destType) : undefined;
     const label = preset
       ? preset.name
+      : from && isStepKind(from.data.kind)
+        ? readRule(match) ? ruleShort(match) : stepPathTitle(match, t)
       : nextKind === 'menu'
         ? match === 'next'
           ? 'Main menu'
@@ -796,7 +990,7 @@ function BuilderInner({ graph, onChange }: Props) {
     const wired = selected
       ? edges.filter((edge) => edge.source === selected.id).map((edge) => edge.sourceHandle || 'next')
       : [];
-    const open = opts?.wireToSelected ? firstOpenPort(selected, wired) : null;
+    const open = opts?.wireToSelected ? firstOpenPort(selected, wired, steps) : null;
     let x: number;
     let y: number;
     if (opts?.position) {
@@ -913,8 +1107,7 @@ function BuilderInner({ graph, onChange }: Props) {
     const rawKind = event.dataTransfer.getData('application/ivr-kind') || event.dataTransfer.getData('text/plain');
     const kind = (rawKind.split(':')[0] || rawKind) as IvrNodeKind;
     const destType = event.dataTransfer.getData('application/ivr-dest') || undefined;
-    const valid: IvrNodeKind[] = ['play', 'announcement', 'moh', 'menu', 'destination', 'ai', 'hangup'];
-    if (!valid.includes(kind)) return;
+    if (!(kind in KIND_LABEL)) return;
     const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
     const asStart = event.dataTransfer.getData('application/ivr-start') === '1';
     addNode(kind, {
@@ -966,9 +1159,9 @@ function BuilderInner({ graph, onChange }: Props) {
     const portRank = (from: string, to: string): number => {
       const edge = edges.find((e) => e.source === from && e.target === to);
       const key = edge?.sourceHandle || 'next';
-      const order = ['next', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '*', '#', 'timeout', 'invalid', 'else', 'finished', 'blocked'];
+      const order = ['next', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '*', '#', 'timeout', 'invalid', 'else', 'failed', 'finished', 'blocked'];
       const idx = order.indexOf(key);
-      return idx >= 0 ? idx : 50;
+      return idx >= 0 ? idx : 12; // the answers of a script come before "anything else"
     };
     const COL = 300;
     const ROW = 170;
@@ -1041,6 +1234,8 @@ function BuilderInner({ graph, onChange }: Props) {
     }
   }
 
+  const linkingFrom = linking ? (nodes as Node<FlowNodeData>[]).find((node) => node.id === linking.nodeId) : undefined;
+
   const agents = destCatalog.find((row) => row.type === 'ai_agent')?.targets ?? [];
 
   const destinationValue: DestinationValue = {
@@ -1085,7 +1280,7 @@ function BuilderInner({ graph, onChange }: Props) {
 
   return (
     <BuilderChromeContext.Provider
-      value={{ linking, addMenu, setLinking, setAddMenu, pickAddKind, catalog: destCatalog }}
+      value={{ linking, addMenu, setLinking, setAddMenu, pickAddKind, catalog: destCatalog, steps }}
     >
     <div className={`ivr-builder${linking ? ' is-connecting' : ''}${selected ? ' has-step' : ''}`}>
       <aside className="ivr-builder__palette">
@@ -1139,7 +1334,7 @@ function BuilderInner({ graph, onChange }: Props) {
           <span className="ivr-palette-item__hint">{KIND_HINT.hangup}</span>
         </button>
         <h3>{t('text.more_steps')}</h3>
-        {[...(agents.length > 0 ? (['ai'] as IvrNodeKind[]) : []), ...MORE_STEP_KINDS].map((kind) => (
+        {[...(agents.length > 0 ? (['ai'] as IvrNodeKind[]) : []), ...(['agi', 'dialplan'] as const).filter((kind) => steps.some((s) => s.kind === kind)), ...MORE_STEP_KINDS].map((kind) => (
           <button
             key={kind}
             type="button"
@@ -1206,7 +1401,7 @@ function BuilderInner({ graph, onChange }: Props) {
         >
           {linking ? (
             <Panel position="top-center" className="ivr-link-banner">
-              Click a step to connect <strong>{pathTitle(linking.match)}</strong>. Esc to cancel.
+              Click a step to connect <strong>{linkingFrom && isStepKind(linkingFrom.data.kind) ? stepPathTitle(linking.match, t) : pathTitle(linking.match)}</strong>. Esc to cancel.
             </Panel>
           ) : null}
           <CanvasPanels empty={nodes.length === 0} onTidy={autoArrange} />
@@ -1627,6 +1822,39 @@ function BuilderInner({ graph, onChange }: Props) {
                   {pathEditor([...AI_PORTS], t('label.ai_paths'), t('help.ai_paths'))}
                 </details>
               </>
+            ) : null}
+
+            {isStepKind(selected.data.kind) ? (
+              <StepSettings
+                key={selected.id}
+                kind={selected.data.kind}
+                config={selected.data.config}
+                steps={steps}
+                prompts={promptOptions}
+                connected={edges.filter((e) => e.source === selected.id).map((e) => e.sourceHandle || 'next')}
+                onChoose={(id) => {
+                  const name = steps.find((s) => s.id === id)?.name;
+                  const named = steps.some((s) => s.name === selected.data.label) || selected.data.label === KIND_LABEL[selected.data.kind];
+                  patchSelected({ label: name && named ? name : selected.data.label, config: { step_id: id, rules: [] } });
+                }}
+                onConfig={(config) => patchSelected({ config })}
+                path={(match, extra) => (
+                  <PathRow
+                    key={match}
+                    match={match}
+                    {...extra}
+                    title={stepPathTitle(match, t)}
+                    optional={match !== 'else'}
+                    value={menuWiredTarget(match)}
+                    options={otherNodes}
+                    onChange={(toId) => setRoute(selected.id, match, toId)}
+                    onAdd={(kind, destType) => createAndWire(selected.id, match, kind, destType)}
+                    onClear={() => setRoute(selected.id, match, null)}
+                    onJump={jumpTo}
+                  />
+                )}
+                onRemoveLine={(match) => setRoute(selected.id, match, null)}
+              />
             ) : null}
 
             {selected.data.kind === 'hangup' ? (

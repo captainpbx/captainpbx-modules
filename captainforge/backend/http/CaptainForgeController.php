@@ -50,9 +50,11 @@ final class CaptainForgeController
     }
 
     #[Route('/api/v1/captainforge/templates', name: 'captain_forge_templates_list', methods: ['GET'])]
-    public function templates(): JsonResponse
+    public function templates(Request $request): JsonResponse
     {
-        return new JsonResponse($this->templates->list());
+        $part = $request->query->getString('part', 'config');
+
+        return new JsonResponse($this->templates->list(in_array($part, TemplateService::PARTS, true) ? $part : 'config'));
     }
 
     #[Route('/api/v1/captainforge/templates', name: 'captain_forge_templates_create', methods: ['POST'])]

@@ -11,6 +11,6 @@ final class ForgeAuditSkip implements AuditSkipTables
 {
     public function auditSkipTables(): array
     {
-        return ['captainforge_files', 'captainforge_versions', 'captainforge_templates'];
+        return ['captainforge_files', 'captainforge_versions', 'captainforge_templates', 'captainforge_items', 'captainforge_shares', 'captainforge_item_versions'];
     }
 }

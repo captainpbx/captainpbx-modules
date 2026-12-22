@@ -1,0 +1,41 @@
+module: captainforge
+version: "002"
+name: create_captainforge_items
+tables:
+  captainforge_items:
+    kind: GLOBAL
+    columns:
+      kind: { type: string, length: 16 }
+      name: { type: string, length: 80 }
+      way: { type: string, length: 16 }
+      language: { type: string, length: 16, nullable: true }
+      contents: { type: text, nullable: true }
+      settings_json: { type: json }
+      secret: { type: text, nullable: true }
+      results_json: { type: json }
+      time_limit: { type: integer, default: 10 }
+      everyone: { type: boolean }
+      version: { type: integer }
+      saved_by: { type: string, length: 190, nullable: true }
+    indexes:
+      - [kind, name]
+  captainforge_shares:
+    kind: GLOBAL
+    columns:
+      item_id: { type: ulid }
+      organization_id: { type: ulid }
+    unique:
+      - [item_id, organization_id]
+  captainforge_item_versions:
+    kind: GLOBAL
+    columns:
+      item_id: { type: ulid }
+      version: { type: integer }
+      body_json: { type: json }
+      saved_by: { type: string, length: 190, nullable: true }
+    unique:
+      - [item_id, version]
+alter:
+  - table: captainforge_templates
+    add:
+      results: { type: string, length: 1000, nullable: true }

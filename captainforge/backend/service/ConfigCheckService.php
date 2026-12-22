@@ -21,9 +21,10 @@ final class ConfigCheckService
     /**
      * @param list<ConfigFragment> $base
      * @param list<ConfigFragment> $next
-     * @return array{ok: bool, problems: list<array{code: string, line: int, name: string, text: string}>, warnings: list<array{code: string, line: int, name: string, text: string}>}
+     * @param int $above lines above the person's own text in the file
+     * @return array{ok: bool, problems: list<array{code: string, line: int, name: string, text: string}>, warnings: list<array{code: string, line: int, name: string, text: string}>, applications: list<string>}
      */
-    public function check(string $file, array $base, array $next): array
+    public function check(string $file, array $base, array $next, int $above = CustomFileRenderer::HEADER_LINES): array
     {
         $dir = rtrim($this->config->outputDirectory(), '/') . '-check';
         $this->config->write($dir . '/base', $base);
@@ -50,7 +51,7 @@ final class ConfigCheckService
         }
         $problems = [];
         foreach ((array) ($data['errors'] ?? []) as $text) {
-            $problems[] = self::explain($file, (string) $text);
+            $problems[] = self::explain($file, (string) $text, $above);
         }
         // "Could not create an object" only repeats the line before it.
         $exact = array_values(array_filter($problems, static fn (array $p): bool => $p['code'] !== 'object_failed'));
@@ -62,22 +63,23 @@ final class ConfigCheckService
         return [
             'ok' => $problems === [],
             'problems' => $problems,
-            'warnings' => array_map(static fn (mixed $text): array => self::explain($file, (string) $text), array_values((array) ($data['warnings'] ?? []))),
+            'warnings' => array_map(static fn (mixed $text): array => self::explain($file, (string) $text, $above), array_values((array) ($data['warnings'] ?? []))),
+            'applications' => array_values(array_map(strval(...), (array) ($data['applications'] ?? []))),
         ];
     }
 
-    /** @return array{ok: bool, problems: list<array{code: string, line: int, name: string, text: string}>, warnings: array{}} */
+    /** @return array{ok: bool, problems: list<array{code: string, line: int, name: string, text: string}>, warnings: array{}, applications: array{}} */
     private static function failed(string $code, string $text = ''): array
     {
-        return ['ok' => false, 'problems' => [['code' => $code, 'line' => 0, 'name' => '', 'text' => $text]], 'warnings' => []];
+        return ['ok' => false, 'problems' => [['code' => $code, 'line' => 0, 'name' => '', 'text' => $text]], 'warnings' => [], 'applications' => []];
     }
 
     /** @return array{code: string, line: int, name: string, text: string} */
-    public static function explain(string $file, string $text): array
+    public static function explain(string $file, string $text, int $above = CustomFileRenderer::HEADER_LINES): array
     {
         $line = 0;
         if (preg_match('/line (\d+) of ' . preg_quote($file, '/') . '_custom(?:_general)?\.conf/', $text, $m) === 1) {
-            $line = max(0, (int) $m[1] - CustomFileRenderer::HEADER_LINES);
+            $line = max(0, (int) $m[1] - $above);
         }
         if (preg_match("/^Could not find option suitable for category '.*' named '([^']*)'/", $text, $m) === 1) {
             return ['code' => 'unknown_option', 'line' => $line, 'name' => $m[1], 'text' => $text];

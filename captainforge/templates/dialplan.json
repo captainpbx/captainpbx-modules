@@ -1,0 +1,242 @@
+[
+  {
+    "id": "door",
+    "file": "dialplan",
+    "results": [
+      "done"
+    ],
+    "fields": [
+      {
+        "name": "code",
+        "type": "text",
+        "default": "9",
+        "pattern": "^[0-9*#A-D]{1,20}$"
+      }
+    ],
+    "text": [
+      "[{{context}}]",
+      "exten => s,1,Answer()",
+      " same => n,Wait(1)",
+      " same => n,SendDTMF({{code}},250,250)",
+      " same => n,Set(RESULT=done)",
+      " same => n,Return()"
+    ]
+  },
+  {
+    "id": "pin",
+    "file": "dialplan",
+    "results": [
+      "ok",
+      "wrong"
+    ],
+    "fields": [
+      {
+        "name": "pin",
+        "type": "text",
+        "default": "4321",
+        "pattern": "^[0-9]{3,12}$"
+      }
+    ],
+    "text": [
+      "[{{context}}]",
+      "exten => s,1,Answer()",
+      " same => n,Set(TRY=0)",
+      " same => n(ask),Set(TRY=$[${TRY}+1])",
+      " same => n,Read(PIN,vm-password,${LEN({{pin}})},,1,8)",
+      " same => n,GotoIf($[\"${PIN}\"=\"{{pin}}\"]?ok)",
+      " same => n,GotoIf($[${TRY}<3]?ask)",
+      " same => n,Set(RESULT=wrong)",
+      " same => n,Return()",
+      " same => n(ok),Set(RESULT=ok)",
+      " same => n,Return()"
+    ]
+  },
+  {
+    "id": "prefix",
+    "file": "dialplan",
+    "results": [
+      "hidden"
+    ],
+    "fields": [
+      {
+        "name": "digits",
+        "type": "number",
+        "default": "3",
+        "min": 1,
+        "max": 8
+      }
+    ],
+    "text": [
+      "[{{context}}]",
+      "exten => s,1,Set(NUM=${FILTER(0-9,${CALLERID(num)})})",
+      " same => n,ExecIf($[\"${NUM:0:1}\"=\"1\" & ${LEN(${NUM})}=11]?Set(NUM=${NUM:1}))",
+      " same => n,Set(RESULT=${IF($[\"${NUM}\"=\"\"]?hidden:${NUM:0:{{digits}}})})",
+      " same => n,Return()"
+    ]
+  },
+  {
+    "id": "vip",
+    "file": "dialplan",
+    "results": [
+      "yes",
+      "no"
+    ],
+    "fields": [
+      {
+        "name": "numbers",
+        "type": "text",
+        "default": "2125550147-2125550199",
+        "pattern": "^[0-9]{3,15}(-[0-9]{3,15})*$"
+      }
+    ],
+    "text": [
+      "[{{context}}]",
+      "exten => s,1,Set(NUM=${FILTER(0-9,${CALLERID(num)})})",
+      " same => n,Set(RESULT=no)",
+      " same => n,ExecIf($[\"${NUM}\"!=\"\" & ${REGEX(\"-${NUM}-\" -{{numbers}}-)}]?Set(RESULT=yes))",
+      " same => n,Return()"
+    ]
+  },
+  {
+    "id": "split",
+    "file": "dialplan",
+    "results": [
+      "a",
+      "b"
+    ],
+    "fields": [
+      {
+        "name": "percent",
+        "type": "number",
+        "default": "70",
+        "min": 1,
+        "max": 99
+      }
+    ],
+    "text": [
+      "[{{context}}]",
+      "exten => s,1,Set(RESULT=${IF($[${RAND(1,100)}<={{percent}}]?a:b)})",
+      " same => n,Return()"
+    ]
+  },
+  {
+    "id": "again",
+    "file": "dialplan",
+    "results": [
+      "again",
+      "first"
+    ],
+    "fields": [
+      {
+        "name": "minutes",
+        "type": "number",
+        "default": "30",
+        "min": 1,
+        "max": 10080
+      }
+    ],
+    "text": [
+      "[{{context}}]",
+      "exten => s,1,Set(NUM=${FILTER(0-9,${CALLERID(num)})})",
+      " same => n,Set(RESULT=first)",
+      " same => n,GotoIf($[\"${NUM}\"=\"\"]?end)",
+      " same => n,Set(KEY=forge/${CAPTAIN_TENANT_SLUG}-${CONTEXT}/${NUM})",
+      " same => n,Set(LAST=${DB(${KEY})})",
+      " same => n,Set(DB(${KEY})=${EPOCH})",
+      " same => n,ExecIf($[\"${LAST}\"!=\"\" & $[${EPOCH}-0${LAST}]<$[{{minutes}}*60]]?Set(RESULT=again))",
+      " same => n(end),Return()"
+    ]
+  },
+  {
+    "id": "limit",
+    "file": "dialplan",
+    "results": [
+      "free",
+      "full"
+    ],
+    "fields": [
+      {
+        "name": "calls",
+        "type": "number",
+        "default": "2",
+        "min": 1,
+        "max": 500
+      }
+    ],
+    "text": [
+      "[{{context}}]",
+      "exten => s,1,Set(GROUP(forge)=${CAPTAIN_TENANT_SLUG}-${CONTEXT})",
+      " same => n,Set(RESULT=free)",
+      " same => n,GotoIf($[${GROUP_COUNT(${CAPTAIN_TENANT_SLUG}-${CONTEXT}@forge)}<={{calls}}]?end)",
+      " same => n,Set(GROUP(forge)=)",
+      " same => n,Set(RESULT=full)",
+      " same => n(end),Return()"
+    ]
+  },
+  {
+    "id": "name",
+    "file": "dialplan",
+    "results": [
+      "done"
+    ],
+    "fields": [
+      {
+        "name": "word",
+        "type": "text",
+        "default": "Sales",
+        "pattern": "^[A-Za-z0-9 ._-]{1,30}$"
+      }
+    ],
+    "text": [
+      "[{{context}}]",
+      "exten => s,1,Set(CALLERID(name)={{word}}: ${IF($[\"${CALLERID(name)}\"=\"\"]?${CALLERID(num)}:${CALLERID(name)})})",
+      " same => n,Set(RESULT=done)",
+      " same => n,Return()"
+    ]
+  },
+  {
+    "id": "say",
+    "file": "dialplan",
+    "results": [
+      "done",
+      "nothing"
+    ],
+    "fields": [
+      {
+        "name": "value",
+        "type": "text",
+        "default": "balance",
+        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,39}$"
+      }
+    ],
+    "text": [
+      "[{{context}}]",
+      "exten => s,1,Answer()",
+      " same => n,Set(NUM=${FILTER(0-9,${{{value}}})})",
+      " same => n,ExecIf($[\"${NUM}\"!=\"\"]?SayNumber(${NUM}))",
+      " same => n,Set(RESULT=${IF($[\"${NUM}\"=\"\"]?nothing:done)})",
+      " same => n,Return()"
+    ]
+  },
+  {
+    "id": "language",
+    "file": "dialplan",
+    "results": [
+      "done"
+    ],
+    "fields": [
+      {
+        "name": "language",
+        "type": "text",
+        "default": "es",
+        "pattern": "^[a-z]{2,3}(_[A-Z]{2})?$"
+      }
+    ],
+    "text": [
+      "[{{context}}]",
+      "exten => s,1,Set(CHANNEL(language)={{language}})",
+      " same => n,Set(RESULT=done)",
+      " same => n,Return()"
+    ]
+  }
+]

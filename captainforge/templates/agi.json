@@ -1,0 +1,265 @@
+[
+  {
+    "id": "start_python",
+    "starter": true,
+    "file": "python",
+    "results": [
+      "long",
+      "short"
+    ],
+    "fields": [],
+    "text": [
+      "import sys",
+      "",
+      "def ask(request):",
+      "    \"\"\"Send one request to the call and return the reply.\"\"\"",
+      "    print(request, flush=True)",
+      "    return sys.stdin.readline().strip()",
+      "",
+      "call = {}",
+      "while line := sys.stdin.readline().strip():",
+      "    name, _, value = line.partition(\": \")",
+      "    call[name] = value",
+      "",
+      "# call[\"agi_callerid\"] is the number of the caller.",
+      "caller = call.get(\"agi_callerid\", \"\")",
+      "",
+      "# The answer. Your IVR sends the call to a different step for each answer.",
+      "answer = \"long\" if len(caller) > 6 else \"short\"",
+      "ask(f\"SET VARIABLE RESULT {answer}\")"
+    ]
+  },
+  {
+    "id": "start_php",
+    "starter": true,
+    "file": "php",
+    "results": [
+      "long",
+      "short"
+    ],
+    "fields": [],
+    "text": [
+      "<?php",
+      "// Send one request to the call and return the reply.",
+      "function ask(string $request): string",
+      "{",
+      "    echo $request, \"\\n\";",
+      "    return trim((string) fgets(STDIN));",
+      "}",
+      "",
+      "$call = [];",
+      "while (($line = trim((string) fgets(STDIN))) !== '') {",
+      "    [$name, $value] = explode(': ', $line, 2) + ['', ''];",
+      "    $call[$name] = $value;",
+      "}",
+      "",
+      "// $call['agi_callerid'] is the number of the caller.",
+      "$caller = $call['agi_callerid'] ?? '';",
+      "",
+      "// The answer. Your IVR sends the call to a different step for each answer.",
+      "$answer = strlen($caller) > 6 ? 'long' : 'short';",
+      "ask(\"SET VARIABLE RESULT $answer\");"
+    ]
+  },
+  {
+    "id": "start_shell",
+    "starter": true,
+    "file": "shell",
+    "results": [
+      "long",
+      "short"
+    ],
+    "fields": [],
+    "text": [
+      "#!/bin/bash",
+      "# Send one request to the call and read the reply.",
+      "ask() { echo \"$1\"; read -r reply; }",
+      "",
+      "while read -r line && [ -n \"$line\" ]; do",
+      "  case \"$line\" in",
+      "    \"agi_callerid: \"*) caller=\"${line#*: }\" ;;",
+      "  esac",
+      "done",
+      "",
+      "# The answer. Your IVR sends the call to a different step for each answer.",
+      "if [ \"${#caller}\" -gt 6 ]; then answer=long; else answer=short; fi",
+      "ask \"SET VARIABLE RESULT $answer\""
+    ]
+  },
+  {
+    "id": "sheet",
+    "file": "python",
+    "results": [
+      "not_found"
+    ],
+    "fields": [
+      {
+        "name": "address",
+        "type": "text",
+        "default": "https://example.com/customers.csv",
+        "pattern": "^https?://[^ {}]{4,400}$"
+      }
+    ],
+    "text": [
+      "import csv, io, re, sys, urllib.request",
+      "",
+      "def ask(request):",
+      "    \"\"\"Send one request to the call and return the reply.\"\"\"",
+      "    print(request, flush=True)",
+      "    return sys.stdin.readline().strip()",
+      "",
+      "call = {}",
+      "while line := sys.stdin.readline().strip():",
+      "    name, _, value = line.partition(\": \")",
+      "    call[name] = value",
+      "",
+      "# The first column is the phone number, the second one the answer, such as vip.",
+      "ADDRESS = \"{{address}}\"",
+      "",
+      "def digits(text):",
+      "    \"\"\"The last 10 digits, so +1 212 555 0147 and 2125550147 are the same.\"\"\"",
+      "    return re.sub(r\"\\D\", \"\", text)[-10:]",
+      "",
+      "caller = digits(call.get(\"agi_callerid\", \"\"))",
+      "answer = \"not_found\"",
+      "with urllib.request.urlopen(ADDRESS, timeout=8) as page:",
+      "    for row in csv.reader(io.TextIOWrapper(page, \"utf-8-sig\")):",
+      "        if len(row) > 1 and caller and digits(row[0]) == caller:",
+      "            answer = row[1].strip()",
+      "            break",
+      "ask(f'SET VARIABLE RESULT \"{answer}\"')"
+    ]
+  },
+  {
+    "id": "confirm",
+    "file": "python",
+    "results": [
+      "done",
+      "nothing"
+    ],
+    "fields": [
+      {
+        "name": "most",
+        "type": "number",
+        "default": "6",
+        "min": 1,
+        "max": 20
+      },
+      {
+        "name": "value",
+        "type": "text",
+        "default": "order",
+        "pattern": "^[a-z][a-z0-9_]{0,30}$"
+      }
+    ],
+    "text": [
+      "import sys",
+      "",
+      "def ask(request):",
+      "    \"\"\"Send one request to the call and return the reply.\"\"\"",
+      "    print(request, flush=True)",
+      "    return sys.stdin.readline().strip()",
+      "",
+      "call = {}",
+      "while line := sys.stdin.readline().strip():",
+      "    name, _, value = line.partition(\": \")",
+      "    call[name] = value",
+      "",
+      "def number_from(reply):",
+      "    return \"\".join(c for c in reply.partition(\"result=\")[2].split(\" \")[0] if c.isdigit())",
+      "",
+      "ask(\"ANSWER\")",
+      "answer = \"nothing\"",
+      "for _ in range(3):",
+      "    number = number_from(ask(\"GET DATA beep 8000 {{most}}\"))",
+      "    if not number:",
+      "        continue",
+      "    # Read it back. 1 is right, anything else asks again.",
+      "    ask(f'SAY DIGITS {number} \"\"')",
+      "    if number_from(ask(\"GET DATA beep 5000 1\")) == \"1\":",
+      "        ask(f\"SET VARIABLE {{value}} {number}\")",
+      "        answer = \"done\"",
+      "        break",
+      "ask(f\"SET VARIABLE RESULT {answer}\")"
+    ]
+  },
+  {
+    "id": "tell",
+    "file": "python",
+    "results": [
+      "done"
+    ],
+    "fields": [
+      {
+        "name": "address",
+        "type": "text",
+        "default": "https://example.com/calls",
+        "pattern": "^https?://[^ {}]{4,400}$"
+      }
+    ],
+    "text": [
+      "import json, sys, urllib.request",
+      "",
+      "def ask(request):",
+      "    \"\"\"Send one request to the call and return the reply.\"\"\"",
+      "    print(request, flush=True)",
+      "    return sys.stdin.readline().strip()",
+      "",
+      "call = {}",
+      "while line := sys.stdin.readline().strip():",
+      "    name, _, value = line.partition(\": \")",
+      "    call[name] = value",
+      "",
+      "# Your web system gets the caller as JSON, for example to open a ticket.",
+      "body = json.dumps({",
+      "    \"caller\": call.get(\"agi_callerid\", \"\"),",
+      "    \"name\": call.get(\"agi_calleridname\", \"\"),",
+      "    \"dialed\": call.get(\"agi_dnid\", \"\"),",
+      "    \"call\": call.get(\"agi_uniqueid\", \"\"),",
+      "}).encode()",
+      "request = urllib.request.Request(\"{{address}}\", data=body, headers={\"Content-Type\": \"application/json\"})",
+      "urllib.request.urlopen(request, timeout=8).close()",
+      "ask(\"SET VARIABLE RESULT done\")"
+    ]
+  },
+  {
+    "id": "names",
+    "file": "python",
+    "results": [
+      "known",
+      "unknown"
+    ],
+    "fields": [
+      {
+        "name": "numbers",
+        "type": "text",
+        "default": "2125550147=Anna Berg, 2125550199=City Clinic",
+        "pattern": "^[0-9]{3,15}=[^=,]{1,40}(, ?[0-9]{3,15}=[^=,]{1,40})*$"
+      }
+    ],
+    "text": [
+      "import sys",
+      "",
+      "def ask(request):",
+      "    \"\"\"Send one request to the call and return the reply.\"\"\"",
+      "    print(request, flush=True)",
+      "    return sys.stdin.readline().strip()",
+      "",
+      "call = {}",
+      "while line := sys.stdin.readline().strip():",
+      "    name, _, value = line.partition(\": \")",
+      "    call[name] = value",
+      "",
+      "# Number and name, as many as you like.",
+      "NUMBERS = \"{{numbers}}\"",
+      "",
+      "names = dict(pair.strip().split(\"=\", 1) for pair in NUMBERS.split(\",\"))",
+      "caller = \"\".join(c for c in call.get(\"agi_callerid\", \"\") if c.isdigit())",
+      "name = next((n for number, n in names.items() if caller.endswith(number)), \"\")",
+      "if name:",
+      "    # The name shows on the phone that rings.",
+      "    ask(f'SET VARIABLE CALLERID(name) \"{name}\"')",
+      "ask(\"SET VARIABLE RESULT \" + (\"known\" if name else \"unknown\"))"
+    ]
+  }
+]

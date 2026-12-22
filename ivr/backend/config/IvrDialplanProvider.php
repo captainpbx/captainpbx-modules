@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace CaptainPbx\Modules\Ivr\Config;
 
 use CaptainPbx\CaptainCore\Dialplan\AiStep;
+use CaptainPbx\CaptainCore\Dialplan\CallStep;
+use CaptainPbx\CaptainCore\Dialplan\CallStepDirectory;
 use CaptainPbx\Modules\Ivr\Service\IvrService;
 use CaptainPbx\CaptainCore\Asterisk\EndpointName;
 use CaptainPbx\CaptainCore\Destination\DestinationRef;
@@ -23,6 +25,7 @@ final class IvrDialplanProvider implements DialplanProvider
         private readonly PromptLookup $prompts,
         private readonly MohClassLookup $moh,
         private readonly RecordingDialplan $recording,
+        private readonly CallStepDirectory $steps,
     ) {
     }
 
@@ -93,6 +96,7 @@ final class IvrDialplanProvider implements DialplanProvider
         $body .= " same => n,Set(__CAPTAIN_TENANT_SLUG={$slug})\n";
         $body .= ' same => n,Goto(' . $this->nodeExt($entry) . ",1)\n";
 
+        $steps = null;
         foreach ($nodes as $id => $node) {
             $kind = (string) ($node['kind'] ?? '');
             $label = $this->safe((string) ($node['label'] ?? $kind));
@@ -185,6 +189,31 @@ final class IvrDialplanProvider implements DialplanProvider
                     $body .= ' same => n,Goto(' . $go($else) . ")\n";
                 }
                 $body .= " same => n,Hangup()\n";
+                continue;
+            }
+
+            if (in_array($kind, CallStep::KINDS, true)) {
+                $edges = $edgesByFrom[$id] ?? [];
+                $targets = [];
+                foreach ($edges as $edge) {
+                    if (isset($nodes[(string) ($edge['to_node_id'] ?? '')])) {
+                        $targets[(string) $edge['match_key']] = $this->nodeExt((string) $edge['to_node_id']) . ',1';
+                    }
+                }
+                $steps ??= $this->stepsOf($tenantCtx);
+                $step = $steps[$kind . ':' . ($config['step_id'] ?? '')] ?? null;
+                $body .= ' same => n,Set(' . CallStep::STATE . "=failed)\n";
+                if ($step !== null) {
+                    if ($step->asks) {
+                        $promptId = trim((string) ($config['prompt_id'] ?? ''));
+                        $path = $promptId === '' ? '' : (string) $this->prompts->playbackPath($tenantCtx, $promptId);
+                        $body .= ' same => n,Set(' . CallStep::PROMPT . '=' . str_replace(["\r", "\n", ')', ',', ' '], '', $path) . ")\n";
+                    }
+                    // Checked on every call: the step may be gone after the next Apply.
+                    $body .= ' same => n,GosubIf($[${DIALPLAN_EXISTS(' . $step->context . ',run,1)}]?' . $step->context . ",run,1)\n";
+                }
+                $body .= ' same => n,' . $this->userEvent('step_${' . CallStep::STATE . '}', '${' . CallStep::RESULT . '}') . "\n";
+                $body .= StepRouting::dialplan(StepRouting::rules($config, $edges), $targets, !empty($config['dial_number']), $slug);
                 continue;
             }
 
@@ -328,6 +357,17 @@ final class IvrDialplanProvider implements DialplanProvider
         }
 
         return $body;
+    }
+
+    /** @return array<string, CallStep> */
+    private function stepsOf(\CaptainPbx\CaptainCore\Database\Tenant\TenantContext $context): array
+    {
+        $out = [];
+        foreach ($this->steps->available($context) as $step) {
+            $out[$step->kind . ':' . $step->id] = $step;
+        }
+
+        return $out;
     }
 
     private function nodeExt(string $nodeId): string

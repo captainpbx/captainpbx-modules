@@ -8,6 +8,7 @@ Interactive voice menus with a visual call-flow builder. A flow is drawn as node
 
 - The builder uses React Flow; a published flow compiles to dialplan on Apply.
 - IVRs register as a destination type, so inbound routes and other flows can point at them.
+- Scripts and dialplan from Captain Forge are steps too (`agi`, `dialplan`). Their answer picks the line: `is:vip`, `sw:90`, `bt:1:99`, `else`, `failed`. See [`StepRouting.php`](backend/config/StepRouting.php).
 - Path events are written by the dialplan and folded into report tables by the event consumer.
 
 ## Where it shows up
@@ -23,6 +24,7 @@ The full contract is in [`docs/openapi.yaml`](docs/openapi.yaml), and a running 
 
 | Method | Path |
 | --- | --- |
+| GET | `/api/v1/ivr/steps` |
 | GET | `/api/v1/ivr/flows` |
 | POST | `/api/v1/ivr/flows` |
 | DELETE | `/api/v1/ivr/flows/{id}` |

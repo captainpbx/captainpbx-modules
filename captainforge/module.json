@@ -3,7 +3,7 @@
   "name": "Captain Forge",
   "version": "1.0.0",
   "min_core_version": "1.1.0",
-  "description": "Your own Asterisk settings in separate files, tested before they go live, with ready-made and own templates.",
+  "description": "Your own Asterisk settings, AGI scripts and dialplan, tested before they go live, with ready-made and own templates.",
   "implemented": true,
   "core": false,
   "depends": ["asterisk", "tenants", "users"],
@@ -28,6 +28,24 @@
       "category": "captain-forge",
       "order": 10,
       "path": "/captain-forge/config",
+      "permission": "captainforge.read",
+      "scope": "platform"
+    },
+    {
+      "id": "captain-forge-scripts",
+      "label": "AGI Scripts",
+      "category": "captain-forge",
+      "order": 20,
+      "path": "/captain-forge/scripts",
+      "permission": "captainforge.read",
+      "scope": "platform"
+    },
+    {
+      "id": "captain-forge-dialplan",
+      "label": "Dialplan",
+      "category": "captain-forge",
+      "order": 30,
+      "path": "/captain-forge/dialplan",
       "permission": "captainforge.read",
       "scope": "platform"
     }

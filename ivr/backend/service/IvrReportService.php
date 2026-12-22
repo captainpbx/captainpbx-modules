@@ -40,7 +40,7 @@ final class IvrReportService
             . 'SUM(CASE WHEN goal_reached = 1 THEN 1 ELSE 0 END) AS goal_steps, '
             . "SUM(CASE WHEN LOWER(outcome) = 'timeout' OR LOWER(input) = 't' THEN 1 ELSE 0 END) AS timeouts, "
             . "SUM(CASE WHEN LOWER(outcome) = 'invalid' OR LOWER(input) = 'i' THEN 1 ELSE 0 END) AS invalids, "
-            . "SUM(CASE WHEN input IS NOT NULL AND input != '' AND LOWER(input) NOT IN ('t','i','timeout','invalid') THEN 1 ELSE 0 END) AS digit_presses "
+            . "SUM(CASE WHEN node_kind = 'menu' AND input IS NOT NULL AND input != '' AND LOWER(input) NOT IN ('t','i','timeout','invalid') THEN 1 ELSE 0 END) AS digit_presses "
             . 'FROM ' . $this->qi('ivr_path_events')
             . ($where !== '' ? ' WHERE ' . $where : '');
         $row = $this->connection->selectOne($sql, $params) ?? [];
@@ -209,7 +209,7 @@ final class IvrReportService
     }
 
     /**
-     * Digit / input mix per menu (or any) node.
+     * What callers pressed in each menu, and what each script or dialplan step answered.
      *
      * @param array<string, mixed> $query
      * @return list<array{node_id: string, node_label: string, node_kind: string, input: string, presses: int}>
@@ -218,7 +218,7 @@ final class IvrReportService
     {
         $this->auth();
         [$where, $params] = $this->sqlWhere($query);
-        $extra = "node_kind = 'menu' AND input IS NOT NULL AND input != ''";
+        $extra = "node_kind IN ('menu', 'agi', 'dialplan') AND input IS NOT NULL AND input != ''";
         $whereSql = $where !== '' ? $where . ' AND ' . $extra : $extra;
         $sql = 'SELECT node_id, node_label, node_kind, input, COUNT(*) AS presses '
             . 'FROM ' . $this->qi('ivr_path_events')

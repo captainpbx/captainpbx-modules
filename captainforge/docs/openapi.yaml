@@ -57,6 +57,8 @@ paths:
   /api/v1/captainforge/templates:
     get:
       operationId: listTemplates
+      parameters:
+        - {name: part, in: query, required: true, schema: {type: string, enum: [config, agi, dialplan]}}
       description: "Ready-made templates, own templates, and the phones and trunks they can be used for. Permission: captainforge.read"
       responses:
         '200': {description: OK}
@@ -68,7 +70,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, properties: {name: {type: string}, description: {type: string}, file: {type: string}, text: {type: string}, fields: {type: array, items: {type: object}}}}
+            schema: {type: object, properties: {part: {type: string, enum: [config, agi, dialplan]}, name: {type: string}, description: {type: string}, file: {type: string}, text: {type: string}, results: {type: array, items: {type: string}}, fields: {type: array, items: {type: object}}}}
       responses:
         '201': {description: Created}
         '403': {description: Not allowed}
@@ -99,3 +101,82 @@ paths:
         '200': {description: OK}
         '403': {description: Not allowed}
         '404': {description: Not found}
+  /api/v1/captainforge/{kind}:
+    parameters:
+      - {name: kind, in: path, required: true, description: "agi for scripts, dialplan for dialplan", schema: {type: string, enum: [agi, dialplan]}}
+    get:
+      summary: "List scripts or dialplan"
+      description: "Also the organizations they can be shared with and, for scripts, the languages this server has. Permission: captainforge.read"
+      responses:
+        "200": {description: OK}
+        "403": {description: Forbidden}
+    post:
+      summary: "Add a script or dialplan"
+      description: "Saves and applies. status is applied, saved (not live yet), warning (send accept_warnings to go on) or blocked. Dialplan needs the password of the signed-in admin. Permission: captainforge.write"
+      requestBody: &item
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 80}
+                way: {type: string, enum: [web, digits, code, remote], description: "Scripts only"}
+                language: {type: string, enum: [python, php, shell, perl, node], description: "For way code"}
+                contents: {type: string, description: "The script or the dialplan"}
+                settings: {type: object, description: "url, answer_field, key_name, sound, min, max, tries, wait, check, codes"}
+                secret: {type: string, description: "Key for the web system. Leave out to keep the stored one, empty to remove it"}
+                results: {type: array, items: {type: string}, description: "Answers it can give"}
+                time_limit: {type: integer, minimum: 1, maximum: 60}
+                everyone: {type: boolean, description: "False: only the organizations listed"}
+                organizations: {type: array, items: {type: string}}
+                version: {type: integer, description: "The version that was read, when changing one"}
+                password: {type: string, description: "Dialplan only"}
+                accept_warnings: {type: boolean}
+      responses:
+        "200": {description: OK}
+        "403": {description: Forbidden}
+        "409": {description: Changed by someone else}
+        "422": {description: Validation failed}
+  /api/v1/captainforge/{kind}/{id}:
+    parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [agi, dialplan]}}
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "One script or dialplan"
+      description: "With where it is used and the version before. The key is never returned. Permission: captainforge.read"
+      responses:
+        "200": {description: OK}
+        "404": {description: Not found}
+    put:
+      summary: "Change a script or dialplan"
+      description: "Permission: captainforge.write"
+      requestBody: *item
+      responses:
+        "200": {description: OK}
+        "409": {description: Changed by someone else}
+        "422": {description: Validation failed}
+    delete:
+      summary: "Delete a script or dialplan"
+      description: "Refused while an IVR uses it. Permission: captainforge.write"
+      responses:
+        "200": {description: OK}
+        "409": {description: Still in use}
+  /api/v1/captainforge/agi/try:
+    post:
+      summary: "Run a script without a call"
+      description: "Same body as saving, plus caller, dialed and digits. Nothing is saved. Permission: captainforge.write"
+      requestBody: *item
+      responses:
+        "200": {description: "state, result, reason, ms, values and log"}
+        "409": {description: The script service does not answer}
+        "422": {description: Validation failed}
+  /api/v1/captainforge/agi/{id}/runs:
+    get:
+      summary: "Last calls of a script"
+      description: "Newest first, empty after a restart of the script service. Permission: captainforge.read"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}

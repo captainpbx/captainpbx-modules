@@ -12,11 +12,14 @@ use CaptainPbx\CaptainCore\Http\NotFoundException;
 use CaptainPbx\CaptainCore\Logging\AppLogger;
 use CaptainPbx\Modules\CaptainForge\Config\CustomFileRenderer;
 use CaptainPbx\Modules\CaptainForge\Config\CustomFiles;
+use CaptainPbx\Modules\CaptainForge\Config\ForgeItems;
 
 /** Ready-made templates (files in this module) and the ones admins save (database). */
 final class TemplateService
 {
-    public const PART_CONFIG = 'config';
+    public const PARTS = ['config', 'agi', 'dialplan'];
+    /** Stands for the context name, which must differ in every copy. */
+    public const CONTEXT = '{{context}}';
     private const TYPES = ['text', 'number', 'target'];
     private const MAX_FIELDS = 12;
 
@@ -27,49 +30,61 @@ final class TemplateService
         private readonly ForgeAccess $access,
         private readonly ConfigurationManager $config,
         private readonly EndpointCatalog $endpoints,
+        private readonly ItemService $items,
+        private readonly ForgeItems $saved,
         private readonly AppLogger $log,
     ) {
         $this->own = $factory->global('captainforge_templates');
     }
 
     /** @return array{ready: list<array<string, mixed>>, own: list<array<string, mixed>>, targets: list<array<string, string>>} */
-    public function list(): array
+    public function list(string $part): array
     {
         $this->access->read();
-        $own = array_map(self::present(...), $this->own->where(['part' => self::PART_CONFIG]));
+        $own = array_map(self::present(...), $this->own->where(['part' => $part]));
         usort($own, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
 
         return [
-            'ready' => self::ready(),
+            'ready' => self::ready($part),
             'own' => $own,
-            'targets' => $this->endpoints->all($this->config->generateBase()),
+            'targets' => $part === 'config' ? $this->endpoints->all($this->config->generateBase()) : [],
         ];
     }
 
     /** @return list<array<string, mixed>> */
-    public static function ready(): array
+    public static function ready(string $part): array
     {
-        $raw = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/config.json');
+        $raw = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/' . $part . '.json');
+        $all = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
 
-        return json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
+        // Longer texts are written as a list of lines, so they stay readable in the file.
+        return array_map(static fn (array $t): array => ['text' => is_array($t['text']) ? implode("\n", $t['text']) : $t['text']] + $t, $all);
     }
 
     /**
      * Put the answers into a template. Nothing is saved.
      *
      * @param array<string, mixed> $values
-     * @return array{file: string, text: string}
+     * @return array{file: string, text: string, results: list<string>}
      */
     public function fill(string $id, array $values): array
     {
         $this->access->read();
         $template = null;
-        foreach (self::ready() as $candidate) {
-            if ($candidate['id'] === $id) {
-                $template = $candidate;
+        $part = 'config';
+        foreach (self::PARTS as $one) {
+            foreach (self::ready($one) as $candidate) {
+                if ($candidate['id'] === $id) {
+                    $template = $candidate;
+                    $part = $one;
+                }
             }
         }
-        $template ??= self::present($this->own->find($id) ?? throw new NotFoundException('Unknown template'));
+        if ($template === null) {
+            $row = $this->own->find($id) ?? throw new NotFoundException('Unknown template');
+            $template = self::present($row);
+            $part = (string) $row['part'];
+        }
         $errors = [];
         $sets = [[]];
         foreach ($template['fields'] as $field) {
@@ -83,7 +98,7 @@ final class TemplateService
                     $errors[$name] = ['Choose a trunk or phone.'];
                     continue;
                 }
-            } elseif (!self::fits($field, $value)) {
+            } elseif (!self::fits($part, $field, $value)) {
                 $errors[$name] = ['This value cannot be used here.'];
                 continue;
             }
@@ -100,7 +115,24 @@ final class TemplateService
         }
         $text = implode("\n\n", array_map(static fn (array $set): string => strtr((string) $template['text'], $set), $sets));
 
-        return ['file' => (string) $template['file'], 'text' => $text];
+        if ($part === 'dialplan') {
+            $text = str_replace(self::CONTEXT, $this->freeContext((string) ($template['name'] ?? $template['id'])), $text);
+        }
+
+        return ['file' => (string) $template['file'], 'text' => $text, 'results' => $template['results'] ?? []];
+    }
+
+    /** A context name like the template, with a number when it is taken. */
+    private function freeContext(string $wish): string
+    {
+        $base = trim(substr((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($wish)), 0, 40), '-');
+        $base = 'my-' . ($base === '' ? 'dialplan' : $base);
+        $taken = $this->items->takenContexts($this->saved->all('dialplan'));
+        for ($name = $base, $n = 2; isset($taken[$name]); $n++) {
+            $name = $base . '-' . $n;
+        }
+
+        return $name;
     }
 
     /**
@@ -110,6 +142,10 @@ final class TemplateService
     public function create(array $payload): array
     {
         $identity = $this->access->write();
+        $part = (string) ($payload['part'] ?? 'config');
+        if (!in_array($part, self::PARTS, true)) {
+            throw new ValidationException(['part' => ['Unknown kind of template.']]);
+        }
         $name = trim((string) ($payload['name'] ?? ''));
         $description = trim((string) ($payload['description'] ?? ''));
         $file = (string) ($payload['file'] ?? '');
@@ -121,17 +157,20 @@ final class TemplateService
         if (mb_strlen($description) > 255) {
             $errors['description'] = ['Use up to 255 characters.'];
         }
-        if (!CustomFiles::has($file)) {
+        $files = ['agi' => [...ItemRules::LANGUAGES, 'web', 'digits', 'remote'], 'dialplan' => ['dialplan']];
+        if (!($part === 'config' ? CustomFiles::has($file) : in_array($file, $files[$part], true))) {
             $errors['file'] = ['Choose one of the listed files.'];
         }
-        if ($text === '' || strlen($text) > CustomFileRenderer::MAX_BYTES) {
-            $errors['text'] = ['The template needs text, up to 32,000 characters.'];
+        $most = $part === 'agi' ? ItemRules::MAX_CODE : CustomFileRenderer::MAX_BYTES;
+        if ($text === '' || strlen($text) > $most) {
+            $errors['text'] = ['The template needs text, up to ' . number_format($most) . ' characters.'];
         }
         $fields = $this->cleanFields($payload['fields'] ?? [], $text);
+        $results = array_filter(is_array($payload['results'] ?? null) ? $payload['results'] : [], static fn (mixed $r): bool => is_string($r) && preg_match('/^[A-Za-z0-9_-]{1,24}$/', $r) === 1);
         if ($fields === null) {
             $errors['fields'] = ['Every blank needs a question and must be used in the text.'];
         }
-        foreach ($this->own->where(['part' => self::PART_CONFIG]) as $row) {
+        foreach ($this->own->where(['part' => $part]) as $row) {
             if (mb_strtolower((string) $row['name']) === mb_strtolower($name)) {
                 $errors['name'] = ['You already have a template with this name.'];
             }
@@ -140,12 +179,13 @@ final class TemplateService
             throw new ValidationException($errors);
         }
         $id = $this->own->insert([
-            'part' => self::PART_CONFIG,
+            'part' => $part,
             'file' => $file,
             'name' => $name,
             'description' => $description === '' ? null : $description,
             'contents' => $text,
             'fields_json' => json_encode($fields, JSON_THROW_ON_ERROR),
+            'results' => $results === [] ? null : implode(',', array_slice($results, 0, 30)),
             'saved_by' => $identity->username,
         ]);
         $this->log->info('CaptainForge', 'template.create', 'Template saved', ['name' => $name, 'file' => $file]);
@@ -191,7 +231,7 @@ final class TemplateService
             $name = (string) ($field['name'] ?? '');
             $label = trim((string) ($field['label'] ?? ''));
             $type = (string) ($field['type'] ?? 'text');
-            if (preg_match('/^[a-z][a-z0-9_]{0,30}$/', $name) !== 1 || isset($out[$name]) || $label === '' || mb_strlen($label) > 80
+            if (preg_match('/^[a-z][a-z0-9_]{0,30}$/', $name) !== 1 || $name === 'context' || isset($out[$name]) || $label === '' || mb_strlen($label) > 80
                 || !in_array($type, self::TYPES, true) || !str_contains($text, '{{' . $name . '}}')) {
                 return null;
             }
@@ -199,13 +239,18 @@ final class TemplateService
         }
         preg_match_all('/\{\{([a-z][a-z0-9_]*)\}\}/', $text, $m);
 
-        return array_diff($m[1], array_keys($out)) === [] ? array_values($out) : null;
+        return array_diff($m[1], array_keys($out), ['context']) === [] ? array_values($out) : null;
     }
 
-    /** @param array<string, mixed> $field */
-    private static function fits(array $field, string $value): bool
+    /**
+     * What is typed goes into the middle of a text, so it must never end the place it is put in.
+     *
+     * @param array<string, mixed> $field
+     */
+    private static function fits(string $part, array $field, string $value): bool
     {
-        if ($value === '' || strlen($value) > 200 || preg_match('/[\x00-\x1f;\[\]{}]/', $value) === 1 || $value[0] === '#') {
+        $never = ['config' => '/[\x00-\x1f;\[\]{}]/', 'agi' => '/[\x00-\x1f\x7f"\'\\\\`$]|\{\{/', 'dialplan' => '/[\x00-\x1f\x7f"\'\\\\`$;,(){}\[\]]/'];
+        if ($value === '' || strlen($value) > 500 || preg_match($never[$part], $value) === 1 || $value[0] === '#') {
             return false;
         }
 
@@ -231,6 +276,7 @@ final class TemplateService
             'file' => (string) $row['file'],
             'text' => (string) $row['contents'],
             'fields' => is_string($fields) ? json_decode($fields, true, 16, JSON_THROW_ON_ERROR) : $fields,
+            'results' => ($row['results'] ?? '') === '' ? [] : explode(',', (string) $row['results']),
             'saved_by' => $row['saved_by'] ?? null,
         ];
     }

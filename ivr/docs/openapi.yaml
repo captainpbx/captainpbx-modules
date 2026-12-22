@@ -48,6 +48,13 @@ components:
 
 paths:
 
+  /api/v1/ivr/steps:
+    get:
+      summary: "Scripts and dialplan this organization may use as steps"
+      description: "Made under Captain Forge. Permission: ivr.read"
+      responses:
+        "200": {description: "kind, id, name, results, asks"}
+        "403": {description: Forbidden}
   /api/v1/ivr/flows:
     get:
       summary: List IVR flows

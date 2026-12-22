@@ -164,7 +164,7 @@ final class CaptainForgeHttpTest extends ApiTestCase
     public function testTemplatesFillInAndOwnOnesAreSaved(): void
     {
         $list = $this->api('GET', '/api/v1/captainforge/templates');
-        self::assertCount(count(TemplateService::ready()), $list['ready']);
+        self::assertCount(count(TemplateService::ready('config')), $list['ready']);
 
         $filled = $this->api('POST', '/api/v1/captainforge/templates/slow_keys/fill', ['values' => ['wait' => '9000']], [], $this->csrf);
         self::assertSame('rtp', $filled['file']);

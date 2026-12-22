@@ -65,3 +65,40 @@
   .fg-split, .fg-pick { grid-template-columns: minmax(0, 1fr); }
   .fg-fill { position: static; }
 }
+
+/* AGI Scripts and Dialplan */
+.fg-edit { display: grid; grid-template-columns: minmax(0, 1fr) 23rem; gap: var(--captain-space-4); align-items: start; }
+.fg-report:empty { display: none; }
+.fg-report:focus { outline: 0; }
+.fg-values, .fg-chips { display: flex; flex-wrap: wrap; gap: var(--captain-space-2); align-items: center; margin: var(--captain-space-2) 0; padding: 0; list-style: none; }
+.fg-values .fg-note { margin: 0; }
+.fg-chips li { display: inline-flex; align-items: center; gap: var(--captain-space-1); padding: 0.125rem var(--captain-space-2); border: 1px solid var(--captain-color-line); border-radius: var(--captain-radius-md); background: var(--captain-color-chip); }
+.fg-chips li.is-fixed { color: var(--captain-color-muted); border-style: dashed; }
+.fg-chips button { min-width: 1.5rem; min-height: 1.5rem; padding: 0; border: 0; background: none; color: var(--captain-color-muted); font: inherit; cursor: pointer; }
+.fg-chips button:hover { color: var(--captain-color-danger); }
+.fg-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--captain-space-2); }
+.fg-more { margin-top: var(--captain-space-3); }
+.fg-more > summary { cursor: pointer; font-size: var(--captain-text-sm); font-weight: 600; }
+.fg-more[open] > summary { margin-bottom: var(--captain-space-2); }
+.fg-orgs { display: grid; gap: var(--captain-space-2); max-height: 16rem; min-width: 0; margin: 0; padding: 0; border: 0; overflow: auto; }
+.fg-orgs label { display: flex; gap: var(--captain-space-2); align-items: center; }
+.fg-plain, .fg-log { display: grid; gap: var(--captain-space-1); margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.fg-outcome { display: grid; gap: var(--captain-space-2); margin-top: var(--captain-space-4); }
+.fg-outcome > p { margin: 0; }
+.fg-outcome > button { justify-self: start; }
+.fg-log { font-size: var(--captain-text-xs); }
+.fg-log li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: var(--captain-space-2); }
+.fg-log li > :first-child { color: var(--captain-color-muted); text-align: end; }
+.fg-log .is-error, .fg-log .is-refused { color: var(--captain-color-danger); }
+.fg-runs .fg-more { margin: 0; padding: var(--captain-space-2) 0; border-top: 1px solid var(--captain-color-line); }
+.fg-runs summary { display: flex; flex-wrap: wrap; gap: var(--captain-space-2); align-items: center; }
+
+#fg-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--captain-space-4); }
+#fg-item > * { margin-block: 0; }
+#fg-item > .fg-values { gap: var(--captain-space-2); }
+.fg-edit .ax-fields-compact { grid-template-columns: minmax(0, 1fr); }
+.fg-more > button { margin-top: var(--captain-space-3); }
+
+@media (max-width: 1150px) {
+  .fg-edit { grid-template-columns: minmax(0, 1fr); }
+}

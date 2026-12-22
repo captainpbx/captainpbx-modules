@@ -29,8 +29,8 @@ final class CaptainForgeDataPackContributor implements DataPackContributor
             'Captain Forge',
             90,
             [],
-            ['contents'],
-            ['captainforge_files', 'captainforge_versions', 'captainforge_templates'],
+            [],
+            ['captainforge_files', 'captainforge_versions', 'captainforge_templates', 'captainforge_items', 'captainforge_shares', 'captainforge_item_versions'],
         );
     }
 
@@ -42,8 +42,9 @@ final class CaptainForgeDataPackContributor implements DataPackContributor
     public function estimate(ExportOptions $options): DataPackEstimate { return $options->scope === 'tenant' ? new DataPackEstimate(0, 0, '0 rows') : $this->inner->estimate($options); }
     public function export(PackSink $sink, ExportOptions $options): void
     {
-        // Own settings belong to the whole system, never to one organization's export.
-        if ($options->scope === 'tenant') {
+        // Own settings belong to the whole system, never to one organization's export. Any text can hold
+        // a password, and without its text a row is of no use, so they need an export with secrets.
+        if ($options->scope === 'tenant' || !$options->includeSecrets) {
             $sink->writeJson('tables.json', ['tenant_tables' => [], 'global_tables' => [], 'global' => [], 'tenants' => []]);
 
             return;

@@ -3,14 +3,16 @@ import { api, formatApiError } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import { Alert, Button, EmptyState, Field, Fields, Page, Tabs, askFirst, useToast } from '@captaincore/ui';
 import { CodeText } from './CodeText';
-import { ALL_PHONES, ALL_TRUNKS, exportTemplate, fillText, importTemplate, type Blank, type Target, type Template, type TemplateDraft } from './forge';
+import { ALL_PHONES, ALL_TRUNKS, exportTemplate, fillText, importTemplate, type Blank, type Part, type Target, type Template, type TemplateDraft } from './forge';
+import { COMMENTS } from './items';
 
 type Props = {
+  part?: Part;
   ready: Template[];
   own: Template[];
   targets: Target[];
   onClose: () => void;
-  onAdd: (file: string, text: string) => Promise<void>;
+  onAdd: (file: string, text: string, results: string[], name: string) => Promise<void>;
   onUpload: (draft: TemplateDraft) => void;
   onDeleted: () => Promise<void>;
 };
@@ -19,7 +21,7 @@ function firstValues(template: Template): Record<string, string> {
   return Object.fromEntries(template.fields.map((f) => [f.name, f.default ?? '']));
 }
 
-export function TemplatePicker({ ready, own, targets, onClose, onAdd, onUpload, onDeleted }: Props) {
+export function TemplatePicker({ part = 'config', ready, own, targets, onClose, onAdd, onUpload, onDeleted }: Props) {
   const t = useT('captainforge');
   const toast = useToast();
   const [tab, setTab] = useState('ready');
@@ -30,10 +32,12 @@ export function TemplatePicker({ ready, own, targets, onClose, onAdd, onUpload, 
   const upload = useRef<HTMLInputElement>(null);
 
   const isOwn = tab === 'own';
-  const shown = isOwn ? own : ready;
+  const shown = isOwn ? own : ready.filter((x) => !x.starter);
+  /** Words that differ per page. */
+  const say = (key: string, more?: Record<string, string>): string => t(part === 'config' ? key : `${key}.${part}`, more);
   const title = (x: Template): string => x.name ?? t(`tpl.${x.id}`);
   const about = (x: Template): string => x.description ?? t(`tpl.${x.id}.about`);
-  const preview = useMemo(() => (picked ? fillText(picked, values, targets) : ''), [picked, values, targets]);
+  const preview = useMemo(() => (picked ? fillText(picked, values, targets).split('{{context}}').join(`my-${picked.id.length === 26 ? 'copy' : picked.id}`) : ''), [picked, values, targets]);
 
   function pick(next: Template): void {
     setPicked(next);
@@ -54,7 +58,7 @@ export function TemplatePicker({ ready, own, targets, onClose, onAdd, onUpload, 
       setError(formatApiError(res.data, t('error.add')));
       return;
     }
-    await onAdd(String(res.data.file), String(res.data.text));
+    await onAdd(String(res.data.file), String(res.data.text), (res.data.results ?? []) as string[], title(picked));
     setBusy(false);
   }
 
@@ -73,7 +77,7 @@ export function TemplatePicker({ ready, own, targets, onClose, onAdd, onUpload, 
   }
 
   function download(x: Template): void {
-    const url = URL.createObjectURL(new Blob([exportTemplate({ name: title(x), description: about(x), file: x.file, text: x.text, fields: x.fields })], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([exportTemplate({ name: title(x), description: about(x), file: x.file, text: x.text, fields: x.fields, results: x.results }, part)], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = `${title(x).replace(/[^A-Za-z0-9]+/g, '-').toLowerCase() || 'template'}.json`;
@@ -82,7 +86,7 @@ export function TemplatePicker({ ready, own, targets, onClose, onAdd, onUpload, 
   }
 
   async function read(file: File | undefined): Promise<void> {
-    const draft = file && file.size < 200_000 ? importTemplate(await file.text()) : null;
+    const draft = file && file.size < 200_000 ? importTemplate(await file.text(), part) : null;
     if (draft === null) {
       toast.error(t('error.upload'));
       return;
@@ -93,8 +97,8 @@ export function TemplatePicker({ ready, own, targets, onClose, onAdd, onUpload, 
   return (
     <Page
       title={t('templates.title')}
-      lede={t('templates.lede')}
-      back={{ label: t('templates.back'), onClick: onClose }}
+      lede={say('templates.lede')}
+      back={{ label: say('templates.back'), onClick: onClose }}
       actions={
         isOwn ? (
           <>
@@ -131,7 +135,7 @@ export function TemplatePicker({ ready, own, targets, onClose, onAdd, onUpload, 
       />
       <div className="fg-pick">
         {shown.length === 0 ? (
-          <EmptyState title={t('own.empty')}>{t('own.empty_hint')}</EmptyState>
+          <EmptyState title={t('own.empty')}>{say('own.empty_hint')}</EmptyState>
         ) : (
           <ul className="fg-tiles">
             {shown.map((x) => (
@@ -139,7 +143,7 @@ export function TemplatePicker({ ready, own, targets, onClose, onAdd, onUpload, 
                 <button type="button" className={`fg-tile ax-view-ok${picked?.id === x.id ? ' is-on' : ''}`} aria-pressed={picked?.id === x.id} onClick={() => pick(x)}>
                   <strong>{title(x)}</strong>
                   <span>{about(x)}</span>
-                  <code>{x.file}</code>
+                  {part === 'config' ? <code>{x.file}</code> : x.results?.length ? <code>{t('answers.of', { list: x.results.join(', ') })}</code> : null}
                 </button>
               </li>
             ))}
@@ -157,10 +161,10 @@ export function TemplatePicker({ ready, own, targets, onClose, onAdd, onUpload, 
                   </Field>
                 ))}
               </Fields>
-              <p className="fg-label">{t('templates.preview', { file: `${picked.file}_custom.conf` })}</p>
-              <CodeText value={preview} label={t('templates.preview', { file: `${picked.file}_custom.conf` })} />
+              <p className="fg-label">{say('templates.preview', { file: `${picked.file}_custom.conf` })}</p>
+              <CodeText value={preview} comments={part === 'agi' ? COMMENTS[picked.file] ?? [] : undefined} label={say('templates.preview', { file: `${picked.file}_custom.conf` })} />
               <div className="fg-actions">
-                <Button type="submit" variant="primary" busy={busy}>{t('templates.add')}</Button>
+                <Button type="submit" variant="primary" busy={busy}>{say('templates.add')}</Button>
                 {isOwn ? (
                   <>
                     <Button viewOk onClick={() => download(picked)}>{t('own.download')}</Button>
@@ -168,7 +172,7 @@ export function TemplatePicker({ ready, own, targets, onClose, onAdd, onUpload, 
                   </>
                 ) : null}
               </div>
-              <p className="fg-note">{t('templates.add_note')}</p>
+              <p className="fg-note">{say('templates.add_note')}</p>
             </form>
           ) : (
             <EmptyState title={t('templates.choose')}>{t('templates.choose_hint')}</EmptyState>

@@ -37,7 +37,7 @@ beforeEach(() => {
       const files = Object.keys(stored);
       return ok({ files: files.map((f) => ({ file: f, left_out: 0, saved_by: 'admin', updated_at: null })), available: ['pjsip', 'rtp', 'logger'].filter((f) => !files.includes(f)) });
     }
-    if (url.endsWith('/templates') && method === 'GET') {
+    if (url.includes('/templates') && !url.endsWith('/fill') && method === 'GET') {
       return ok({ ready, own, targets });
     }
     if (url.endsWith('/fill')) {

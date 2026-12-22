@@ -910,3 +910,11 @@
     grid-row: 2;
   }
 }
+
+/* Script and dialplan steps from Captain Forge */
+.ivr-node__badge--agi { background: color-mix(in srgb, var(--captain-brand-purple) 18%, var(--captain-color-surface)); color: var(--captain-brand-purple); }
+.ivr-node__badge--dialplan { background: color-mix(in srgb, var(--captain-brand-cyan) 18%, var(--captain-color-surface)); color: var(--captain-color-text); }
+.ivr-path__badge { overflow: hidden; overflow-wrap: anywhere; }
+.ivr-path__title + .ivr-paths__hint { margin: 0 0 0.3rem; }
+.ivr-rule { display: grid; gap: 0.4rem; padding: 0.625rem 0; border-top: 1px solid var(--captain-color-line); }
+.ivr-node--agi .ivr-node__port-label, .ivr-node--dialplan .ivr-node__port-label { max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

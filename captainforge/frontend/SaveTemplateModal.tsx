@@ -3,16 +3,17 @@ import { api, formatApiError } from '@captaincore/api';
 import { useT } from '@captaincore/i18n';
 import { Alert, Button, Field, Fields, Modal } from '@captaincore/ui';
 import { CodeText } from './CodeText';
-import { findCandidates, withBlanks, type Blank, type Target, type TemplateDraft } from './forge';
+import { contextBlanks, findCandidates, findCodeCandidates, withBlanks, withCodeBlanks, type Blank, type Part, type Target, type TemplateDraft } from './forge';
 
-type Props = { draft: TemplateDraft; uploaded: boolean; targets: Target[]; onClose: () => void; onSaved: () => Promise<void> };
+type Props = { part?: Part; draft: TemplateDraft; uploaded: boolean; targets: Target[]; onClose: () => void; onSaved: () => Promise<void> };
 
 /** Saves text as an own template. Values that differ next time become questions. */
-export function SaveTemplateModal({ draft, uploaded, targets, onClose, onSaved }: Props) {
+export function SaveTemplateModal({ part = 'config', draft, uploaded, targets, onClose, onSaved }: Props) {
   const t = useT('captainforge');
   const [name, setName] = useState(draft.name);
   const [description, setDescription] = useState(draft.description);
-  const candidates = useMemo(() => findCandidates(draft.text, targets), [draft.text, targets]);
+  const source = useMemo(() => (part === 'dialplan' ? contextBlanks(draft.text) : draft.text), [part, draft.text]);
+  const candidates = useMemo(() => (part === 'config' ? findCandidates(source, targets) : findCodeCandidates(source, part)), [part, source, targets]);
   const [questions, setQuestions] = useState<Record<string, string>>(() =>
     Object.fromEntries(candidates.filter((c) => c.suggested).map((c) => [c.id, question(c.type, c.name)])),
   );
@@ -29,14 +30,14 @@ export function SaveTemplateModal({ draft, uploaded, targets, onClose, onSaved }
   }
 
   const chosen = candidates.filter((c) => questions[c.id] !== undefined);
-  const text = withBlanks(draft.text, chosen);
+  const text = part === 'config' ? withBlanks(source, chosen) : withCodeBlanks(source, chosen);
 
   async function save(event: FormEvent): Promise<void> {
     event.preventDefault();
     setBusy(true);
     setError(null);
     const fields: Blank[] = [...draft.fields, ...chosen.map((c) => ({ name: c.name, label: (questions[c.id] ?? '').trim(), type: c.type }))];
-    const res = await api('POST', '/api/v1/captainforge/templates', { name, description, file: draft.file, text, fields });
+    const res = await api('POST', '/api/v1/captainforge/templates', { part, name, description, file: draft.file, text, fields, results: draft.results ?? [] });
     setBusy(false);
     if (!res.ok) {
       setError(formatApiError(res.data, t('error.save_template')));
@@ -46,11 +47,11 @@ export function SaveTemplateModal({ draft, uploaded, targets, onClose, onSaved }
   }
 
   return (
-    <Modal title={t(uploaded ? 'save.title_upload' : 'save.title')} hint={t(uploaded ? 'save.hint_upload' : 'save.hint')} size="lg" onClose={onClose}>
+    <Modal title={t(uploaded ? 'save.title_upload' : 'save.title')} hint={t(uploaded ? 'save.hint_upload' : part === 'config' ? 'save.hint' : 'save.hint_item')} size="lg" onClose={onClose}>
       <form onSubmit={(e) => void save(e)}>
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <Fields>
-          <Field name="name" label={t('save.name')} help={t('save.name_help')}>
+          <Field name="name" label={t('save.name')} help={t(part === 'config' ? 'save.name_help' : 'save.name_help_item')}>
             <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
           <Field name="description" label={t('save.about')} help={t('save.about_help')}>

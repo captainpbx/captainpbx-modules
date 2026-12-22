@@ -7,6 +7,7 @@ namespace CaptainPbx\Modules\Ivr\Destination;
 use CaptainPbx\CaptainCore\Database\Repository\RecordsFactory;
 use CaptainPbx\CaptainCore\Database\Tenant\TenantContext;
 use CaptainPbx\CaptainCore\Destination\DestinationUsage;
+use CaptainPbx\CaptainCore\Dialplan\CallStep;
 
 /** IVRs whose draft or published steps lead to a destination. */
 final class IvrDestinationUsage implements DestinationUsage
@@ -21,7 +22,9 @@ final class IvrDestinationUsage implements DestinationUsage
         $uses = static function (mixed $config) use ($type, $id): bool {
             $c = is_string($config) ? json_decode($config, true) : $config;
 
-            return is_array($c) && ($c['destination_type'] ?? '') === $type && ($c['destination_id'] ?? '') === $id;
+            return is_array($c) && (in_array($type, CallStep::KINDS, true)
+                ? ($c['step_id'] ?? '') === $id
+                : ($c['destination_type'] ?? '') === $type && ($c['destination_id'] ?? '') === $id);
         };
         $drafts = [];
         foreach ($this->factory->tenant('ivr_nodes', $context)->filter([]) as $node) {

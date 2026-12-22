@@ -7,6 +7,7 @@ import { IvrBuilder, type IvrGraph } from './IvrBuilder';
 import { IvrFormEditor } from './IvrFormEditor';
 import type { IvrEditorMode } from './ivrFormModel';
 import { formToGraph, graphToForm } from './ivrFormModel';
+import { findCircle } from './stepRules';
 import './ivr.css';
 
 type FlowRow = {
@@ -147,6 +148,8 @@ export function IvrPage() {
 
   async function publish(): Promise<void> {
     if (viewOnly || !editing || !graph) return;
+    const circle = findCircle(graph);
+    if (circle.length > 0 && !(await askFirst(t('confirm.circle', { steps: circle.join(', ') }), { label: t('confirm.circle_yes'), danger: false }))) return;
     setBusy(true);
     const save = await api('PUT', `/api/v1/ivr/flows/${editing.id}/graph`, graph);
     if (!save.ok) {
@@ -157,7 +160,7 @@ export function IvrPage() {
     const res = await api('POST', `/api/v1/ivr/flows/${editing.id}/publish`, {});
     setBusy(false);
     if (!res.ok) {
-      setError(res.status === 422 ? t('error.blocked') : t('error.publish'));
+      setError(res.status === 422 ? blockedBy(res.data) : t('error.publish'));
       return;
     }
     toast.success(t('toast.ivr_published_sync_apply_to_push_dialplan'));
@@ -167,6 +170,14 @@ export function IvrPage() {
     setGraph(flow.graph);
     setSavedKey(graphKey(flow.graph));
     await reload();
+  }
+
+  /** Says which script or dialplan step stops the publish, by its name on the canvas. */
+  function blockedBy(data: Record<string, unknown>): string {
+    const found = [...JSON.stringify(data).matchAll(/(step_missing|step_unknown|step_without_else):([0-9A-Z]{26})/g)].map(([, code, id]) =>
+      t(`error.${code}`, { step: graph?.nodes.find((n) => n.id === id)?.label ?? '' }),
+    );
+    return found.length > 0 ? found.join(' ') : t('error.blocked');
   }
 
   async function remove(row: FlowRow): Promise<void> {

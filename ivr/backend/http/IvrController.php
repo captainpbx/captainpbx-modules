@@ -34,6 +34,12 @@ final class IvrController
         return new JsonResponse(['flow' => $this->ivr->create($request->toArray()), 'csrf' => $this->csrf->token()], 201);
     }
 
+    #[Route('/api/v1/ivr/steps', methods: ['GET'])]
+    public function steps(): JsonResponse
+    {
+        return new JsonResponse(['steps' => $this->ivr->steps()]);
+    }
+
     #[Route('/api/v1/ivr/flows/{id}', methods: ['GET'])]
     public function get(string $id): JsonResponse
     {

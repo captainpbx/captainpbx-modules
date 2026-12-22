@@ -37,6 +37,7 @@ final class ConfigFileService
         private readonly CustomFilesOverlay $overlay,
         private readonly CustomFileRenderer $renderer,
         private readonly ConfigCheckService $checker,
+        private readonly ForgeLock $lock,
         private readonly AsteriskOperations $asterisk,
         private readonly AmiClient $ami,
         private readonly AppLogger $log,
@@ -108,7 +109,7 @@ final class ConfigFileService
             throw new ValidationException(['contents' => ['The text is too long. The limit is 32,000 characters.']]);
         }
 
-        return $this->locked(function () use ($file, $contents, $version, $acceptWarnings, $identity): array {
+        return $this->lock->run(function () use ($file, $contents, $version, $acceptWarnings, $identity): array {
             $row = $this->row($file);
             if ((int) ($row['version'] ?? 0) !== $version) {
                 throw new ConflictException('Someone else changed this file. Reload the page to see the new text.');
@@ -145,7 +146,7 @@ final class ConfigFileService
         $identity = $this->access->write();
         $this->assertFile($file);
 
-        return $this->locked(function () use ($file, $version, $identity): array {
+        return $this->lock->run(function () use ($file, $version, $identity): array {
             $row = $this->row($file);
             if ($row === null || (int) $row['version'] !== $version) {
                 throw new ConflictException('Someone else changed this file. Reload the page to see the new text.');
@@ -300,31 +301,6 @@ final class ConfigFileService
     {
         if (!CustomFiles::has($file)) {
             throw new NotFoundException('Unknown file');
-        }
-    }
-
-    /**
-     * One change at a time: the test and the live system share folders.
-     *
-     * @template T
-     * @param callable(): T $work
-     * @return T
-     */
-    private function locked(callable $work): mixed
-    {
-        $dir = rtrim($this->config->outputDirectory(), '/') . '-check';
-        if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
-            throw new \RuntimeException('Cannot create the check folder');
-        }
-        $lock = fopen($dir . '/lock', 'c');
-        if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
-            throw new ConflictException('Another change is being applied. Try again in a moment.');
-        }
-        try {
-            return $work();
-        } finally {
-            flock($lock, LOCK_UN);
-            fclose($lock);
         }
     }
 }

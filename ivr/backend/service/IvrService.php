@@ -11,15 +11,18 @@ use CaptainPbx\CaptainCore\Database\Ulid;
 use CaptainPbx\CaptainCore\Database\Validation\ValidationException;
 use CaptainPbx\CaptainCore\Destination\DestinationRef;
 use CaptainPbx\CaptainCore\Destination\DestinationRegistry;
+use CaptainPbx\CaptainCore\Dialplan\CallStep;
+use CaptainPbx\CaptainCore\Dialplan\CallStepDirectory;
 use CaptainPbx\CaptainCore\Http\NotFoundException;
 use CaptainPbx\CaptainCore\Security\AuthSession;
 use CaptainPbx\CaptainCore\Security\Authorizer;
 use CaptainPbx\CaptainCore\Tenancy\CurrentTenant;
 use CaptainPbx\CaptainCore\Tenancy\TenantLookup;
+use CaptainPbx\Modules\Ivr\Config\StepRouting;
 
 final class IvrService
 {
-    private const KINDS = ['play', 'announcement', 'moh', 'menu', 'destination', 'ai', 'hangup'];
+    private const KINDS = ['play', 'announcement', 'moh', 'menu', 'destination', 'ai', 'agi', 'dialplan', 'hangup'];
 
     public function __construct(
         private readonly RecordsFactory $factory,
@@ -29,7 +32,19 @@ final class IvrService
         private readonly Authorizer $authorizer,
         private readonly AuthSession $session,
         private readonly ApplyState $apply,
+        private readonly CallStepDirectory $steps,
     ) {
+    }
+
+    /** @return list<array{kind: string, id: string, name: string, results: list<string>, asks: bool}> scripts and dialplan this organization may use */
+    public function steps(): array
+    {
+        $this->auth('ivr.read');
+
+        return array_map(
+            static fn (CallStep $s): array => ['kind' => $s->kind, 'id' => $s->id, 'name' => $s->name, 'results' => $s->results, 'asks' => $s->asks],
+            $this->steps->available($this->current->requireTenant()),
+        );
     }
 
     /** @return list<array<string, mixed>> */
@@ -346,6 +361,7 @@ final class IvrService
     private function validateGraph(array $graph, TenantContext $ctx): array
     {
         $errors = [];
+        $steps = null;
         if ($graph['entry_node_id'] === null || $graph['entry_node_id'] === '') {
             $errors[] = 'missing_entry';
         }
@@ -384,6 +400,19 @@ final class IvrService
                 }
                 if ($this->elseLoops($graph, (string) $node['id'])) {
                     $errors[] = 'ai_else_loop:' . $node['id'];
+                }
+            }
+            if (in_array($kind, CallStep::KINDS, true)) {
+                $steps ??= array_map(static fn (CallStep $s): string => $s->kind . ':' . $s->id, $this->steps->available($ctx));
+                $step = (string) ($node['config']['step_id'] ?? '');
+                if ($step === '') {
+                    $errors[] = 'step_missing:' . $node['id'];
+                } elseif (!in_array($kind . ':' . $step, $steps, true)) {
+                    $errors[] = 'step_unknown:' . $node['id'];
+                }
+                $else = array_filter($graph['edges'], static fn (array $e): bool => (string) $e['from_node_id'] === (string) $node['id'] && $e['match_key'] === 'else');
+                if ($else === []) {
+                    $errors[] = 'step_without_else:' . $node['id'];
                 }
             }
             if ($kind === 'menu') {
@@ -503,6 +532,15 @@ final class IvrService
                     'destination_type' => 'ai_agent',
                     'destination_id' => trim((string) ($config['destination_id'] ?? '')) ?: null,
                     'destination_arg' => null,
+                ];
+            }
+            if (in_array($kind, CallStep::KINDS, true)) {
+                $prompt = trim((string) ($config['prompt_id'] ?? ''));
+                $config = [
+                    'step_id' => trim((string) ($config['step_id'] ?? '')) ?: null,
+                    'rules' => array_slice(StepRouting::rules($config, []), 0, 40),
+                    'dial_number' => !empty($config['dial_number']),
+                    'prompt_id' => $prompt !== '' ? $prompt : null,
                 ];
             }
             if ($kind === 'announcement') {
