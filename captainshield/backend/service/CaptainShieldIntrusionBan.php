@@ -73,7 +73,7 @@ final class CaptainShieldIntrusionBan implements IntrusionBan
         $this->applyBan($ip, $jail, $hours);
     }
 
-    public function reportFailure(string $ip, string $jail): bool
+    public function reportFailure(string $ip, string $jail, int $attempts = 1): bool
     {
         $ip = $this->normalizeIp($ip);
         $jail = strtolower(trim($jail));
@@ -97,7 +97,11 @@ final class CaptainShieldIntrusionBan implements IntrusionBan
         ));
         $bucket = array_map(static fn ($ts): int => (int) $ts, $bucket);
         $bucket = array_values(array_filter($bucket, static fn (int $ts): bool => $ts >= $windowStart));
-        $bucket[] = $now;
+        // The agent sends how many tries a source made since its last poll.
+        $attempts = max(1, min($attempts, $cfg['threshold']));
+        for ($i = 0; $i < $attempts; ++$i) {
+            $bucket[] = $now;
+        }
         $state[$jail][$ip] = $bucket;
         $this->writeFailures($state);
 
@@ -147,8 +151,9 @@ final class CaptainShieldIntrusionBan implements IntrusionBan
             if ($ip === '' || $jail === '') {
                 continue;
             }
-            ++$failures;
-            if ($this->reportFailure($ip, $jail)) {
+            $attempts = max(1, (int) ($row['count'] ?? 1));
+            $failures += $attempts;
+            if ($this->reportFailure($ip, $jail, $attempts)) {
                 ++$banned;
             }
         }
@@ -356,8 +361,8 @@ final class CaptainShieldIntrusionBan implements IntrusionBan
         $this->audit->record(new AuditEvent(
             'insert',
             'captainshield_ban',
-            $ip,
             TableKind::SYSTEM,
+            $ip,
             null,
             null,
             [
