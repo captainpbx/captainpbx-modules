@@ -32,7 +32,6 @@
   "help.express_end": "Último número de ramal do intervalo. Deve ser igual ou posterior ao início. Máximo de 50 números por criação.",
   "help.express_hint": "Cria um intervalo consecutivo. Cada número recebe um usuário vinculado e um dispositivo SIP. Atribua funções depois em Funções e permissões. Máximo 50.",
   "help.express_pin": "Use {number} para o ramal completo, {reverse} para dígitos invertidos, {last4}/{last3}/{last2} para dígitos finais, ou {rand4} para um PIN aleatório. Deixe vazio para usar o número do ramal.",
-  "help.express_sip": "Os mesmos tokens do PIN do correio de voz: {number}, {reverse}, {last4}, {rand4}. Deixe vazio para usar o número do ramal.",
   "help.express_sip_same_user": "O login do portal usa a mesma senha do dispositivo SIP para cada ramal deste intervalo.",
   "help.express_start": "Primeiro número de ramal do intervalo (3–8 dígitos).",
   "help.express_vm": "Ativa o correio de voz para cada ramal neste intervalo. Pode alterar depois por ramal.",

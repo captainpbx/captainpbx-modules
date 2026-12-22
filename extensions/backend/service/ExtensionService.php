@@ -209,9 +209,8 @@ final class ExtensionService implements ExtensionLookup, ExtensionDialHints
                     'codecs' => (string) ($payload['codecs'] ?? 'ulaw,alaw,g722'),
                     'dtmf_mode' => (string) ($payload['dtmf_mode'] ?? 'rfc4733'),
                     'max_contacts' => (int) ($payload['max_contacts'] ?? 1),
-                    'secret' => trim((string) ($payload['sip_secret'] ?? '')) !== ''
-                        ? (string) $payload['sip_secret']
-                        : $number,
+                    // Left empty, the device store makes a random one. Never the extension number.
+                    'secret' => trim((string) ($payload['sip_secret'] ?? '')),
                     'touch_apply' => $touchApply,
                     'direct_media' => $payload['direct_media'] ?? false,
                     'force_rport' => $payload['force_rport'] ?? true,
@@ -310,9 +309,6 @@ final class ExtensionService implements ExtensionLookup, ExtensionDialHints
         $prefix = trim((string) ($payload['name_prefix'] ?? ''));
         $pinTemplate = trim((string) ($payload['vm_pin'] ?? ''));
         $sipTemplate = trim((string) ($payload['sip_secret'] ?? $payload['sip_password'] ?? ''));
-        if ($sipTemplate === '') {
-            $sipTemplate = '{number}';
-        }
         $sipSameAsUser = $this->boolVal($payload['sip_same_as_user_password'] ?? $payload['sip_same_as_user'] ?? false);
         $vmEnabled = array_key_exists('vm_enabled', $payload)
             ? $this->boolVal($payload['vm_enabled'])
@@ -326,7 +322,7 @@ final class ExtensionService implements ExtensionLookup, ExtensionDialHints
             foreach (range($start, $end) as $n) {
                 $number = (string) $n;
                 $name = $prefix === '' ? $number : trim($prefix . ' ' . $number);
-                $sipSecret = $this->expandPinTemplate($sipTemplate, $number);
+                $sipSecret = $sipTemplate === '' ? bin2hex(random_bytes(8)) : $this->expandPinTemplate($sipTemplate, $number);
                 $out[] = $this->create([
                     'number' => $number,
                     'display_name' => $name,

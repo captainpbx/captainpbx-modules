@@ -80,7 +80,6 @@
   "help.enable_voicemail_for_every_extension_in_this_ran": "Ativar o correio de voz para cada ramal neste intervalo.",
   "help.endpoint_type": "Tipo de telefone ou cliente. Telefone de mesa é o padrão habitual; WebRTC é para o telefone no navegador.",
   "help.express_end": "Último número de ramal no intervalo. Deve ser igual ou posterior ao início. Máximo de 50 números por criação.",
-  "help.express_sip": "Os mesmos tokens do PIN do correio de voz: {number}, {reverse}, {last4}, {rand4}. Deixe vazio para usar o número do ramal.",
   "help.express_sip_same_user": "O login do portal usa a mesma senha do dispositivo SIP para cada ramal deste intervalo.",
   "help.express_sip_preview": "Prévia SIP",
   "help.express_sip_preview_random": "Uma senha SIP exclusiva é gerada para cada ramal.",

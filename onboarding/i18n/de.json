@@ -32,7 +32,6 @@
   "help.express_end": "Letzte Nebenstellennummer im Bereich. Muss gleich oder nach dem Start liegen. Maximal 50 Nummern pro Erstellung.",
   "help.express_hint": "Erstellt einen fortlaufenden Bereich. Jede Nummer erhält einen verknüpften Benutzer und ein SIP-Gerät. Rollen später unter Rollen & Berechtigungen zuweisen. Maximal 50.",
   "help.express_pin": "Verwenden Sie {number} für die volle Nebenstelle, {reverse} für Ziffern rückwärts, {last4}/{last3}/{last2} für Endziffern oder {rand4} für eine zufällige PIN. Leer lassen, um die Nebenstellennummer zu nutzen.",
-  "help.express_sip": "Dieselben Platzhalter wie die Voicemail-PIN: {number}, {reverse}, {last4}, {rand4}. Leer lassen, um die Nebenstellennummer zu verwenden.",
   "help.express_sip_same_user": "Die Portal-Anmeldung verwendet dasselbe Passwort wie das SIP-Gerät für jede Nebenstelle in diesem Bereich.",
   "help.express_start": "Erste Nebenstellennummer im Bereich (3–8 Ziffern).",
   "help.express_vm": "Aktiviert Voicemail für jede Nebenstelle in diesem Bereich. Später pro Nebenstelle änderbar.",

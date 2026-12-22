@@ -32,7 +32,6 @@
   "help.express_end": "号段中的最后一个分机号。必须等于或晚于起始号。每次最多创建 50 个号码。",
   "help.express_hint": "创建连续号段。每个号码会获得关联用户和 SIP 设备。稍后在“角色与权限”中分配角色。最多 50 个。",
   "help.express_pin": "使用 {number} 表示完整分机，{reverse} 表示倒序数字，{last4}/{last3}/{last2} 表示末尾数字，或 {rand4} 表示随机 PIN。留空则使用分机号。",
-  "help.express_sip": "与语音信箱 PIN 相同的占位符：{number}、{reverse}、{last4}、{rand4}。留空则使用分机号码。",
   "help.express_sip_same_user": "此范围内每个分机的门户登录使用与 SIP 设备相同的密码。",
   "help.express_start": "号段中的第一个分机号（3–8 位数字）。",
   "help.express_vm": "为此号段中的每个分机启用语音信箱。稍后可按分机更改。",

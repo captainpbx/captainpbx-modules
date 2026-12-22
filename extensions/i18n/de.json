@@ -80,7 +80,6 @@
   "help.enable_voicemail_for_every_extension_in_this_ran": "Voicemail für jede Nebenstelle in diesem Bereich aktivieren.",
   "help.endpoint_type": "Art des Telefons oder Clients. Schreibtischtelefon ist der übliche Standard; WebRTC ist für das Browsertelefon.",
   "help.express_end": "Letzte Nebenstellennummer im Bereich. Muss bei oder nach Start liegen. Höchstens 50 Nummern pro Erstellung.",
-  "help.express_sip": "Dieselben Platzhalter wie die Voicemail-PIN: {number}, {reverse}, {last4}, {rand4}. Leer lassen, um die Nebenstellennummer zu verwenden.",
   "help.express_sip_same_user": "Die Portal-Anmeldung verwendet dasselbe Passwort wie das SIP-Gerät für jede Nebenstelle in diesem Bereich.",
   "help.express_sip_preview": "SIP-Vorschau",
   "help.express_sip_preview_random": "Für jede Nebenstelle wird ein eigenes SIP-Passwort erzeugt.",

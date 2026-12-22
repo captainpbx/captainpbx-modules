@@ -80,7 +80,6 @@
   "help.enable_voicemail_for_every_extension_in_this_ran": "为此范围内的每个分机启用语音信箱。",
   "help.endpoint_type": "话机或客户端类型。台式话机为常用默认；WebRTC 用于浏览器话机。",
   "help.express_end": "范围内的最后一个分机号。须等于或晚于起始号。每次最多创建 个号码。",
-  "help.express_sip": "与语音信箱 PIN 相同的占位符：{number}、{reverse}、{last4}、{rand4}。留空则使用分机号码。",
   "help.express_sip_same_user": "此范围内每个分机的门户登录使用与 SIP 设备相同的密码。",
   "help.express_sip_preview": "SIP 预览",
   "help.express_sip_preview_random": "为每个分机生成唯一 SIP 密码。",

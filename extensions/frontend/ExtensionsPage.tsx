@@ -156,7 +156,7 @@ function ExtensionList({ tenant, portalButton }: { tenant: Tenant | null; portal
   const [expressPrefix, setExpressPrefix] = useState('User');
   const [expressVm, setExpressVm] = useState(true);
   const [expressPin, setExpressPin] = useState('{number}');
-  const [expressSip, setExpressSip] = useState('{number}');
+  const [expressSip, setExpressSip] = useState('');
   const [expressSipSameUser, setExpressSipSameUser] = useState(false);
   const [expressVmEmail, setExpressVmEmail] = useState('off');
   const [expressAttachFormat, setExpressAttachFormat] = useState('wav');
@@ -255,7 +255,7 @@ function ExtensionList({ tenant, portalButton }: { tenant: Tenant | null; portal
       vm_pin: expressVm ? expressPin : '',
       vm_email_mode: expressVm ? expressVmEmail : 'off',
       vm_attach_format: expressVm && expressVmEmail === 'attach' ? expressAttachFormat : 'wav',
-      sip_secret: expressSip.trim() || '{number}',
+      sip_secret: expressSip.trim(),
       sip_same_as_user_password: expressSipSameUser,
     });
     if (!res.ok) {
@@ -305,7 +305,7 @@ function ExtensionList({ tenant, portalButton }: { tenant: Tenant | null; portal
     setExpressEnd(next.end);
     setExpressVm(true);
     setExpressPin('{number}');
-    setExpressSip('{number}');
+    setExpressSip('');
     setExpressSipSameUser(false);
     setExpressVmEmail('off');
     setExpressAttachFormat('wav');
@@ -507,11 +507,11 @@ function ExtensionList({ tenant, portalButton }: { tenant: Tenant | null; portal
               <Field name="name_prefix" label={t('label.name_prefix')} help={t('help.display_name_becomes_prefix_1001')}>
                 <input value={expressPrefix} onChange={(e) => setExpressPrefix(e.target.value)} disabled={busy} />
               </Field>
-              <Field name="express_sip" label={t('label.sip_password')} help={t('help.express_sip')}>
+              <Field name="express_sip" label={t('label.sip_password')} help={t('help.express_sip_random')}>
                 <input
                   value={expressSip}
                   onChange={(e) => setExpressSip(e.target.value)}
-                  placeholder="{number}"
+                  placeholder={t('placeholder.sip_random')}
                   disabled={busy}
                   autoComplete="off"
                 />
@@ -577,8 +577,14 @@ function ExtensionList({ tenant, portalButton }: { tenant: Tenant | null; portal
             <ul className="ext-preview">
               <li>{rangeSize === 1 ? t('lede.will_create_one', { left: remaining, max: seatMax }) : t('lede.will_create', { n: rangeOk ? rangeSize : 0, left: remaining, max: seatMax })}</li>
               <li>
-                {t('help.express_sip_preview')}: {sample(expressSip)}
-                {expressSipSameUser ? ` (${t('help.express_sip_preview_same_user')})` : null}
+                {expressSip.trim() === '' ? (
+                  t(expressSipSameUser ? 'help.express_sip_preview_shared_random' : 'help.express_sip_preview_random')
+                ) : (
+                  <>
+                    {t('help.express_sip_preview')}: {sample(expressSip)}
+                    {expressSipSameUser ? ` (${t('help.express_sip_preview_same_user')})` : null}
+                  </>
+                )}
               </li>
               {expressVm ? (
                 <li>

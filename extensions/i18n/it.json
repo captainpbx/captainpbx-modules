@@ -80,7 +80,6 @@
   "help.enable_voicemail_for_every_extension_in_this_ran": "Abilita la segreteria per ogni interno di questo intervallo.",
   "help.endpoint_type": "Tipo di telefono o client. Telefono da scrivania è l’impostazione tipica; WebRTC è per il telefono nel browser.",
   "help.express_end": "Ultimo numero di interno nell’intervallo. Deve essere uguale o successivo all’inizio. Massimo 50 numeri per creazione.",
-  "help.express_sip": "Stessi token del PIN della casella vocale: {number}, {reverse}, {last4}, {rand4}. Lascia vuoto per usare il numero dell’interno.",
   "help.express_sip_same_user": "L’accesso al portale usa la stessa password del dispositivo SIP per ogni interno di questo intervallo.",
   "help.express_sip_preview": "Anteprima SIP",
   "help.express_sip_preview_random": "Viene generata una password SIP unica per ogni interno.",

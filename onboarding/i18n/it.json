@@ -32,7 +32,6 @@
   "help.express_end": "Ultimo numero interno dell’intervallo. Deve essere uguale o successivo all’inizio. Massimo 50 numeri per creazione.",
   "help.express_hint": "Crea un intervallo consecutivo. Ogni numero ottiene un utente collegato e un dispositivo SIP. Assegna i ruoli dopo in Ruoli e autorizzazioni. Massimo 50.",
   "help.express_pin": "Usa {number} per l’interno completo, {reverse} per le cifre al contrario, {last4}/{last3}/{last2} per le cifre finali, o {rand4} per un PIN casuale. Lascia vuoto per usare il numero interno.",
-  "help.express_sip": "Stessi token del PIN della casella vocale: {number}, {reverse}, {last4}, {rand4}. Lascia vuoto per usare il numero dell’interno.",
   "help.express_sip_same_user": "L’accesso al portale usa la stessa password del dispositivo SIP per ogni interno di questo intervallo.",
   "help.express_start": "Primo numero interno dell’intervallo (3–8 cifre).",
   "help.express_vm": "Abilita la segreteria per ogni interno in questo intervallo. Modificabile dopo per interno.",

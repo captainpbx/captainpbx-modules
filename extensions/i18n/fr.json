@@ -80,7 +80,6 @@
   "help.enable_voicemail_for_every_extension_in_this_ran": "Activer la messagerie vocale pour chaque poste de cette plage.",
   "help.endpoint_type": "Type de téléphone ou client. Téléphone de bureau est le défaut habituel ; WebRTC est pour le téléphone navigateur.",
   "help.express_end": "Dernier numéro d’extension de la plage. Doit être supérieur ou égal au début. Maximum 50 numéros par création.",
-  "help.express_sip": "Mêmes jetons que le PIN de messagerie : {number}, {reverse}, {last4}, {rand4}. Laissez vide pour utiliser le numéro du poste.",
   "help.express_sip_same_user": "La connexion au portail utilise le même mot de passe que l’appareil SIP pour chaque poste de cette plage.",
   "help.express_sip_preview": "Aperçu SIP",
   "help.express_sip_preview_random": "Un mot de passe SIP unique est généré pour chaque poste.",

@@ -23,7 +23,7 @@ final class ExtensionHttpTest extends ApiTestCase
         $csrf = json_decode((string) $this->client->getResponse()->getContent(), true)['csrf'];
         $e1 = $this->api('POST', '/api/v1/extensions', ['number' => '1001', 'display_name' => 'Alice'], [], $csrf);
         self::assertResponseStatusCodeSame(201);
-        self::assertSame('1001', $e1['extension']['sip_secret']);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $e1['extension']['sip_secret']);
         self::assertNotEmpty($e1['extension']['web_password']);
         self::assertSame(1, $e1['extension']['device_count']);
         self::assertSame('1001', $e1['extension']['user']['username']);
@@ -198,7 +198,8 @@ final class ExtensionHttpTest extends ApiTestCase
         self::assertSame(3, $bulk['count']);
         self::assertSame('1010', $bulk['extensions'][0]['number']);
         self::assertSame('Desk 1010', $bulk['extensions'][0]['display_name']);
-        self::assertSame('1010', $bulk['extensions'][0]['sip_secret']);
+        self::assertCount(3, array_unique(array_column($bulk['extensions'], 'sip_secret')));
+        self::assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $bulk['extensions'][0]['sip_secret']);
         self::assertTrue($bulk['extensions'][0]['vm_enabled']);
         self::assertSame('121010', $bulk['extensions'][0]['vm_pin']);
         self::assertSame('121012', $bulk['extensions'][2]['vm_pin']);
@@ -295,9 +296,19 @@ final class ExtensionHttpTest extends ApiTestCase
             'name_prefix' => 'Sep',
         ], [], $csrf);
         self::assertResponseStatusCodeSame(201);
-        self::assertSame('2030', $unique['extensions'][0]['sip_secret']);
-        self::assertSame('2031', $unique['extensions'][1]['sip_secret']);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $unique['extensions'][0]['sip_secret']);
+        self::assertNotSame($unique['extensions'][0]['sip_secret'], $unique['extensions'][1]['sip_secret']);
         self::assertNotSame($unique['extensions'][0]['sip_secret'], $unique['extensions'][0]['web_password']);
+        $csrf = (string) $unique['csrf'];
+        $same = $this->api('POST', '/api/v1/extensions/bulk', [
+            'start' => 2040,
+            'end' => 2040,
+            'sip_secret' => '',
+            'sip_same_as_user_password' => true,
+        ], [], $csrf);
+        self::assertResponseStatusCodeSame(201);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $same['extensions'][0]['sip_secret']);
+        self::assertSame($same['extensions'][0]['sip_secret'], $same['extensions'][0]['web_password']);
     }
 
     public function testExpressBulkDoesNotCreateWhenANumberIsTaken(): void

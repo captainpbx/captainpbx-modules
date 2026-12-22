@@ -291,7 +291,7 @@ export function OnboardingPage({ onContinue }: Props) {
   const [expressStart, setExpressStart] = useState('1001');
   const [expressEnd, setExpressEnd] = useState('1005');
   const [expressPrefix, setExpressPrefix] = useState('User');
-  const [expressSip, setExpressSip] = useState('{number}');
+  const [expressSip, setExpressSip] = useState('');
   const [expressSipSameUser, setExpressSipSameUser] = useState(false);
   const [vmEnabled, setVmEnabled] = useState(true);
   const [vmPin, setVmPin] = useState('{number}');
@@ -730,7 +730,6 @@ export function OnboardingPage({ onContinue }: Props) {
       const extRes = await api('POST', '/api/v1/extensions', {
         number: extNumber.trim(),
         display_name: extName.trim() || extNumber.trim(),
-        sip_secret: expandPinTemplate(expressSip.trim() || '{number}', extNumber.trim()),
         vm_enabled: vmEnabled,
         vm_pin: pin,
         vm_email_mode: vmEnabled ? vmEmailMode : 'off',
@@ -752,7 +751,7 @@ export function OnboardingPage({ onContinue }: Props) {
         vm_pin: vmEnabled ? vmPin.trim() || '{number}' : '',
         vm_email_mode: vmEnabled ? vmEmailMode : 'off',
         vm_attach_format: vmEnabled && vmEmailMode === 'attach' ? vmAttachFormat : 'wav',
-        sip_secret: expressSip.trim() || '{number}',
+        sip_secret: expressSip.trim(),
         sip_same_as_user_password: expressSipSameUser,
       });
       if (rangeRes.ok) {
@@ -1345,11 +1344,11 @@ export function OnboardingPage({ onContinue }: Props) {
                       disabled={busy}
                     />
                   </Field>
-                  <Field name="express_sip" label={t('label.sip_password')} help={t('help.express_sip')}>
+                  <Field name="express_sip" label={t('label.sip_password')} help={t('help.express_sip_random')}>
                     <input
                       value={expressSip}
                       onChange={(e) => setExpressSip(e.target.value)}
-                      placeholder="{number}"
+                      placeholder={t('placeholder.sip_random')}
                       disabled={busy}
                       autoComplete="off"
                     />
@@ -1408,12 +1407,14 @@ export function OnboardingPage({ onContinue }: Props) {
                   {t('help.range_preview').replace('{{count}}', String(rangeSize()))}
                 </p>
                 <p className="onboarding-range-preview">
-                  {t('help.sip_preview_range')
-                    .replace('{{start}}', expressStart)
-                    .replace('{{start_sip}}', expandPinTemplate(expressSip || '{number}', expressStart))
-                    .replace('{{end}}', expressEnd)
-                    .replace('{{end_sip}}', expandPinTemplate(expressSip || '{number}', expressEnd))
-                    + (expressSipSameUser ? t('help.sip_preview_same_user') : '')}
+                  {expressSip.trim() === ''
+                    ? t(expressSipSameUser ? 'help.sip_preview_shared_random' : 'help.sip_preview_random')
+                    : t('help.sip_preview_range')
+                        .replace('{{start}}', expressStart)
+                        .replace('{{start_sip}}', expandPinTemplate(expressSip, expressStart))
+                        .replace('{{end}}', expressEnd)
+                        .replace('{{end_sip}}', expandPinTemplate(expressSip, expressEnd))
+                      + (expressSipSameUser ? t('help.sip_preview_same_user') : '')}
                 </p>
                 {vmEnabled ? (
                   <p className="onboarding-range-preview">

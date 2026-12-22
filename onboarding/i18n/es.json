@@ -32,7 +32,6 @@
   "help.express_end": "Último número de extensión del rango. Debe ser igual o posterior al inicio. Máximo 50 números por creación.",
   "help.express_hint": "Crea un rango consecutivo. Cada número obtiene un usuario vinculado y un dispositivo SIP. Asigne roles más tarde en Roles y permisos. Máximo 50.",
   "help.express_pin": "Use {number} para la extensión completa, {reverse} para dígitos al revés, {last4}/{last3}/{last2} para dígitos finales, o {rand4} para un PIN aleatorio. Déjelo vacío para usar el número de extensión.",
-  "help.express_sip": "Los mismos tokens que el PIN del buzón: {number}, {reverse}, {last4}, {rand4}. Déjelo vacío para usar el número de extensión.",
   "help.express_sip_same_user": "El inicio de sesión del portal usa la misma contraseña que el dispositivo SIP para cada extensión de este rango.",
   "help.express_start": "Primer número de extensión del rango (3–8 dígitos).",
   "help.express_vm": "Activa el buzón de voz para cada extensión de este rango. Puede cambiarlo después por extensión.",

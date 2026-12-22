@@ -33,7 +33,6 @@
   "help.express_end": "Last extension number in the range. Must equal or follow start. Maximum 50 numbers per create.",
   "help.express_hint": "Creates a consecutive range. Each number gets a linked user and a SIP device. Assign roles later under Roles & Permissions. Maximum 50.",
   "help.express_pin": "Use {number} for the full extension, {reverse} for digits backwards, {last4}/{last3}/{last2} for trailing digits, or {rand4} for a random PIN. Leave empty to use the extension number.",
-  "help.express_sip": "Same tokens as the voicemail PIN: {number}, {reverse}, {last4}, {rand4}. Leave empty to use the extension number.",
   "help.express_sip_same_user": "Portal login uses the same password as the SIP device for every extension in this range, including when SIP is {number}.",
   "help.express_start": "First extension number in the range (3–8 digits).",
   "help.express_vm": "Enable voicemail for every extension in this range. You can change settings later per extension.",

@@ -80,7 +80,6 @@
   "help.enable_voicemail_for_every_extension_in_this_ran": "Habilitar el buzón de voz para cada extensión de este intervalo.",
   "help.endpoint_type": "Tipo de teléfono o cliente. Teléfono de escritorio es el valor habitual; WebRTC es para el teléfono del navegador.",
   "help.express_end": "Último número de extensión del rango. Debe ser igual o posterior al inicio. Máximo 50 números por creación.",
-  "help.express_sip": "Los mismos tokens que el PIN del buzón: {number}, {reverse}, {last4}, {rand4}. Déjelo vacío para usar el número de extensión.",
   "help.express_sip_same_user": "El inicio de sesión del portal usa la misma contraseña que el dispositivo SIP para cada extensión de este rango.",
   "help.express_sip_preview": "Vista previa SIP",
   "help.express_sip_preview_random": "Se genera una contraseña SIP única para cada extensión.",
