@@ -332,7 +332,7 @@ final class CaptainShieldIntrusionBan implements IntrusionBan
         }
         $entries = array_values(array_filter(
             $entries,
-            static fn ($row): bool => is_array($row) && ($row['ip'] ?? '') !== $ip,
+            static fn ($row): bool => FirewallService::banStillActive($row) && ($row['ip'] ?? '') !== $ip,
         ));
         $by = match ($jail) {
             'web_login' => 'Web login',

@@ -60,6 +60,28 @@ final class CaptainShieldIdsTest extends ApiTestCase
         self::assertStringNotContainsString('198.51.100.52', $blocked['out']);
     }
 
+    public function testExpiredBansAreNotListedOrCounted(): void
+    {
+        $this->writeFile('desired/bans.active.json', ['entries' => [
+            ['ip' => '198.51.100.60', 'hours' => 24, 'reason' => 'sip_auth', 'source' => 'ids', 'by' => 'SIP auth', 'until' => gmdate('c', time() - 3600)],
+            ['ip' => '198.51.100.61', 'hours' => 24, 'reason' => 'ssh', 'source' => 'ids', 'by' => 'SSH', 'until' => gmdate('c', time() + 3600)],
+        ]]);
+
+        $status = $this->runShieldCommand('captain:captainshield:status');
+        self::assertStringContainsString('bans=1', $status['out']);
+        $blocked = $this->runShieldCommand('captain:captainshield:blocked');
+        self::assertStringContainsString('198.51.100.61', $blocked['out']);
+        self::assertStringNotContainsString('198.51.100.60', $blocked['out']);
+
+        // The next ban writes the file again and leaves the expired row out.
+        $ban = $this->runShieldCommand('captain:captainshield:ban', ['ip' => '198.51.100.62', '--hours' => '2']);
+        self::assertSame(0, $ban['code'], $ban['out']);
+        $saved = (string) file_get_contents($this->dataDir . '/captainshield/desired/bans.active.json');
+        self::assertStringNotContainsString('198.51.100.60', $saved);
+        self::assertStringContainsString('198.51.100.61', $saved);
+        self::assertStringContainsString('198.51.100.62', $saved);
+    }
+
     /** @param array<string, mixed> $data */
     private function writeFile(string $name, array $data): void
     {

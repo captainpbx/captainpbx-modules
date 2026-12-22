@@ -2011,11 +2011,22 @@ final class FirewallService implements OperatorFirewall
      * @param list<mixed> $entries
      * @return list<array<string, mixed>>
      */
+    /** A temporary ban lifts in nftables on its own; its row stays in the file until the next write. */
+    public static function banStillActive(mixed $row, ?int $now = null): bool
+    {
+        if (!is_array($row)) {
+            return false;
+        }
+        $until = strtotime((string) ($row['until'] ?? ''));
+
+        return $until === false || $until > ($now ?? time());
+    }
+
     private function presentBans(array $entries): array
     {
         $out = [];
         foreach ($entries as $row) {
-            if (!is_array($row)) {
+            if (!self::banStillActive($row)) {
                 continue;
             }
             $ip = (string) ($row['ip'] ?? '');
@@ -2298,7 +2309,7 @@ final class FirewallService implements OperatorFirewall
         $entries = is_array($data['entries'] ?? null) ? $data['entries'] : [];
         $entries = array_values(array_filter(
             $entries,
-            static fn ($row): bool => is_array($row) && ($row['ip'] ?? '') !== $ip,
+            static fn ($row): bool => self::banStillActive($row) && ($row['ip'] ?? '') !== $ip,
         ));
         $isIds = in_array($reason, self::IDS_JAILS, true);
         $by = $isIds ? $this->jailLabel($reason) : $this->actorUsername();
@@ -2319,7 +2330,7 @@ final class FirewallService implements OperatorFirewall
         $entries = is_array($data['entries'] ?? null) ? $data['entries'] : [];
         $entries = array_values(array_filter(
             $entries,
-            static fn ($row): bool => is_array($row) && ($row['ip'] ?? '') !== $ip,
+            static fn ($row): bool => self::banStillActive($row) && ($row['ip'] ?? '') !== $ip,
         ));
         $this->writeDesired('bans.active.json', json_encode(['entries' => $entries], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
     }
